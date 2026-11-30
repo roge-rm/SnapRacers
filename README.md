@@ -61,7 +61,7 @@ Use the x86_64 AppImage. In Desktop Mode, download it, right-click it and turn o
 
 ## Playing in a browser
 
-[Play SnapRacers](https://hunke.ws/fdroid/play/snapracers/) in a browser with WebGL 2. Your karts, drivers, courses and records are saved in that browser. Two players can share a keyboard or use controllers. To race online from the browser, join a dedicated server.
+[Play SnapRacers](https://play.hunke.ws/snapracers/) in a browser with WebGL 2. Your karts, drivers, courses and records are saved in that browser. Two players can share a keyboard or use controllers. To race online from the browser, join a dedicated server.
 
 ## Racing
 
