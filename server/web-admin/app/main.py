@@ -28,8 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 control = Control()
 
 DIFFICULTIES = [("easy", "Easy"), ("normal", "Normal"), ("hard", "Hard"), ("expert", "Expert")]
-WEATHERS = [("random", "Random, to suit the course"), ("clear", "Clear"), ("rain", "Rain"), ("snow", "Snow"), ("fog", "Fog"), ("storm", "Storm"), ("dust", "Dust storm")]
-TIMES = [("random", "Random"), ("morning", "Morning"), ("day", "Day"), ("evening", "Evening"), ("dusk", "Dusk"), ("night", "Night")]
+WEATHERS = [("random", "Course default"), ("random_any", "Random"), ("clear", "Clear"), ("rain", "Rain"), ("snow", "Snow"), ("fog", "Fog"), ("storm", "Storm"), ("dust", "Dust storm")]
+TIMES = [("random", "Course default"), ("random_any", "Random"), ("morning", "Morning"), ("day", "Day"), ("evening", "Evening"), ("dusk", "Dusk"), ("night", "Night")]
 # The settings that only take hold when the server starts again.
 NEEDS_RESTART = ["port", "ws_port", "tls_cert", "tls_key"]
 STATES = {"lobby": "In the lobby", "racing": "Racing", "standings": "Showing the cup standings"}

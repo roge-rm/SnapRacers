@@ -16,6 +16,10 @@ extends RefCounted
 const WEATHERS := ["clear", "rain", "snow", "fog", "storm", "dust"]
 const TIMES := ["morning", "day", "evening", "dusk", "night"]
 const RANDOM := "random"
+## Race settings keep "random" for Course default so older saves and hosts agree.
+const RANDOM_ANY := "random_any"
+const WEATHER_PICKS := [RANDOM, RANDOM_ANY] + WEATHERS
+const TIME_PICKS := [RANDOM, RANDOM_ANY] + TIMES
 
 ## What each kind is called on the screen.
 const WEATHER_NAMES := {
@@ -93,8 +97,7 @@ static func clear_day() -> Conditions:
 
 
 ## Works out the conditions for a race on a course with this theme. A pick
-## of RANDOM is left to chance, weighted for the course's climate, using the
-## seed, so the same seed always gives the same conditions.
+## of RANDOM uses the usual odds. RANDOM_ANY gives every option equal odds.
 static func resolve(theme: String, weather_pick: String, time_pick: String, chance_seed: int) -> Conditions:
 	var c := Conditions.new()
 	c.seed = chance_seed
@@ -104,9 +107,32 @@ static func resolve(theme: String, weather_pick: String, time_pick: String, chan
 		return c
 	var rng := RandomNumberGenerator.new()
 	rng.seed = chance_seed
-	c.weather = weather_pick if WEATHERS.has(weather_pick) else WEATHERS[rng.rand_weighted(PackedFloat32Array(WEATHER_ODDS[climate]))]
-	c.time = time_pick if TIMES.has(time_pick) else TIMES[rng.rand_weighted(PackedFloat32Array(TIME_ODDS))]
+	c.weather = _roll(weather_pick, WEATHERS, WEATHER_ODDS[climate], rng)
+	c.time = _roll(time_pick, TIMES, TIME_ODDS, rng)
 	return c
+
+
+static func _roll(pick: String, choices: Array, odds: Array, rng: RandomNumberGenerator) -> String:
+	if choices.has(pick):
+		return pick
+	if pick == RANDOM_ANY:
+		return choices[rng.randi_range(0, choices.size() - 1)]
+	return choices[rng.rand_weighted(PackedFloat32Array(odds))]
+
+
+## Applies the course settings and time lock before rolling the race conditions.
+static func for_race(theme: String, weather_pick: String, time_pick: String,
+		course_weather: String, course_time: String, lock_time: bool, chance_seed: int,
+		time_trial := false) -> Conditions:
+	var fixed := fixed_time(theme, course_time, lock_time)
+	var weather := picked(weather_pick, course_weather)
+	var time := picked(time_pick, course_time, fixed)
+	if time_trial:
+		weather = "clear" if weather == RANDOM else weather
+		time = "day" if time == RANDOM else time
+	var conditions := resolve(theme, weather, time, chance_seed)
+	conditions.time_fixed = fixed != ""
+	return conditions
 
 
 ## The pick to use: a `fixed` one if the course has one (see fixed_time()),
@@ -134,11 +160,19 @@ static func fixed_time(theme: String, course_time: String, fixed: bool) -> Strin
 	return ""
 
 
-## The pick after this one, going round from RANDOM through all of `all`,
-## for a button that goes through them.
-static func next_pick(now: String, all: Array) -> String:
-	var choices := [RANDOM] + all
+## The pick after this one, for a button that goes through the race options.
+static func next_pick(now: String, choices: Array) -> String:
 	return choices[(choices.find(now) + 1) % choices.size()]
+
+
+static func race_pick_label(pick: String, is_weather: bool) -> String:
+	var kind := "weather" if is_weather else "time"
+	if pick == RANDOM_ANY:
+		return "Random " + kind
+	var names := WEATHER_NAMES if is_weather else TIME_NAMES
+	if pick == RANDOM or not names.has(pick):
+		return "Course " + kind
+	return names[pick]
 
 
 ## How a pair of picks reads, like "Rain, dusk".

@@ -506,6 +506,14 @@ func _driver_extras() -> void:
 	Game.net.set_settings({"weather": Conditions.RANDOM, "time": Conditions.RANDOM, "difficulty": Difficulty.DEFAULT})
 	await frames(3)
 	check(not lobby.folded and not lobby._options.visible and lobby._weather.is_visible_in_tree(), "the race's options fit in the header at 1280 wide")
+	lobby._weather.tapped.emit()
+	lobby._time.tapped.emit()
+	await frames(3)
+	check(Game.net.settings.weather == Conditions.RANDOM_ANY and Game.net.settings.time == Conditions.RANDOM_ANY, "the host can cycle from the course settings to Random")
+	check(not lobby.folded and lobby._weather.text == "Random weather" and lobby._time.text == "Random time",
+		"both Random picks are visible in the header (%s and %s, folded: %s)" % [lobby._weather.text, lobby._time.text, lobby.folded])
+	Game.net.set_settings({"weather": Conditions.RANDOM, "time": Conditions.RANDOM})
+	await frames(3)
 	var safe: SafeArea = lobby.find_children("*", "SafeArea", false, false)[0]
 	# Partway down the left, wherever the middle is.
 	SafeArea.pretend.assign([Rect2(0, get_viewport().get_visible_rect().size.y * 0.5 - 60.0, 120, 120)])

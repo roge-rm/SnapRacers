@@ -259,9 +259,9 @@ Reverse and Mirrored are toggles beside weather and time. Each is independent, t
 - Fog hides the distance, storms bring heavy rain and lightning, and dust storms cover sandy courses.
 - Course lamps and kart lights come on when it's dark. Headlights light the road and tail lights brighten when you brake.
 
-Left to chance, the weather suits the course. Snowy courses mostly get snow, deserts get dust storms and no rain, jungles often get rain or fog, and beaches are mostly sunny. Cities are always raced at night, and sky courses are mostly clear with some fog. Indoor courses stay the same. Time trials default to a clear day.
+Course weather and Course time use the settings saved with the course. If the course leaves them open, the weather suits the climate and time trials use clear weather and daytime for any open setting. Pick Random weather or Random time to give every option an equal chance each race, or pick a specific condition. Indoor courses stay the same, and cities and courses with Always this time keep their fixed time.
 
-Outdoor records count only in clear daytime, and indoor runs always count. Other conditions still show your times. The AI adjusts its driving, and everyone online gets the same weather and puddles.
+Outdoor records count in clear weather during the day or at the course's fixed time. Indoor runs always count. Other conditions still show your times. The AI adjusts its driving, and everyone online gets the same weather and puddles.
 
 ## Controls
 
@@ -289,7 +289,7 @@ In a browser you can join a server but not host or find games. Web players need 
 
 Change the graphics in Settings under Display. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
 
-The menus play the original menu tune once, then shuffle through the 14 race tunes, playing each one before any repeat. Moving between menus and editors keeps the current tune playing.
+The menus play the menu tune once, then shuffle through the 14 race tunes, playing each one before any repeat. Moving between menus and editors keeps the current tune playing. The new music was made in Acidulous.
 
 Each engine has its own sound. Tires squeal, surfaces rumble, bricks clatter and the wind gets louder as you speed up. Drifts have their own tire sound on tarmac, dirt and snow, and a whoosh when the turbo kicks in. Effects volume is in Settings.
 

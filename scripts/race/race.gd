@@ -356,15 +356,10 @@ func _conditions() -> Conditions:
 	if Game.net.is_online() and Game.net.setup.has("conditions"):
 		return Conditions.from_dict(Game.net.setup.conditions)
 	var gp := mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null
-	var weather := Conditions.picked(Game.grand_prix.weather if gp else Game.weather(), track.weather)
-	var fixed := Conditions.fixed_time(track.theme, track.time, track.fixed_time)
-	var time := Conditions.picked(Game.grand_prix.time if gp else Game.time_of_day(), track.time, fixed)
-	if mode == Game.MODE_TIME_TRIAL:
-		weather = "clear" if weather == Conditions.RANDOM else weather
-		time = "day" if time == Conditions.RANDOM else time
-	var conditions := Conditions.resolve(track.theme, weather, time, randi())
-	conditions.time_fixed = fixed != ""
-	return conditions
+	return Conditions.for_race(track.theme,
+		Game.grand_prix.weather if gp else Game.weather(),
+		Game.grand_prix.time if gp else Game.time_of_day(),
+		track.weather, track.time, track.fixed_time, randi(), mode == Game.MODE_TIME_TRIAL)
 
 
 func _ready_online() -> void:

@@ -295,11 +295,11 @@ func _check_setting(key: String, value: Variant) -> String:
 			if not str(value) in Difficulty.LEVELS:
 				return "The difficulty is one of %s" % ", ".join(Difficulty.LEVELS)
 		"weather":
-			if not str(value) in [Conditions.RANDOM] + Conditions.WEATHERS:
-				return "The weather is one of random, %s" % ", ".join(Conditions.WEATHERS)
+			if not str(value) in Conditions.WEATHER_PICKS:
+				return "The weather is one of %s" % ", ".join(Conditions.WEATHER_PICKS)
 		"time":
-			if not str(value) in [Conditions.RANDOM] + Conditions.TIMES:
-				return "The time of day is one of random, %s" % ", ".join(Conditions.TIMES)
+			if not str(value) in Conditions.TIME_PICKS:
+				return "The time of day is one of %s" % ", ".join(Conditions.TIME_PICKS)
 		"reversed", "mirrored":
 			if typeof(value) != TYPE_BOOL and not str(value).to_lower() in ["on", "off"]:
 				return "%s is on or off" % ("Reversed" if key == "reversed" else "Mirrored")

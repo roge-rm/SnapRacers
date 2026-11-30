@@ -10,7 +10,7 @@ extends Control
 
 ## The header's pills, shorter than other buttons so they fit beside the title.
 const PILL_HIGH := 48.0
-const PILL_FONT := 20
+const PILL_FONT := 17
 
 ## My players' cards, the second for a second player on this phone.
 var driver_cards: Array[LobbyCard] = []
@@ -166,9 +166,9 @@ func _build_header(outer: VBoxContainer) -> void:
 	_options = _pill(_open_options)
 	_options.text = "Options"
 	_weather = _pill(func() -> void:
-		Game.net.set_settings({"weather": Conditions.next_pick(_setting("weather", Conditions.RANDOM), Conditions.WEATHERS)}))
+		Game.net.set_settings({"weather": Conditions.next_pick(_setting("weather", Conditions.RANDOM), Conditions.WEATHER_PICKS)}))
 	_time = _pill(func() -> void:
-		Game.net.set_settings({"time": Conditions.next_pick(_setting("time", Conditions.RANDOM), Conditions.TIMES)}))
+		Game.net.set_settings({"time": Conditions.next_pick(_setting("time", Conditions.RANDOM), Conditions.TIME_PICKS)}))
 	_reverse = _pill(func() -> void: Game.net.set_settings({"reversed": not bool(_setting("reversed", false))}))
 	_reverse.text = "Reverse"
 	_mirror = _pill(func() -> void: Game.net.set_settings({"mirrored": not bool(_setting("mirrored", false))}))
@@ -426,8 +426,8 @@ func _show_settings(host: bool) -> void:
 	var ai := bool(s.get("ai", true))
 	var weather: String = s.get("weather", Conditions.RANDOM)
 	var time: String = s.get("time", Conditions.RANDOM)
-	_weather.text = "Any weather" if weather == Conditions.RANDOM else Conditions.WEATHER_NAMES.get(weather, "Any weather")
-	_time.text = "Any time" if time == Conditions.RANDOM else Conditions.TIME_NAMES.get(time, "Any time")
+	_weather.text = Conditions.race_pick_label(weather, true)
+	_time.text = Conditions.race_pick_label(time, false)
 	MenuStyle.snug(_reverse, bool(s.get("reversed", false)), PILL_HIGH)
 	MenuStyle.snug(_mirror, bool(s.get("mirrored", false)), PILL_HIGH)
 	_ai.icon = _switch(ai)

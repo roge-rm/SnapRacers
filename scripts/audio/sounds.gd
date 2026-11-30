@@ -4,7 +4,7 @@ extends RefCounted
 ## Everything to do with playing sound: one shots in the menus or out in the
 ## world, the music, and the Music and Effects volumes.
 ##
-## Every sound in the game is made by tools/sound/make_sounds.py and lives in
+## Effects and loops are made by tools/sound/make_sounds.py. Audio lives in
 ## sound/, as sound/fx/<name>.wav, sound/engine/<name>.wav,
 ## sound/loop/<name>.wav and sound/music/<name>.ogg. A sound is asked for by
 ## its folder and name, like "fx/crash".

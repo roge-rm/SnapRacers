@@ -1017,11 +1017,10 @@ func set_difficulty(level: String) -> void:
 	set_setting("race", "difficulty", level)
 
 
-## The weather and time of day picked for races, or Conditions.RANDOM to
-## leave them to chance (see Conditions).
+## The weather and time of day picked for races, or the course defaults.
 func weather() -> String:
 	var pick: String = settings.get_value("race", "weather", Conditions.RANDOM)
-	return pick if Conditions.WEATHERS.has(pick) else Conditions.RANDOM
+	return pick if Conditions.WEATHER_PICKS.has(pick) else Conditions.RANDOM
 
 
 func set_weather(pick: String) -> void:
@@ -1030,7 +1029,7 @@ func set_weather(pick: String) -> void:
 
 func time_of_day() -> String:
 	var pick: String = settings.get_value("race", "time", Conditions.RANDOM)
-	return pick if Conditions.TIMES.has(pick) else Conditions.RANDOM
+	return pick if Conditions.TIME_PICKS.has(pick) else Conditions.RANDOM
 
 
 func set_time_of_day(pick: String) -> void:

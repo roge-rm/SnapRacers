@@ -286,10 +286,10 @@ func _make_conditions_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_weather = MenuStyle.button("", func() -> void:
-		Game.set_weather(Conditions.next_pick(Game.weather(), Conditions.WEATHERS))
+		Game.set_weather(Conditions.next_pick(Game.weather(), Conditions.WEATHER_PICKS))
 		_show_conditions())
 	_time = MenuStyle.button("", func() -> void:
-		Game.set_time_of_day(Conditions.next_pick(Game.time_of_day(), Conditions.TIMES))
+		Game.set_time_of_day(Conditions.next_pick(Game.time_of_day(), Conditions.TIME_PICKS))
 		_show_conditions())
 	_reversed = MenuStyle.button("", func() -> void:
 		Game.set_reversed(not Game.reversed())
@@ -321,17 +321,23 @@ func _for_two_players() -> bool:
 ## Makes Weather, Time and Difficulty as wide as their longest name, so
 ## picking another doesn't move everything else.
 func _hold_widths() -> void:
-	var pairs := [[_weather, Conditions.WEATHER_NAMES], [_time, Conditions.TIME_NAMES]]
+	var weather_names := []
+	for pick in Conditions.WEATHER_PICKS:
+		weather_names.append(Conditions.race_pick_label(pick, true))
+	var time_names := []
+	for pick in Conditions.TIME_PICKS:
+		time_names.append(Conditions.race_pick_label(pick, false))
+	var pairs := [[_weather, weather_names], [_time, time_names]]
 	if _difficulty != null:
-		var names := {}
+		var names := []
 		for level in Difficulty.LEVELS:
-			names[level] = Difficulty.name_of(level)
+			names.append(Difficulty.name_of(level))
 		pairs.append([_difficulty, names])
 	for pair in pairs:
 		var button: Button = pair[0]
 		var shown := button.text
 		var widest := 0.0
-		for name in pair[1].values():
+		for name in pair[1]:
 			button.text = name
 			widest = maxf(widest, button.get_combined_minimum_size().x)
 		button.text = shown
@@ -399,8 +405,8 @@ func _fit_header() -> void:
 
 
 func _show_conditions() -> void:
-	_weather.text = Conditions.WEATHER_NAMES[Game.weather()]
-	_time.text = Conditions.TIME_NAMES[Game.time_of_day()]
+	_weather.text = Conditions.race_pick_label(Game.weather(), true)
+	_time.text = Conditions.race_pick_label(Game.time_of_day(), false)
 	_reversed.text = "Reverse"
 	_mirrored.text = "Mirrored"
 	MenuStyle.mark(_reversed, Game.reversed())

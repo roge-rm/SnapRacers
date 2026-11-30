@@ -111,8 +111,8 @@ These settings can be changed with `set`:
 | `laps` | Number of laps. |
 | `ai` | `true` or `false`. |
 | `difficulty` | `easy`, `normal`, `hard` or `expert`. |
-| `weather` | `random`, `clear`, `rain`, `snow`, `fog`, `storm` or `dust`. |
-| `time` | `random`, `morning`, `day`, `evening`, `dusk` or `night`. |
+| `weather` | `random` (course default), `random_any`, `clear`, `rain`, `snow`, `fog`, `storm` or `dust`. |
+| `time` | `random` (course default), `random_any`, `morning`, `day`, `evening`, `dusk` or `night`. |
 | `reversed`, `mirrored` | `on` or `off`. |
 | `start_after`, `standings_for` | Seconds before starting and seconds on the standings. After a cup's last race the podium plays for 10 seconds first, and the standings then stay up for at least 5 seconds. |
 | `port`, `ws_port` | Phone and browser ports. Requires a restart. |

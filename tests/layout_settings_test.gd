@@ -186,8 +186,8 @@ func _cup_header_steady() -> void:
 	var first := watch.map(func(c): return c.get_global_rect())
 	var widths := [cups._weather.size.x, cups._time.size.x]
 	var moved := []
-	for weather in Conditions.WEATHER_NAMES:
-		for time in ["random", "evening", "day"]:
+	for weather in Conditions.WEATHER_PICKS:
+		for time in Conditions.TIME_PICKS:
 			Game.set_weather(weather)
 			Game.set_time_of_day(time)
 			cups._show_conditions()

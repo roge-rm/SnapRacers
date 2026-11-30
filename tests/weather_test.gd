@@ -147,11 +147,40 @@ func _check_lightning(hall: WeatherEffects, clear: WeatherEffects) -> void:
 	clear.queue_free()
 
 
+func _check_race_picks() -> void:
+	var use_course := Conditions.RANDOM
+	var roll := Conditions.RANDOM_ANY
+	var preset := Conditions.for_race("desert", use_course, use_course, "rain", "dusk", false, 1)
+	check(preset.weather == "rain" and preset.time == "dusk", "course defaults use the saved weather and time")
+	var weathers := {}
+	var times := {}
+	var independent := true
+	for seed in 120:
+		var weather_only := Conditions.for_race("desert", roll, use_course, "rain", "dusk", false, seed)
+		var time_only := Conditions.for_race("desert", use_course, roll, "rain", "dusk", false, seed)
+		weathers[weather_only.weather] = true
+		times[time_only.time] = true
+		independent = independent and weather_only.time == "dusk" and time_only.weather == "rain"
+	check(weathers.size() == Conditions.WEATHERS.size() and times.size() == Conditions.TIMES.size(), "Random includes every weather and time option")
+	check(independent, "weather and time can be set independently")
+	var trial := Conditions.for_race("desert", use_course, use_course, use_course, use_course, false, 1, true)
+	check(trial.weather == "clear" and trial.time == "day", "time trials use a clear day when the course leaves both open")
+	var random_trial := Conditions.for_race("desert", roll, roll, "rain", "dusk", false, 1, true)
+	var random_race := Conditions.for_race("desert", roll, roll, "rain", "dusk", false, 1)
+	check(random_trial.to_dict() == random_race.to_dict(), "explicit Random still rolls in a time trial")
+	var locked := Conditions.for_race("orchard", roll, roll, use_course, "dusk", true, 1)
+	var city := Conditions.for_race("city_tokyo", roll, roll, use_course, "dusk", false, 1)
+	var hall := Conditions.for_race("hall_red", roll, roll, use_course, use_course, false, 1)
+	check(locked.time == "dusk" and locked.time_fixed and city.time == "night" and city.time_fixed and hall.indoor, "Random respects course time locks and indoor conditions")
+
+
 func _initialize() -> void:
 	var a := Conditions.resolve("orchard", Conditions.RANDOM, Conditions.RANDOM, 1234)
 	var b := Conditions.resolve("orchard", Conditions.RANDOM, Conditions.RANDOM, 1234)
 	check(a.to_dict() == b.to_dict(), "the same seed gives the same weather and time (%s)" % a.describe())
 	check(Conditions.from_dict(a.to_dict()).to_dict() == a.to_dict(), "and they come through being sent online unchanged")
+
+	_check_race_picks()
 
 	var counts := {}
 	for theme in ["desert", "frost", "malta", "orchard", "hall_red"]:

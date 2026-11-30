@@ -337,11 +337,10 @@ func _setup() -> Dictionary:
 		course = settings.cup.courses[cup_round]
 	# The host works out the weather once, so everyone races in the same and
 	# has the same puddles.
-	var weather := Conditions.picked(str(settings.get("weather", Conditions.RANDOM)), str(course.get("weather", Conditions.RANDOM)))
-	var fixed := Conditions.fixed_time(str(course.get("theme", "orchard")), str(course.get("time", Conditions.RANDOM)), bool(course.get("fixed_time", false)))
-	var time := Conditions.picked(str(settings.get("time", Conditions.RANDOM)), str(course.get("time", Conditions.RANDOM)), fixed)
-	var conditions := Conditions.resolve(str(course.get("theme", "orchard")), weather, time, randi())
-	conditions.time_fixed = fixed != ""
+	var conditions := Conditions.for_race(str(course.get("theme", "orchard")),
+		str(settings.get("weather", Conditions.RANDOM)), str(settings.get("time", Conditions.RANDOM)),
+		str(course.get("weather", Conditions.RANDOM)), str(course.get("time", Conditions.RANDOM)),
+		bool(course.get("fixed_time", false)), randi())
 	var setup := {
 		"conditions": conditions.to_dict(),
 		"mode": settings.mode, "course": course, "laps": int(settings.laps) if settings.mode == SINGLE else int(course.get("laps", 3)),
