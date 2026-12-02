@@ -414,10 +414,15 @@ static func page(root: Control, heading_text: String, back: Callable, width := 7
 	var back_button := link("Back", back, "back")
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(back_button)
-	# A long title is cut short with dots rather than squeezing Back.
+	# A long title is cut short with dots rather than squeezing Back, or
+	# anything a page puts in the row with the "beside_title" meta, like tabs.
 	var fit := func() -> void:
 		var across := margin.get_viewport_rect().size.x - margin.get_theme_constant("margin_left") - margin.get_theme_constant("margin_right")
-		var room := across - back_button.get_combined_minimum_size().x - bars.custom_minimum_size.x - top.get_theme_constant("separation") * 2
+		var gap := top.get_theme_constant("separation")
+		var room := across - back_button.get_combined_minimum_size().x - bars.custom_minimum_size.x - gap * 2
+		for child in top.get_children():
+			if child.has_meta("beside_title") and child.visible:
+				room -= child.get_combined_minimum_size().x + gap
 		fit_ribbon(title_box, heading_text, room)
 	margin.resized.connect(fit)
 	margin.theme_changed.connect(fit)

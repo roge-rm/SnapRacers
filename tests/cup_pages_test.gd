@@ -213,6 +213,18 @@ func _back_to_the_page() -> void:
 	Game.show_your_cups()
 	await frames(3)
 	check((screen() as CupGrid).page == CupGrid.YOURS, "show_your_cups opens on Your cups")
+	# LB/RB and Q/E leave the page alone while a window is open over it.
+	var add: MenuCard = screen()._grid.get_children().filter(func(c): return c.has_meta("add"))[0]
+	add.tapped.emit()
+	await frames(3)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await key(KEY_E)
+	check((screen() as CupGrid).page == CupGrid.YOURS, "RB and E don't turn the page behind Add a cup")
+	for window in screen().find_children("*", "Window", true, false):
+		window.hide()
+	await frames(2)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	check((screen() as CupGrid).page == CupGrid.CLASSIC, "and do once it's closed")
 	Game.show_menu()
 	await frames(2)
 
@@ -269,4 +281,29 @@ func _header_fits() -> void:
 			check(outside.is_empty(), "%s: everything's on screen (%s)" % [label, ", ".join(outside)])
 			check(cups._tabs.get_parent() == cups._header, "%s: the tabs sit in the title row" % label)
 			cups.free()
+	# A camera hole down the left side widens both margins, and the title
+	# shortens so the tabs and Back still fit.
+	get_tree().root.size = Vector2i(1280, 720)
+	var scale := SafeArea.screen_size(get_viewport()) / get_viewport().get_visible_rect().size
+	SafeArea.pretend = [Rect2(Vector2(0.0, 300.0) * scale, Vector2(170.0, 120.0) * scale)]
+	for alone in [true, false]:
+		var cups := CupGrid.new(Game.MODE_RACE, alone)
+		add_child(cups)
+		await frames(60)
+		var room := Rect2(Vector2.ZERO, cups.size)
+		var outside := []
+		var back: Control = cups._header.get_child(cups._header.get_child_count() - 1)
+		var title: Control = cups._header.get_child(0)
+		var watch: Array = [title, back]
+		watch.append_array(cups._tab_buttons.values())
+		for c in watch:
+			if not room.encloses(c.get_global_rect().grow(-1.0)):
+				outside.append(c.get_class() if not c is Button else c.text)
+		if title.get_global_rect().intersects(cups._tabs.get_global_rect().grow(-1.0)) or cups._tabs.get_global_rect().intersects(back.get_global_rect().grow(-1.0)):
+			outside.append("overlapping")
+		var margin := MenuStyle.page_margin(cups._column)
+		check(margin.get_theme_constant("margin_left") > 160, "the hole widens the margin (%d)" % margin.get_theme_constant("margin_left"))
+		check(outside.is_empty(), "%s with a camera hole: title, tabs and Back fit (%s)" % [cups._title(), ", ".join(outside)])
+		cups.free()
+	SafeArea.pretend = []
 	Game.versus = was_versus

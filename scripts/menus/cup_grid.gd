@@ -119,7 +119,10 @@ func _pages() -> Array[String]:
 
 
 ## LB and RB, or Q and E, go to the page before or after, round and round.
+## Not while a window like Add a cup or Share is open over the cards.
 func next_tab(by: int) -> void:
+	if _window_open():
+		return
 	var pages := _pages()
 	_turn(pages[posmod(pages.find(page) + by, pages.size())])
 
@@ -175,8 +178,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not (event is InputEventKey or event is InputEventScreenTouch or event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return
-	# Typing in a window like Add a cup goes to the window.
-	if get_viewport().gui_get_focus_owner() is LineEdit or find_children("*", "Window", true, false).any(func(w): return w.visible):
+	if _window_open():
 		_swipe_from = Vector2.INF
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_Q, KEY_E]:
@@ -192,6 +194,17 @@ func _input(event: InputEvent) -> void:
 				next_tab(-1 if moved.x > 0.0 else 1)
 	elif event.is_action_pressed("ui_right") or event.is_action_pressed("ui_left"):
 		_off_the_edge(event.is_action_pressed("ui_right"))
+
+
+## Whether a window like Add a cup or Share is open, or a typing box has
+## the focus, which keeps the keys and LB/RB from turning the page.
+func _window_open() -> bool:
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return true
+	for window in find_children("*", "Window", true, false):
+		if (window as Window).visible:
+			return true
+	return false
 
 
 ## The d-pad off the right of the cards goes to the next page, and off the
@@ -463,6 +476,8 @@ func _make_tabs() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_vertical = SIZE_SHRINK_CENTER
+	# The title shortens to leave room for these (see MenuStyle.page()).
+	row.set_meta("beside_title", true)
 	for key in PAGES:
 		var b := Button.new()
 		b.focus_mode = FOCUS_ALL
