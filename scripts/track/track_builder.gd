@@ -67,6 +67,14 @@ const LEG_SIZE := 0.6
 const BRACE_EVERY := 3.0
 ## How far apart the blocks of a rock ridge under raised road are.
 const ROCK_EVERY := 4.0
+## Supports keep out of this much room above other road, for karts, and road
+## this far along the lap from a support counts as the road it holds up.
+const HEADROOM := 3.0
+const OWN_ROAD := 12.0
+## How big the squares are that road samples are sorted into to find the ones
+## near a support, and how far out from its middle a sample's room can reach.
+const ROAD_CELL := 8.0
+const ROAD_REACH := 20.0
 ## Which surface each edge of the outline is, for the shader.
 const KIND := {"road": 0.0, "kerb": 1.0, "deck": 2.0, "wall": 3.0, "walltop": 4.0, "line": 5.0, "mud": 6.0, "shallows": 7.0}
 ## How deep a wheel on shallows is, as a puddle's depth, for the spray.
@@ -97,6 +105,10 @@ var crossings: Array[LevelCrossing] = []
 ## The course's theme (see Scenery.THEMES), which sets the colours.
 var _theme: Dictionary
 var _kerb_road_hash: Dictionary = {}
+## Every support under raised road as a scaled 1 m cube, and the sample of
+## road each one holds up, for the tests.
+var supports: Array[Transform3D] = []
+var support_samples := PackedInt32Array()
 
 # Each shader is made once and kept while the game runs, since the phone
 # compiles a shader the first time it's drawn and a new Shader object counts as
@@ -998,25 +1010,24 @@ func _split_kerb_across(k: int, side: int, island: bool, flat := false, fade := 
 	return across
 
 
-## Pillars under raised road, one every so often, but never standing on
-## another bit of road.
+## Pillars under raised road, one every so often. Each one is moved in under
+## its road to clear a lower road, or left out, so it never stands on another
+## bit of road or pokes into one, and it stops at the underside of its road.
 func _add_pillars() -> void:
+	supports = []
+	support_samples.clear()
 	if _theme.get("void", false):
 		return
 	var body := StaticBody3D.new()
 	body.collision_layer = Kart.LAYER_WORLD
 	add_child(body)
 	var spots: Array[Transform3D] = []
-	var clear := track.width * 0.5 + TrackPath.KERB + 2.0
 	# A theme can have roller coaster supports instead of solid pillars, or
 	# a ridge of rock under the road all the way along, like a canyon rim.
 	var lattice: bool = _theme.get("supports", "") == "lattice"
 	var rock: bool = _theme.get("supports", "") == "rock"
 	var rock_colours: Array[Color] = []
-	# A rock block is much bigger than a pillar, so it keeps its corners
-	# clear of lower road too.
-	if rock:
-		clear += Vector2(track.width - 1.0, ROCK_EVERY + 1.5).length() * 0.5
+	var cells := _road_cells()
 	var next := 0.0
 	for k in track.points.size():
 		# Nothing goes under loops, corkscrews and wall rides, because the road
@@ -1028,28 +1039,36 @@ func _add_pillars() -> void:
 		var bottom := p.y - DECK - ground
 		if bottom < 1.0:
 			continue
-		var blocked := false
-		for j in range(0, track.points.size(), 2):
-			var q := track.points[j]
-			if q.y < p.y - 3.0 and Vector2(q.x - p.x, q.z - p.z).length() < clear:
-				blocked = true
-				break
-		if blocked:
+		# Each way of building it, best first, as [box, solid] pairs.
+		var tries: Array = []
+		if rock:
+			tries = [_rock(k, ground, bottom)]
+		elif lattice:
+			tries = _lattices(k)
+		else:
+			tries = _pillars(k)
+		var built := false
+		for boxes: Array in tries:
+			if _hits_road(boxes, k, cells):
+				continue
+			for box: Array in boxes:
+				var where: Transform3D = box[0]
+				if box[1]:
+					_solid_box(body, Transform3D(where.basis.orthonormalized(), where.origin), where.basis.get_scale())
+				spots.append(where)
+				support_samples.append(k)
+			built = true
+			break
+		if not built:
+			# Try a little further on.
+			next = track.distances[k] + 2.0
 			continue
 		if rock:
 			next = track.distances[k] + ROCK_EVERY
-			_rock(body, spots, k, ground, bottom)
 			rock_colours.append(Color(_theme.get("supports_colour", PILLAR_COLOUR)).darkened(0.08 * (k % 3)))
-			continue
-		next = track.distances[k] + PILLAR_EVERY
-		if lattice:
-			_lattice(body, spots, p, track.rights[k], ground, bottom)
-			continue
-		# Lined up with the stud grid, like everything else built on the
-		# baseplate.
-		var where := Transform3D(Basis.IDENTITY, Vector3(snappedf(p.x, 0.25), ground + bottom * 0.5, snappedf(p.z, 0.25)))
-		_solid_box(body, where, Vector3(PILLAR_SIZE, bottom, PILLAR_SIZE))
-		spots.append(where.scaled_local(Vector3(PILLAR_SIZE, bottom, PILLAR_SIZE)))
+		else:
+			next = track.distances[k] + PILLAR_EVERY
+	supports = spots
 	if spots.is_empty():
 		return
 	var colours: Array[Color] = []
@@ -1069,46 +1088,165 @@ func _solid_box(body: StaticBody3D, where: Transform3D, size: Vector3) -> void:
 	body.add_child(shape)
 
 
+## Where the underside of the road at sample k is, this far right of the
+## middle, so a support there stops right under it even on a banked bend.
+func _underside(k: int, across: float) -> Vector3:
+	return track.points[k] + track.rights[k].normalized() * across - track.ups[k].normalized() * DECK
+
+
+## A solid pillar under the middle of the road at sample k, or moved across
+## under the road to clear a lower road.
+func _pillars(k: int) -> Array:
+	var tries: Array = []
+	var most := track.width * 0.5 - PILLAR_SIZE * 0.5 - 0.5
+	for across: float in [0.0, -1.5, 1.5, -3.0, 3.0, -4.5, 4.5]:
+		if absf(across) > most:
+			continue
+		var top := _underside(k, across)
+		# Lined up with the stud grid, like everything else built on the
+		# baseplate.
+		var x := snappedf(top.x, 0.25)
+		var z := snappedf(top.z, 0.25)
+		var ground := ground_at(x, z)
+		var high := top.y - ground
+		if high < 1.0:
+			continue
+		var where := Transform3D(Basis.IDENTITY, Vector3(x, ground + high * 0.5, z))
+		tries.append([[where.scaled_local(Vector3(PILLAR_SIZE, high, PILLAR_SIZE)), true]])
+	return tries
+
+
 ## A block of rock under raised road at point `k`, a little narrower than
 ## the road and long enough to meet the next one, so the road runs along the
 ## top of a ridge with a drop each side. It's tilted to the road's slope so
-## neither end pokes up through the road, and reaches down far enough that
-## the uphill end still meets the ground.
-func _rock(body: StaticBody3D, spots: Array[Transform3D], k: int, ground: float, bottom: float) -> void:
+## neither end pokes up through the road, sits lower on a banked bend so its
+## low side doesn't either, and reaches down far enough that the uphill end
+## still meets the ground.
+func _rock(k: int, ground: float, bottom: float) -> Array:
 	var p := track.points[k]
 	var forward := track.forwards[k]
 	var flat := Vector2(forward.x, forward.z).length()
 	var slope := absf(forward.y) / maxf(flat, 0.01)
 	var length := ROCK_EVERY + 1.5
 	var basis := Basis.looking_at(forward.normalized(), Vector3.UP)
-	var height := bottom + length * slope
-	var top := Vector3(p.x, ground + bottom, p.z)
+	var bank := (track.width - 1.0) * 0.5 * absf(track.rights[k].normalized().y)
+	var height := bottom - bank + length * slope
+	var top := Vector3(p.x, ground + bottom - bank, p.z)
 	var size := Vector3(track.width - 1.0, height, length)
 	var where := Transform3D(basis, top - basis.y * height * 0.5)
-	_solid_box(body, where, size)
-	spots.append(where.scaled_local(size))
+	return [[where.scaled_local(size), true]]
 
 
-## A roller coaster's support under raised road: a leg under each side with
-## crossed braces between them all the way up.
-func _lattice(body: StaticBody3D, spots: Array[Transform3D], p: Vector3, right: Vector3, ground: float, bottom: float) -> void:
-	var across := Vector3(right.x, 0.0, right.z).normalized()
+## Roller coaster supports under raised road at sample k: a leg under each
+## edge with crossed braces between them all the way up, then the same with
+## one leg or both moved in under the road to clear a lower road.
+func _lattices(k: int) -> Array:
+	var tries: Array = []
 	var half := track.width * 0.5 - 0.5
-	var foot := Vector3(p.x, ground, p.z)
-	for side: float in [-1.0, 1.0]:
-		var leg := Transform3D(Basis.IDENTITY, foot + across * side * half + Vector3.UP * bottom * 0.5)
-		_solid_box(body, leg, Vector3(LEG_SIZE, bottom, LEG_SIZE))
-		spots.append(leg.scaled_local(Vector3(LEG_SIZE, bottom, LEG_SIZE)))
-	var rungs := maxi(1, roundi(bottom / BRACE_EVERY))
+	for inset in 16:
+		var left := -half + 1.5 * (inset % 4)
+		var right := half - 1.5 * floorf(inset / 4.0)
+		if right - left >= 4.0:
+			var boxes := _lattice(k, left, right)
+			if not boxes.is_empty():
+				tries.append(boxes)
+	# Fewest metres moved in first.
+	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0][0].origin.distance_to(a[1][0].origin) > b[0][0].origin.distance_to(b[1][0].origin))
+	return tries
+
+
+## A roller coaster support with its legs this far right of the middle of
+## the road at sample k, each up to the underside of the road over it, or
+## nothing if a leg would be too short.
+func _lattice(k: int, left: float, right: float) -> Array:
+	var feet: Array[Vector3] = []
+	var highs: Array[float] = []
+	for across in [left, right]:
+		var top := _underside(k, across)
+		var ground := ground_at(top.x, top.z)
+		if top.y - ground < 0.5:
+			return []
+		feet.append(Vector3(top.x, ground, top.z))
+		highs.append(top.y - ground)
+	var boxes: Array = []
+	for side in 2:
+		var leg := Transform3D(Basis.IDENTITY, feet[side] + Vector3.UP * highs[side] * 0.5)
+		boxes.append([leg.scaled_local(Vector3(LEG_SIZE, highs[side], LEG_SIZE)), true])
+	var flat := feet[1] - feet[0]
+	var across := Vector3(flat.x, 0.0, flat.z).normalized()
+	var rungs := maxi(1, roundi(minf(highs[0], highs[1]) / BRACE_EVERY))
 	for r in rungs:
-		var low := bottom * r / rungs
-		var high := bottom * (r + 1) / rungs
-		for way: float in [-1.0, 1.0]:
-			var a := foot + across * half * way + Vector3.UP * low
-			var b := foot - across * half * way + Vector3.UP * high
+		for way in 2:
+			var a: Vector3 = feet[way] + Vector3.UP * highs[way] * r / rungs
+			var b: Vector3 = feet[1 - way] + Vector3.UP * highs[1 - way] * (r + 1) / rungs
 			var along := (b - a).normalized()
 			var basis := Basis(across.cross(along).normalized(), along, across.cross(along).cross(along).normalized())
-			spots.append(Transform3D(basis, (a + b) * 0.5).scaled_local(Vector3(0.25, a.distance_to(b), 0.25)))
+			boxes.append([Transform3D(basis, (a + b) * 0.5).scaled_local(Vector3(0.25, a.distance_to(b), 0.25)), false])
+	return boxes
+
+
+## The solid road samples sorted into squares ROAD_CELL across, to find the
+## ones near a support quickly.
+func _road_cells() -> Dictionary:
+	var cells := {}
+	for j in track.points.size():
+		if not track.solids[j]:
+			continue
+		var key := Vector2i(floori(track.points[j].x / ROAD_CELL), floori(track.points[j].z / ROAD_CELL))
+		if not cells.has(key):
+			cells[key] = PackedInt32Array()
+		cells[key].append(j)
+	return cells
+
+
+## Whether any of these [box, solid] pairs, each a scaled 1 m cube, gets into
+## the deck of another bit of road than sample k's or the room above it
+## where karts drive, kerbs included. Road near k along the lap is its own,
+## which the support is built to stop under.
+func _hits_road(boxes: Array, k: int, cells: Dictionary) -> bool:
+	for box: Array in boxes:
+		var where: Transform3D = box[0]
+		var axes: Array[Vector3] = [where.basis.x.normalized(), where.basis.y.normalized(), where.basis.z.normalized()]
+		var half := where.basis.get_scale() * 0.5
+		var size := half.length()
+		var reach := size + ROAD_REACH
+		var lo := Vector2i(floori((where.origin.x - reach) / ROAD_CELL), floori((where.origin.z - reach) / ROAD_CELL))
+		var hi := Vector2i(floori((where.origin.x + reach) / ROAD_CELL), floori((where.origin.z + reach) / ROAD_CELL))
+		for cx in range(lo.x, hi.x + 1):
+			for cz in range(lo.y, hi.y + 1):
+				for j: int in cells.get(Vector2i(cx, cz), PackedInt32Array()):
+					var along := absf(track.distances[j] - track.distances[k])
+					if minf(along, track.length - along) < OWN_ROAD:
+						continue
+					var p := track.points[j]
+					var up := track.ups[j].normalized()
+					var wide := track.outer_half(j) + TrackPath.KERB + 0.5
+					var centre := p + up * (HEADROOM - DECK) * 0.5
+					var room := Vector3(wide, (HEADROOM + DECK) * 0.5, 0.6)
+					if centre.distance_to(where.origin) > size + room.length():
+						continue
+					var road_axes: Array[Vector3] = [track.rights[j].normalized(), up, track.forwards[j].normalized()]
+					if _boxes_overlap(where.origin, axes, half, centre, road_axes, room):
+						return true
+	return false
+
+
+## Whether two boxes overlap, each a centre, three unit axes and half sizes:
+## they don't if some axis separates them.
+static func _boxes_overlap(ca: Vector3, a: Array[Vector3], ha: Vector3, cb: Vector3, b: Array[Vector3], hb: Vector3) -> bool:
+	var tests: Array[Vector3] = [a[0], a[1], a[2], b[0], b[1], b[2]]
+	for i in 3:
+		for j in 3:
+			var c := a[i].cross(b[j])
+			if c.length_squared() > 1e-6:
+				tests.append(c.normalized())
+	var d := cb - ca
+	for axis in tests:
+		var ra := absf(axis.dot(a[0])) * ha.x + absf(axis.dot(a[1])) * ha.y + absf(axis.dot(a[2])) * ha.z
+		var rb := absf(axis.dot(b[0])) * hb.x + absf(axis.dot(b[1])) * hb.y + absf(axis.dot(b[2])) * hb.z
+		if absf(d.dot(axis)) > ra + rb:
+			return false
+	return true
 
 
 ## Draws boxes that look built from bricks, all in one go. Each transform
