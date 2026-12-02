@@ -7,10 +7,12 @@ extends SceneTree
 ## little into the deck of the road it holds up.
 ##
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/support_clearance_test.gd
-##   (add -- twister_pines to check one course and list where its clashes are)
+##   (add -- twister_pines to check one course and list where its clashes are,
+##   or -- low_banks for only the made-up course of banked road on rock)
 
-## How much room karts need above the road.
-const HEADROOM := 2.5
+## How much room karts need above the road, and the 0.5 m past the kerbs, as
+## in TrackBuilder.
+const HEADROOM := 3.0
 ## How far a support can sink into the deck of its own road, near its top.
 const SINK := 0.3
 ## Road this far along the lap either side of a support counts as its own.
@@ -18,6 +20,20 @@ const OWN := 12.0
 ## How big the cells are that road samples are sorted into, to find the near
 ## ones quickly.
 const CELL := 8.0
+## Banked bends low over the ground on a theme with rock under raised road,
+## where a rock block would come out too short.
+const LOW_BANKS := {
+	"name": "Low banks", "theme": "canyon_mesa", "laps": 1,
+	"pieces": [
+		{"type": "straight", "length": 1},
+		{"type": "ramp", "length": 1, "rise": 0.5},
+		{"type": "arc", "turn": "right", "size": 4, "angle": 45, "bank": 15},
+		{"type": "arc", "turn": "left", "size": 4, "angle": 45, "bank": 22},
+		{"type": "arc", "turn": "right", "size": 3, "angle": 45, "bank": 25},
+		{"type": "ramp", "length": 1, "rise": -0.5},
+		{"type": "straight", "length": 1},
+	],
+}
 
 var failures := 0
 
@@ -41,6 +57,8 @@ func _run() -> void:
 		if file.ends_with(".json") and (only == "" or file.get_basename() == only):
 			names.append(file.get_basename())
 	names.sort()
+	if only == "" or only == "low_banks":
+		_low_banks()
 	var total := 0
 	for course in names:
 		for layout: Array in [[false, false], [false, true], [true, false], [true, true]]:
@@ -64,6 +82,24 @@ func _run() -> void:
 	check(total == 0, "%d supports on or through road across %d courses in 4 layouts" % [total, names.size()])
 	print("support clearance: %s" % ("passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## Rock under low banked road is left out rather than built inside out.
+func _low_banks() -> void:
+	var track := TrackPath.from_dict(LOW_BANKS)
+	var builder := TrackBuilder.new(track)
+	builder.scenery = "none"
+	builder._prepare()
+	builder._add_grass()
+	builder._add_pillars()
+	var flat := 0
+	for box in builder.supports:
+		var size := box.basis.get_scale()
+		if minf(size.x, minf(size.y, size.z)) < 0.4 or box.basis.determinant() <= 0.0:
+			flat += 1
+	check(flat == 0, "low banked road on rock: %d supports, %d too thin or inside out" % [builder.supports.size(), flat])
+	check(clashes(track, builder.supports, builder.support_samples).is_empty(), "low banked road on rock: none on or through road")
+	builder.free()
 
 
 ## Each support that overlaps a road it shouldn't, once, with the first road
@@ -125,7 +161,7 @@ static func _road_box(track: TrackPath, j: int, own: bool) -> Array:
 	var next := track.points[(j + 1) % track.points.size()]
 	var long := minf(p.distance_to(next), 2.0) * 0.5 + 0.05
 	var low := -SINK if own else -TrackBuilder.DECK
-	var wide := track.outer_half(j) + TrackPath.KERB
+	var wide := track.outer_half(j) + TrackPath.KERB + 0.5
 	var centre := p + up * (HEADROOM + low) * 0.5
 	return [centre, [right, up, forward], Vector3(wide, (HEADROOM - low) * 0.5, long)]
 
