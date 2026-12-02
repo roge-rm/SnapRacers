@@ -31,8 +31,14 @@ const MOST_ON_PAGE := 12
 ## How wide a card can get, and how few go across.
 const CARD_WIDTH := 200.0
 const GAP := 14
-## Cards across on a page of the game's cups. 2 only on a narrow screen.
-const ACROSS_CHOICES: Array[int] = [6, 4, 3, 2]
+## Cards across on a page of the game's cups, and the narrowest a card can be
+## before fewer go across.
+const GAME_ACROSS := 4
+const NARROWEST := 150.0
+## How tall the course layouts on a card are, and on a page of three rows,
+## which leaves the trophies more room.
+const OUTLINES := 40.0
+const OUTLINES_LOW := 28.0
 ## How far a finger slides across to turn the page.
 const SWIPE := 120.0
 ## The trophy's height on a card. The game's cups shrink it down to SMALLEST so
@@ -75,6 +81,8 @@ var _difficulty: Button
 var _trophies := {}
 ## Each card's trophy picture.
 var _pictures: Array[TextureRect] = []
+## Each card's course layouts, lower when there are three rows.
+var _outlines: Array[Control] = []
 ## Where a finger went down, for a swipe, or INF.
 var _swipe_from := Vector2.INF
 
@@ -176,6 +184,7 @@ func _show_page(which: String) -> void:
 		_grid.remove_child(card)
 		card.queue_free()
 	_pictures.clear()
+	_outlines.clear()
 	_trophies.clear()
 	var scroll := _column.get_parent().get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
@@ -261,10 +270,9 @@ func _width() -> float:
 	return maxf(room, CARD_WIDTH * 2.0 + GAP)
 
 
-## Your cups go as many across as fit. The game's cups go 6, 4 or 3 across,
-## whichever makes the trophies biggest, and of two about the same the one
-## with fewer gaps in its last row (2 across too on a narrow screen). The
-## trophies are sized so the rows fill the screen's height.
+## Your cups go as many across as fit. The game's cups go 4 across, with as
+## many rows as they need (3 or 2 across on a screen too narrow for 4), and
+## their trophies sized so the rows fill the screen's height.
 func _fit() -> void:
 	var room := _width()
 	_column.custom_minimum_size.x = room
@@ -272,21 +280,13 @@ func _fit() -> void:
 	var across := maxi(2, floori((room + GAP) / (CARD_WIDTH + GAP)))
 	var picture := -1.0
 	if not yours and count > 0:
-		var best := -1.0
-		var best_gaps := 0
-		for choice: int in ACROSS_CHOICES:
-			if choice == 2 and (room - GAP * 3) / 4.0 >= CARD_WIDTH:
-				continue
-			var wide := (room - GAP * (choice - 1)) / choice - MenuCard.LEFT - MenuCard.EDGE
-			var high := _picture_height(ceili(count / float(choice)))
-			var size_of := minf(wide, high) if high > 0.0 else wide
-			var gaps := (choice - count % choice) % choice
-			# Within a couple of pixels counts as the same size.
-			if size_of > best + 2.0 or (size_of > best - 2.0 and gaps < best_gaps):
-				best = size_of
-				best_gaps = gaps
-				across = choice
-				picture = high
+		across = GAME_ACROSS
+		while across > 2 and (room - GAP * (across - 1)) / across < NARROWEST:
+			across -= 1
+		var rows := ceili(count / float(across))
+		for view in _outlines:
+			view.custom_minimum_size.y = OUTLINES if rows < 3 else OUTLINES_LOW
+		picture = _picture_height(rows)
 	_grid.columns = across
 	var width := (room - GAP * (across - 1)) / across
 	for card in _grid.get_children():
@@ -373,7 +373,8 @@ func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, pa
 	for path in paths:
 		var view := CourseOutlineView.new(path, colour.lightened(0.3))
 		view.thickness = 1.6
-		view.custom_minimum_size = Vector2(0.0, 40.0)
+		view.custom_minimum_size = Vector2(0.0, OUTLINES)
+		_outlines.append(view)
 		view.size_flags_horizontal = SIZE_EXPAND_FILL
 		layouts.add_child(view)
 	_grid.add_child(card)

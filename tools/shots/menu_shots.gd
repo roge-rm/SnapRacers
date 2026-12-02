@@ -209,6 +209,20 @@ func _screens(only: Array) -> void:
 		await ready_pictures()
 		await frames(40)
 		await save(pair[0])
+	# A Classic page of twelve, borrowing four World cups, for one and for two.
+	for pair in [["cups_twelve", false], ["cups_twelve_two", true]]:
+		if not want.call(pair[0]):
+			continue
+		var was := GrandPrix._cups
+		var more: Array = was.duplicate(true)
+		for cup in more.filter(func(c): return c.get("page", "") == "world").slice(0, 4):
+			cup.page = "classic"
+		GrandPrix._cups = more
+		_cup_page(CupGrid.CLASSIC, pair[1])
+		await ready_pictures()
+		await frames(40)
+		await save(pair[0])
+		GrandPrix._cups = was
 	if want.call("settings"):
 		Game.show_settings()
 		await frames(10)

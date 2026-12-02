@@ -126,9 +126,34 @@ func _most_on_a_page() -> void:
 	check(cards.size() == 12, "fourteen classic cups make twelve cards (%d)" % cards.size())
 	check(cards[0].number == "01" and cards[11].number == "12", "numbered 01 to 12")
 	check(not cards.any(func(c): return c.has_meta("yours")), "with no Your courses card among them")
-	check(grid._grid.columns in [4, 6], "4 or 6 across (%d)" % grid._grid.columns)
 	grid.free()
+	# Twelve make 4 by 3, all on screen with the trophies a good size, on a
+	# phone, a computer and a tablet.
+	for screen_size in [Vector2i(1560, 720), Vector2i(1280, 720), Vector2i(1280, 768)]:
+		get_tree().root.size = screen_size
+		for two in [false, true]:
+			grid = CupGrid.new(Game.MODE_RACE, not two)
+			add_child(grid)
+			await frames(4)
+			var last: Control = grid._grid.get_child(11)
+			var trophy: float = grid._pictures[0].size.y
+			var label := "%s at %s" % ["two players" if two else "one player", screen_size]
+			check(grid._grid.columns == 4, "%s: 4 across (%d)" % [label, grid._grid.columns])
+			check(last.get_global_rect().end.y <= grid.size.y + 1.0, "%s: all three rows on screen (%d of %d)" % [label, last.get_global_rect().end.y, grid.size.y])
+			check(trophy >= 70.0, "%s: trophies %d tall" % [label, trophy])
+			grid.free()
+	get_tree().root.size = Vector2i(1280, 720)
 	GrandPrix._cups = was
+	# Eight make 4 by 2 and six 4 and 2.
+	for which in [[CupGrid.CLASSIC, 2], [CupGrid.WORLD, 2]]:
+		CupGrid._last_page[Game.MODE_PRACTICE] = which[0]
+		grid = CupGrid.new(Game.MODE_PRACTICE, true)
+		add_child(grid)
+		await frames(3)
+		var rows := ceili(grid._grid.get_child_count() / float(grid._grid.columns))
+		check(grid._grid.columns == 4 and rows == which[1], "%s: 4 across in %d rows" % [which[0], rows])
+		grid.free()
+	CupGrid._last_page.erase(Game.MODE_PRACTICE)
 
 
 func _turning() -> void:
