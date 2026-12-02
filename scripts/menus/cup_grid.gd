@@ -2,13 +2,14 @@ class_name CupGrid
 extends Control
 
 ## The cups on three pages, each with its trophy and its courses' layouts:
-## Classic, World and Your cups (Your courses outside a Grand Prix, which
-## opens CourseGrid). The tabs sit in the header beside the title, and LB/RB,
+## Classic cups, World cups and Your cups (Your courses outside a Grand Prix,
+## which opens CourseGrid). The title is the page's name with arrows either
+## side, and dots under the cards show the page. The arrows, the dots, LB/RB,
 ## Q/E, a swipe or the d-pad off the edge of the cards turn the page. The
 ## trophy's light grey until you finish the cup in the top three, then it's
 ## gold, silver or bronze for your best place in the layout Reverse and
 ## Mirrored currently pick. Weather, Time, Reverse and Mirrored sit between
-## the tabs and Back, and for two on one phone the AI's difficulty too
+## the title and Back, and for two on one phone the AI's difficulty too
 ## (not in Versus, which has no AI).
 ##
 ## In a Grand Prix you pick a cup to race. For a single race, a time trial,
@@ -55,9 +56,10 @@ var yours: bool:
 var _grid: GridContainer
 var _column: VBoxContainer
 var _conditions_row: HBoxContainer
-## The page tabs, and each page's tab.
-var _tabs: HBoxContainer
-var _tab_buttons := {}
+## The arrows on the title, and a dot for each page under the cards.
+var _back_arrow: PageArrow
+var _next_arrow: PageArrow
+var _dots := {}
 ## The title row, and the line under it the conditions go to when the title
 ## row hasn't room.
 var _header: HBoxContainer
@@ -81,7 +83,7 @@ func _init(for_mode := Game.MODE_GRAND_PRIX, for_one := false, your_cups := fals
 	mode = for_mode
 	alone = for_one
 	page = YOURS if your_cups else str(_last_page.get(mode, CLASSIC))
-	if not page in _pages():
+	if not page in PAGES or (page == YOURS and mode != Game.MODE_GRAND_PRIX):
 		page = CLASSIC
 
 
@@ -92,7 +94,9 @@ func focus_key() -> String:
 
 func _ready() -> void:
 	Game.cup_shown = ""
-	_column = MenuStyle.page(self, _title(), go_back, _width(), true)
+	_column = MenuStyle.page(self, _page_title(page), go_back, _width(), true)
+	_make_arrows()
+	_make_dots()
 	_conditions_row = _make_conditions_row()
 	_put_in_header(_conditions_row)
 	_grid = GridContainer.new()
@@ -107,15 +111,31 @@ func _ready() -> void:
 	(_column.get_parent().get_parent() as Control).resized.connect(_fit)
 	margin.theme_changed.connect(_fit)
 	_show_page(page)
-	# The cards come first, not the tabs and conditions above them.
+	# The cards come first, not the conditions above them.
 	PadFocus.focus_first(_grid)
 
 
-## The pages you can turn to: Your courses is another screen, so it's left out.
+## The pages in order. Outside a Grand Prix the last is Your courses, which
+## opens on its own screen.
 func _pages() -> Array[String]:
-	if mode == Game.MODE_GRAND_PRIX:
-		return PAGES
-	return [CLASSIC, WORLD]
+	return PAGES
+
+
+## The title for a page.
+func _page_title(which: String) -> String:
+	match which:
+		CLASSIC:
+			return "Classic cups"
+		WORLD:
+			return "World cups"
+	return "Your cups" if mode == Game.MODE_GRAND_PRIX else "Your courses"
+
+
+## The arrows go one page along, without going round.
+func _step(by: int) -> void:
+	var to := PAGES.find(page) + by
+	if to >= 0 and to < PAGES.size():
+		_turn(PAGES[to])
 
 
 ## LB and RB, or Q and E, go to the page before or after, round and round.
@@ -127,9 +147,13 @@ func next_tab(by: int) -> void:
 	_turn(pages[posmod(pages.find(page) + by, pages.size())])
 
 
-## Opens another page, with a controller's focus on its first card.
+## Opens another page, with a controller's focus on its first card. Your
+## courses opens CourseGrid instead.
 func _turn(to: String) -> void:
 	if to == page:
+		return
+	if to == YOURS and mode != Game.MODE_GRAND_PRIX:
+		Game.show_course_grid(mode, alone, CourseGrid.YOURS)
 		return
 	_show_page(to)
 	if PadFocus.using_pad and _grid.get_child_count() > 0:
@@ -140,8 +164,14 @@ func _turn(to: String) -> void:
 func _show_page(which: String) -> void:
 	page = which
 	_last_page[mode] = which
-	for key in _tab_buttons:
-		MenuStyle.snug(_tab_buttons[key], key == page, UiKit.BUTTON_HEIGHT)
+	MenuStyle.retitle(_column, _page_title(which))
+	var at := PAGES.find(which)
+	_back_arrow.disabled = at == 0
+	_next_arrow.disabled = at == PAGES.size() - 1
+	_back_arrow.queue_redraw()
+	_next_arrow.queue_redraw()
+	for key in _dots:
+		_dots[key].on = key == which
 	for card in _grid.get_children():
 		_grid.remove_child(card)
 		card.queue_free()
@@ -221,17 +251,6 @@ func _off_the_edge(right: bool) -> void:
 	if edge and to >= 0 and to < pages.size():
 		get_viewport().set_input_as_handled()
 		_turn(pages[to])
-
-
-func _title() -> String:
-	match mode:
-		Game.MODE_GRAND_PRIX:
-			return "Grand Prix"
-		Game.MODE_TIME_TRIAL:
-			return "Time trial"
-		Game.MODE_PRACTICE:
-			return "Practice"
-	return "Single race" if alone else "Pick a course"
 
 
 ## The page is as wide as the margins allow.
@@ -406,7 +425,7 @@ static func _starter(mine: CupDesign, id: String, two: bool) -> Callable:
 	return func() -> void: Game.start_grand_prix(mine.to_cup(id), two)
 
 
-## Weather, time, reverse and mirrored, in the header between the tabs and Back.
+## Weather, time, reverse and mirrored, in the header between the title and Back.
 func _make_conditions_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -470,40 +489,42 @@ func _hold_widths() -> void:
 	_fit_header()
 
 
-## Classic, World and Your cups as pills, the open one lit. Outside a Grand
-## Prix the last is Your courses, which opens them on their own screen.
-func _make_tabs() -> HBoxContainer:
+## Puts an arrow either side of the title's words on the red ribbon.
+func _make_arrows() -> void:
+	var outer := _column.get_parent().get_parent().get_parent()
+	var ribbon := outer.get_child(0).get_child(0) as PanelContainer
+	var label := ribbon.get_child(0) as Label
+	ribbon.remove_child(label)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.size_flags_vertical = SIZE_SHRINK_CENTER
-	# The title shortens to leave room for these (see MenuStyle.page()).
-	row.set_meta("beside_title", true)
+	row.add_theme_constant_override("separation", 6)
+	ribbon.add_child(row)
+	_back_arrow = PageArrow.new(true)
+	_back_arrow.pressed.connect(_step.bind(-1))
+	row.add_child(_back_arrow)
+	row.add_child(label)
+	_next_arrow = PageArrow.new(false)
+	_next_arrow.pressed.connect(_step.bind(1))
+	row.add_child(_next_arrow)
+
+
+## A dot for each page, centred under the cards. Tapping one opens its page.
+func _make_dots() -> void:
+	var outer := _column.get_parent().get_parent().get_parent()
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	outer.add_child(row)
 	for key in PAGES:
-		var b := Button.new()
-		b.focus_mode = FOCUS_ALL
-		b.custom_minimum_size.y = UiKit.BUTTON_HEIGHT
-		b.size_flags_vertical = SIZE_SHRINK_CENTER
-		b.set_meta("page", key)
-		match key:
-			CLASSIC:
-				b.text = "Classic"
-			WORLD:
-				b.text = "World"
-			YOURS:
-				b.set_meta("yours", true)
-				b.text = "Your cups" if mode == Game.MODE_GRAND_PRIX else "Your courses"
-		if key == YOURS and mode != Game.MODE_GRAND_PRIX:
-			b.pressed.connect(Game.show_course_grid.bind(mode, alone, CourseGrid.YOURS))
-		else:
-			b.pressed.connect(_turn.bind(key))
-		MenuStyle.snug(b, key == page, UiKit.BUTTON_HEIGHT)
-		row.add_child(b)
-		_tab_buttons[key] = b
-	return row
+		var dot := PageDot.new()
+		dot.tooltip_text = _page_title(key)
+		dot.pressed.connect(_turn.bind(key))
+		if key == YOURS:
+			dot.set_meta("yours", true)
+		row.add_child(dot)
+		_dots[key] = dot
 
 
-## Puts the tabs and the conditions in the title row, in the space the red
-## bars used.
+## Puts the conditions in the title row, in the space the red bars used.
 func _put_in_header(row: HBoxContainer) -> void:
 	var outer: VBoxContainer = _column.get_parent().get_parent().get_parent()
 	var top: HBoxContainer = outer.get_child(0)
@@ -516,11 +537,8 @@ func _put_in_header(row: HBoxContainer) -> void:
 	row.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.size_flags_vertical = SIZE_SHRINK_CENTER
 	back.size_flags_horizontal = SIZE_SHRINK_END
-	_tabs = _make_tabs()
-	top.add_child(_tabs)
-	top.move_child(_tabs, 1)
 	top.add_child(row)
-	top.move_child(row, 2)
+	top.move_child(row, 1)
 	_header = top
 	_under_header = HBoxContainer.new()
 	_under_header.alignment = BoxContainer.ALIGNMENT_END
@@ -529,7 +547,7 @@ func _put_in_header(row: HBoxContainer) -> void:
 	_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	_spacer.visible = false
 	top.add_child(_spacer)
-	top.move_child(_spacer, 3)
+	top.move_child(_spacer, 2)
 	outer.add_child(_under_header)
 	outer.move_child(_under_header, 1)
 	resized.connect(_fit_header)
@@ -555,7 +573,7 @@ func _fit_header() -> void:
 	if fits and row.get_parent() != _header:
 		_under_header.remove_child(row)
 		_header.add_child(row)
-		_header.move_child(row, _tabs.get_index() + 1)
+		_header.move_child(row, 1)
 		_under_header.visible = false
 		_spacer.visible = false
 	elif not fits and row.get_parent() != _under_header:
@@ -622,3 +640,53 @@ func go_back() -> void:
 			Game.show_multiplayer()
 	else:
 		Game.show_single_player()
+
+
+## A triangle pointing to the page before or after, on the title's ribbon.
+## Faded at the first or last page.
+class PageArrow extends Button:
+	var left := false
+
+	func _init(points_left: bool) -> void:
+		left = points_left
+		focus_mode = FOCUS_NONE
+		custom_minimum_size = Vector2(34.0, 48.0)
+		size_flags_vertical = SIZE_SHRINK_CENTER
+		tooltip_text = "Page before" if left else "Next page"
+		var none := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(state, none)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_ENTER or what == NOTIFICATION_MOUSE_EXIT:
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var d := -1.0 if left else 1.0
+		var ink := Color(UiKit.WHITE, 0.3 if disabled else 1.0)
+		if not disabled and is_hovered():
+			ink = MenuStyle.ACCENT
+		draw_colored_polygon(PackedVector2Array([c + Vector2(10.0 * d, 0.0), c + Vector2(-8.0 * d, -12.0), c + Vector2(-8.0 * d, 12.0)]), ink)
+
+
+## One of the dots under the cards, filled in for the page that's open.
+class PageDot extends Button:
+	var on := false:
+		set(value):
+			on = value
+			queue_redraw()
+
+	func _init() -> void:
+		focus_mode = FOCUS_NONE
+		custom_minimum_size = Vector2(28.0, 20.0)
+		var none := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(state, none)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		if on:
+			draw_circle(c, 6.0, MenuStyle.ACCENT)
+		else:
+			draw_circle(c, 5.0, Color(UiKit.WHITE, 0.4))

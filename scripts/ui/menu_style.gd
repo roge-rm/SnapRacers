@@ -414,16 +414,13 @@ static func page(root: Control, heading_text: String, back: Callable, width := 7
 	var back_button := link("Back", back, "back")
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(back_button)
-	# A long title is cut short with dots rather than squeezing Back, or
-	# anything a page puts in the row with the "beside_title" meta, like tabs.
+	# A long title is cut short with dots rather than squeezing Back.
+	# retitle() changes it.
 	var fit := func() -> void:
 		var across := margin.get_viewport_rect().size.x - margin.get_theme_constant("margin_left") - margin.get_theme_constant("margin_right")
-		var gap := top.get_theme_constant("separation")
-		var room := across - back_button.get_combined_minimum_size().x - bars.custom_minimum_size.x - gap * 2
-		for child in top.get_children():
-			if child.has_meta("beside_title") and child.visible:
-				room -= child.get_combined_minimum_size().x + gap
-		fit_ribbon(title_box, heading_text, room)
+		var room := across - back_button.get_combined_minimum_size().x - bars.custom_minimum_size.x - top.get_theme_constant("separation") * 2
+		fit_ribbon(title_box, str(title_box.get_meta("title", heading_text)), room)
+	title_box.set_meta("fit", fit)
 	margin.resized.connect(fit)
 	margin.theme_changed.connect(fit)
 	fit.call_deferred()
@@ -465,13 +462,38 @@ static func ribbon(text: String) -> PanelContainer:
 
 
 ## Makes a ribbon() with `text` on it no wider than `room`, its words cut
-## short with dots if they don't fit.
+## short with dots if they don't fit. The words can sit in a row with other
+## things on the ribbon (see ribbon_label()), which keep their room.
 static func fit_ribbon(box: PanelContainer, text: String, room: float) -> void:
-	var label := box.get_child(0) as Label
+	var label := ribbon_label(box)
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
 	var whole := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + label.get_theme_constant("outline_size")
-	label.custom_minimum_size.x = clampf(whole, 0.0, maxf(room - _ribbon().get_minimum_size().x, 60.0))
+	var others := 0.0
+	var row := label.get_parent() as BoxContainer
+	if row != null:
+		others = row.get_theme_constant("separation") * (row.get_child_count() - 1)
+		for child in row.get_children():
+			if child != label and child is Control and child.visible:
+				others += child.get_combined_minimum_size().x
+	label.custom_minimum_size.x = clampf(whole, 0.0, maxf(room - _ribbon().get_minimum_size().x - others, 60.0))
+
+
+## The words on a ribbon(), on it or in a row on it.
+static func ribbon_label(box: PanelContainer) -> Label:
+	var first := box.get_child(0)
+	if first is Label:
+		return first
+	return first.find_children("*", "Label", true, false)[0]
+
+
+## Changes the title of a page made by page() and fits it again.
+static func retitle(column: Control, text: String) -> void:
+	var outer := column.get_parent().get_parent().get_parent()
+	var box := outer.get_child(0).get_child(0) as PanelContainer
+	ribbon_label(box).text = text
+	box.set_meta("title", text)
+	(box.get_meta("fit") as Callable).call()
 
 
 static func _ribbon() -> StyleBox:

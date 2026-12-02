@@ -124,7 +124,7 @@ func _cup_header() -> void:
 	var top: HBoxContainer = outer.get_child(0)
 	check(cups._conditions_row.get_parent() == top, "weather, time, reverse and mirrored sit in the header")
 	var back := top.get_child(top.get_child_count() - 1) as Button
-	check(cups._conditions_row.get_index() == 2 and cups._tabs.get_index() == 1 and back != null and back.text == "Back", "between the tabs and Back, with the tabs beside the title")
+	check(cups._conditions_row.get_index() == 1 and back != null and back.text == "Back", "between the title and Back")
 	check(cups._conditions_row.get_child_count() == 4 and cups._difficulty == null, "the four picks share that row, with no difficulty for one")
 	check(cups._conditions_row.get_child(0) == cups._weather and cups._conditions_row.get_child(1) == cups._time and cups._conditions_row.get_child(2) == cups._reversed and cups._conditions_row.get_child(3) == cups._mirrored, "weather and time sit before reverse and mirrored")
 	Game.set_weather("rain")
@@ -202,13 +202,12 @@ func _cup_header_steady() -> void:
 
 
 ## Everything on the cup screen stays on screen, with the difficulty too for
-## two players, on a 16:9 screen like a computer's and a phone's. On a very
-## wide one the picks fit in the title row beside the tabs.
+## two players, on a 16:9 screen like a computer's and a phone's.
 func _cup_header_fits() -> void:
 	print("-- Cup header fits")
 	var was_versus := Game.versus
 	Game.versus = false
-	for screen_size in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(2400, 720)]:
+	for screen_size in [Vector2i(1280, 720), Vector2i(1600, 720)]:
 		get_tree().root.size = screen_size
 		for two in [false, true]:
 			var cups := CupGrid.new(Game.MODE_RACE, not two)
@@ -226,7 +225,7 @@ func _cup_header_fits() -> void:
 			var label := "%s at %s" % ["two players" if two else "one player", screen_size]
 			check(outside.is_empty(), "%s: everything's on screen (%s)" % [label, ", ".join(outside)])
 			check((cups._difficulty != null) == two, "%s: the difficulty is there only for two" % label)
-			if not two and screen_size.x >= 2400:
+			if not two and screen_size.x >= 1600:
 				check(cups._conditions_row.get_parent() == cups._header, "%s: the picks stay in the title row" % label)
 			cups.free()
 	Game.versus = was_versus

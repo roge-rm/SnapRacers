@@ -79,6 +79,10 @@ func swipe(from: Vector2, to: Vector2) -> void:
 	await frames(3)
 
 
+func title_of(grid: CupGrid) -> String:
+	return MenuStyle.ribbon_label(grid._header.get_child(0)).text
+
+
 func cup_ids(grid: CupGrid) -> Array:
 	return grid._grid.get_children().filter(func(c): return c.has_meta("cup")).map(func(c): return str(c.get_meta("cup")))
 
@@ -133,15 +137,19 @@ func _turning() -> void:
 	await frames(3)
 	var grid: CupGrid = screen()
 	check(grid.page == CupGrid.CLASSIC and cup_ids(grid) == CLASSIC_IDS, "the Grand Prix opens on Classic")
-	check(grid._tab_buttons.size() == 3 and grid._tab_buttons[CupGrid.YOURS].text == "Your cups", "with tabs for Classic, World and Your cups")
+	check(title_of(grid) == "Classic cups", "titled Classic cups (%s)" % title_of(grid))
+	check(grid._back_arrow.disabled and not grid._next_arrow.disabled, "with the arrow back faded on the first page")
+	check(grid._dots.size() == 3 and grid._dots[CupGrid.CLASSIC].on and not grid._dots[CupGrid.WORLD].on, "and the first of three dots filled in")
 	check(cup_ids(grid).size() == grid._grid.get_child_count(), "and no Your cups card among the cups")
 	check(grid._grid.get_child(0).number == "01", "numbered from 01")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(grid.page == CupGrid.WORLD and cup_ids(grid) == WORLD_IDS, "RB goes to World")
+	check(title_of(grid) == "World cups" and grid._dots[CupGrid.WORLD].on, "titled World cups, with its dot filled in")
 	check(focused() != null and focused().get_meta("cup", "") == "island", "with its first cup picked out")
 	check(grid._grid.get_child(0).number == "01", "numbered from 01 again")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
-	check(grid.page == CupGrid.YOURS, "RB again goes to Your cups")
+	check(grid.page == CupGrid.YOURS and title_of(grid) == "Your cups", "RB again goes to Your cups")
+	check(grid._next_arrow.disabled and not grid._back_arrow.disabled, "with the arrow on faded on the last page")
 	check(grid._grid.get_children().any(func(c): return c.has_meta("make")), "which has Make a cup")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(grid.page == CupGrid.CLASSIC, "and round to Classic")
@@ -151,9 +159,18 @@ func _turning() -> void:
 	check(grid.page == CupGrid.CLASSIC, "E goes to the next page")
 	await key(KEY_Q)
 	check(grid.page == CupGrid.YOURS, "Q to the one before")
-	grid._tab_buttons[CupGrid.WORLD].pressed.emit()
+	grid._dots[CupGrid.CLASSIC].pressed.emit()
 	await frames(2)
-	check(grid.page == CupGrid.WORLD, "tapping a tab opens its page")
+	check(grid.page == CupGrid.CLASSIC, "tapping a dot opens its page")
+	grid._next_arrow.pressed.emit()
+	await frames(2)
+	check(grid.page == CupGrid.WORLD, "the arrow on goes to the next page")
+	grid._back_arrow.pressed.emit()
+	grid._back_arrow.pressed.emit()
+	await frames(2)
+	check(grid.page == CupGrid.CLASSIC, "and the arrow back to the one before, stopping at the first")
+	grid._next_arrow.pressed.emit()
+	await frames(2)
 	var middle := grid.size * 0.5
 	await swipe(middle, middle + Vector2(300.0, 0.0))
 	check(grid.page == CupGrid.CLASSIC, "a swipe to the right goes to the page before")
@@ -175,17 +192,19 @@ func _turning() -> void:
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	check(grid.page == CupGrid.CLASSIC, "and off the left back to Classic")
 
-	# Outside a Grand Prix the third tab opens your courses.
+	# Outside a Grand Prix the third page opens your courses.
 	Game.show_tracks(Game.MODE_TIME_TRIAL, true)
 	await frames(3)
 	grid = screen()
-	check(grid._tab_buttons[CupGrid.YOURS].text == "Your courses", "a time trial has Your courses for the third tab")
+	check(grid._dots[CupGrid.YOURS].tooltip_text == "Your courses", "a time trial has Your courses for the third page")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
-	await pad(JOY_BUTTON_RIGHT_SHOULDER)
-	check(screen() == grid and grid.page == CupGrid.CLASSIC, "RB only goes round Classic and World")
-	grid._tab_buttons[CupGrid.YOURS].pressed.emit()
+	check(screen() == grid and grid.page == CupGrid.WORLD, "RB goes to World")
+	grid._next_arrow.pressed.emit()
 	await frames(3)
-	check(screen() is CourseGrid and screen().cup == CourseGrid.YOURS, "and tapping it opens your courses")
+	check(screen() is CourseGrid and screen().cup == CourseGrid.YOURS, "and the arrow on from there opens your courses")
+	screen().go_back()
+	await frames(3)
+	check(screen() is CupGrid and screen().page == CupGrid.WORLD, "Back from them comes back to World")
 	Game.show_menu()
 	await frames(2)
 
@@ -267,25 +286,24 @@ func _header_fits() -> void:
 			var outside := []
 			var back: Control = cups._header.get_child(cups._header.get_child_count() - 1)
 			var watch: Array = [back, cups._weather, cups._time, cups._reversed, cups._mirrored, cups._difficulty]
-			watch.append_array(cups._tab_buttons.values())
+			watch.append_array([cups._back_arrow, cups._next_arrow])
 			for c in watch:
 				if c != null and not room.encloses(c.get_global_rect().grow(-1.0)):
-					outside.append(c.text)
+					outside.append(c.text if c.text != "" else c.tooltip_text)
 			if cups._grid.get_global_rect().end.x > cups.size.x + 1.0:
 				outside.append("the cups")
-			var tabs: Rect2 = cups._tabs.get_global_rect()
-			var row: Rect2 = cups._conditions_row.get_global_rect()
-			if tabs.intersects(row.grow(-1.0)):
-				outside.append("tabs over the conditions")
+			if cups._header.get_child(0).get_global_rect().intersects(cups._conditions_row.get_global_rect().grow(-1.0)):
+				outside.append("title over the conditions")
 			var label := "%s at %s" % ["two players" if two else "one player", screen_size]
 			check(outside.is_empty(), "%s: everything's on screen (%s)" % [label, ", ".join(outside)])
-			check(cups._tabs.get_parent() == cups._header, "%s: the tabs sit in the title row" % label)
+			if not two and screen_size.x >= 1600:
+				check(cups._conditions_row.get_parent() == cups._header, "%s: the picks stay in the title row" % label)
 			cups.free()
 	# A camera hole down the left side widens both margins, and the title
-	# shortens so the tabs and Back still fit.
+	# shortens so its arrows and Back still fit.
 	get_tree().root.size = Vector2i(1280, 720)
 	var scale := SafeArea.screen_size(get_viewport()) / get_viewport().get_visible_rect().size
-	SafeArea.pretend = [Rect2(Vector2(0.0, 300.0) * scale, Vector2(170.0, 120.0) * scale)]
+	SafeArea.pretend = [Rect2(Vector2(0.0, 300.0) * scale, Vector2(230.0, 120.0) * scale)]
 	for alone in [true, false]:
 		var cups := CupGrid.new(Game.MODE_RACE, alone)
 		add_child(cups)
@@ -295,15 +313,21 @@ func _header_fits() -> void:
 		var back: Control = cups._header.get_child(cups._header.get_child_count() - 1)
 		var title: Control = cups._header.get_child(0)
 		var watch: Array = [title, back]
-		watch.append_array(cups._tab_buttons.values())
+		watch.append_array([cups._back_arrow, cups._next_arrow])
 		for c in watch:
 			if not room.encloses(c.get_global_rect().grow(-1.0)):
-				outside.append(c.get_class() if not c is Button else c.text)
-		if title.get_global_rect().intersects(cups._tabs.get_global_rect().grow(-1.0)) or cups._tabs.get_global_rect().intersects(back.get_global_rect().grow(-1.0)):
+				outside.append(c.get_class() if not c is Button else c.tooltip_text if c.text == "" else c.text)
+		if title.get_global_rect().intersects(back.get_global_rect().grow(-1.0)):
 			outside.append("overlapping")
+		if not title.get_global_rect().grow(1.0).encloses(cups._next_arrow.get_global_rect()):
+			outside.append("arrow off the title")
 		var margin := MenuStyle.page_margin(cups._column)
-		check(margin.get_theme_constant("margin_left") > 160, "the hole widens the margin (%d)" % margin.get_theme_constant("margin_left"))
-		check(outside.is_empty(), "%s with a camera hole: title, tabs and Back fit (%s)" % [cups._title(), ", ".join(outside)])
+		check(margin.get_theme_constant("margin_left") > 220, "the hole widens the margin (%d)" % margin.get_theme_constant("margin_left"))
+		check(outside.is_empty(), "%s with a camera hole: title, arrows and Back fit (%s)" % [title_of(cups), ", ".join(outside)])
+		# However little room there is, the title and its arrows keep inside it.
+		var ribbon := title as PanelContainer
+		MenuStyle.fit_ribbon(ribbon, "Classic cups", 320.0)
+		check(ribbon.get_combined_minimum_size().x <= 321.0, "squeezed to 320, the title with its arrows fits (%d)" % ribbon.get_combined_minimum_size().x)
 		cups.free()
 	SafeArea.pretend = []
 	Game.versus = was_versus
