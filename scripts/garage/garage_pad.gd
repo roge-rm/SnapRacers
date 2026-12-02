@@ -168,10 +168,9 @@ func _focus_drawer(again := false) -> bool:
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused != null and garage.ui._tiles.is_ancestor_of(focused) and not again:
 		return false
-	for tile in garage.ui._tiles.get_children():
-		if tile is GarageUI.PartTile and not tile.is_queued_for_deletion():
-			tile.grab_focus()
-			return true
+	for tile in garage.ui.part_tiles.values():
+		tile.grab_focus()
+		return true
 	return false
 
 

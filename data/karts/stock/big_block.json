@@ -1,6 +1,6 @@
 {
 	"name": "Big Block",
-	"about": "A muscle car with a big engine under a long striped bonnet. Heavy and strong, and quick once it gets going.",
+	"about": "A muscle car with a big engine under a long striped hood. Heavy and strong, and quick once it gets going.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 28.0, 60], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_slick", "pos": [120.0, 0, 48.0], "turn": 0},

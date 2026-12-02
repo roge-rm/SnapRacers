@@ -1107,7 +1107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_drag(event)
 	elif event is InputEventMouseMotion and ui.brushing() and not _stroke:
 		move_brush(_ground_point(event.position))
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and not ui.is_over_ui(event.position):
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				_zoom(0.9)

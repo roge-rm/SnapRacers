@@ -1,0 +1,15 @@
+{
+	"name": "Bike starter",
+	"parts": [
+		{"id": "b_open_frame", "pos": [180, 28, 90], "turn": 0},
+		{"id": "b_open_fork_road", "pos": [180, 28, 54], "turn": 0},
+		{"id": "b_open_swingarm_road", "pos": [180, 28, 190], "turn": 0},
+		{"id": "w_moto", "pos": [192, 0, 28], "turn": 0},
+		{"id": "w_moto", "pos": [192, 0, 204], "turn": 0},
+		{"id": "engine_small", "pos": [180, 36, 120], "turn": 0},
+		{"id": "b_bars", "pos": [160, 96, 90], "turn": 0},
+		{"id": "b_tank", "pos": [180, 96, 110], "turn": 0},
+		{"id": "b_saddle", "pos": [180, 96, 150], "turn": 0},
+		{"id": "b_footpegs", "pos": [160, 36, 160], "turn": 0}
+	]
+}

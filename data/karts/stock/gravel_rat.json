@@ -1,6 +1,6 @@
 {
 	"name": "Gravel Rat",
-	"about": "A rally car on knobbly tires with four lamps on the bonnet. At home on dirt and gravel and fine on the road too.",
+	"about": "A rally car on knobby tires with four lamps on the hood. At home on dirt and gravel and fine on the road too.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 29.6, 60], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_offroad", "pos": [128.0, 0, 46.4], "turn": 0},

@@ -1,6 +1,6 @@
 {
 	"name": "Sandhopper",
-	"about": "A dune buggy on big knobbly tires with a roll cage and lamps on top. Happiest off the road, in sand and on grass.",
+	"about": "A dune buggy on big knobby tires with a roll cage and lamps on top. Happiest off the road, in sand and on grass.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 29.6, 20], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_offroad", "pos": [128.0, 0, 6.4], "turn": 0},

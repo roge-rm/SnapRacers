@@ -237,7 +237,7 @@ def arches(k, T, axles, colour, sides=None, part="p_arch_2x6_smooth"):
 
 
 # 2. A muscle car, low and long with black stripes nose to tail.
-k = kart("big_block", "Big Block", "A muscle car with a big engine under a long striped bonnet. Heavy and strong, and quick once it gets going.")
+k = kart("big_block", "Big Block", "A muscle car with a big engine under a long striped hood. Heavy and strong, and quick once it gets going.")
 T = racer(k, "w_slick", "w_slick", 3, 10, width=4)
 arches(k, T, (3, 11), ORANGE, sides=ORANGE)
 (k.add("p_plate_4x6", 8, T, 1, colour=ORANGE)
@@ -256,7 +256,7 @@ arches(k, T, (3, 11), ORANGE, sides=ORANGE)
     .add("d_rear_wing_8", 6, T + 3, 13, colour=DARK))
 
 # 3. A stock car for the oval, a cab in the middle and a number on the roof.
-k = kart("oval_ace", "Oval Ace", "A stock car built for long fast bends, with a roof over the driver and a spoiler on the boot. Steady and easy to drive.")
+k = kart("oval_ace", "Oval Ace", "A stock car built for long fast bends, with a roof over the driver and a spoiler on the trunk. Steady and easy to drive.")
 T = racer(k, "w_racing", "w_racing", 3, 8, width=4)
 arches(k, T, (3, 9), BLUE, part="p_arch_2x6_yellow_stripe")
 (k.add("p_plate_4x4", 8, T, 1, colour=BLUE)
@@ -293,9 +293,9 @@ T = racer(k, "w_kart", "w_kart_wide", 1, 10, arches=0, width=4)
     .add("p_tile_2x2", 6, T + 2, 6, colour=SILVER)
     .add("p_tile_2x4", 12, T - 1, 4, colour=KART_GREEN))
 
-# 5. A rally car in white with red and blue stripes, lamps on the bonnet,
+# 5. A rally car in white with red and blue stripes, lamps on the hood,
 # a light pod on the roof and mud flaps.
-k = kart("gravel_rat", "Gravel Rat", "A rally car on knobbly tires with four lamps on the bonnet. At home on dirt and gravel and fine on the road too.")
+k = kart("gravel_rat", "Gravel Rat", "A rally car on knobby tires with four lamps on the hood. At home on dirt and gravel and fine on the road too.")
 T = racer(k, "w_offroad", "w_offroad", 3, 8, width=4)
 arches(k, T, (3, 9), WHITE)
 (k.add("p_plate_4x4", 8, T, 1, colour=WHITE)
@@ -386,9 +386,9 @@ k = kart("flathead", "Flathead", "A hot rod with a blower V8 out in the open and
     .add("p_plate_2x2", 9, 4.5, 9, colour=TEAL)
     .add("p_curve_2x2", 9, 5.5, 9, rot=2, colour=TEAL))
 
-# 9. A dune buggy: knobbly tires, a short yellow nose, a roll cage with
+# 9. A dune buggy: knobby tires, a short yellow nose, a roll cage with
 # lamps on top and the engine out the back.
-k = kart("sandhopper", "Sandhopper", "A dune buggy on big knobbly tires with a roll cage and lamps on top. Happiest off the road, in sand and on grass.")
+k = kart("sandhopper", "Sandhopper", "A dune buggy on big knobby tires with a roll cage and lamps on top. Happiest off the road, in sand and on grass.")
 T = racer(k, "w_offroad", "w_offroad", 1, 8, arches=0, width=4)
 (k.add("p_bonnet_4x4", 8, T, 0, colour=YELLOW)
     .pair("p_tile_1x2", 8, T, 5, colour=YELLOW)
@@ -438,7 +438,7 @@ T = racer(k, "w_kart_slick", "w_kart_slick", 1, 8, arches=0, width=4)
 
 # 26. A sprint car: a small nose, the driver in a cage with a huge flat wing
 # on top, the engine behind and a wider tire on the right back corner.
-k = kart("dirt_wing", "Dirt Wing", "A sprint car with a huge wing on top and a fat tire on the right. Brilliant on dirt, and a bit twitchy on tarmac.")
+k = kart("dirt_wing", "Dirt Wing", "A sprint car with a huge wing on top and a fat tire on the right. Brilliant on dirt, and a bit twitchy on asphalt.")
 T = racer(k, "w_racing", "w_truck", 2, 10, arches=0, width=4, rims=YELLOW)
 # The right back wheel is the wide one.
 wide = [p for p in k.parts if p["id"] == "w_truck"][-1]
@@ -456,9 +456,9 @@ k.fine("w_sprint_right", 12 * STUD, 0, 11 * STUD - fine_size("w_sprint_right")[2
     .pair("p_tile_1x4", 8, T + 3, 8, colour=YELLOW)
     .add("d_sprint_wing", 6.5, T + 11.8, 3.5, colour=YELLOW))
 
-# 27. A rally hatchback: a short striped bonnet, a car cab right to the
+# 27. A rally hatchback: a short striped hood, a car cab right to the
 # back with the engine in behind the seat, and lamps on the roof.
-k = kart("hot_hatch", "Hot Hatch", "A little rally hatchback on knobbly tires. It grips on everything, road, dirt or grass, and it's middling on the straights.")
+k = kart("hot_hatch", "Hot Hatch", "A little rally hatchback on knobby tires. It grips on everything, road, dirt or grass, and it's middling on the straights.")
 T = racer(k, "w_offroad", "w_offroad", 3, 8, width=4)
 arches(k, T, (3, 9), RED)
 (k.add("p_plate_4x6", 8, T, 1, colour=RED)
@@ -512,7 +512,7 @@ T = racer(k, "w_offroad", "w_offroad", 1, 8, arches=0, width=4, rims=WHITE)
 # Trucks.
 
 def fenders(k, wheel_z, top):
-    """A truck mudguard over each wheel of a pair whose middle is at
+    """A truck fender over each wheel of a pair whose middle is at
     `wheel_z`, on a chassis 4 wide, their plates on studs `top` plates up."""
     y = top * PLATE - 12
     k.fine("d_truck_fender", 6 * STUD, y, (wheel_z - 2) * STUD)
@@ -543,7 +543,7 @@ B = T + 4
     .add("p_plate_4x6", 8, B + 3, 8, colour=PURPLE)
     .add("p_tile_2x6", 8, B + 4, 8, colour=LIME).add("p_tile_2x6", 10, B + 4, 8, colour=LIME))
 
-# 12. A big rig cab racer: a tall cab behind a bonnet and grille, stacks
+# 12. A big rig cab racer: a tall cab behind a hood and grille, stacks
 # behind the cab and a fifth wheel at the back. It's built by hand, so the
 # back wheels sit far enough back for the stacks.
 k = kart("long_haul", "Long Haul", "A big rig with the trailer left behind. Heavy and slow to get going, then hard to stop, and it shoves everyone out of the way.")
@@ -575,9 +575,9 @@ fenders(k, 2, T + 3)
 fenders(k, 11, T + 3)
 
 # 13. A trophy truck: white with a red stripe and a number on the doors, big
-# knobbly tires under black mudguards, lamps on the roof, a roll bar behind the
+# knobby tires under black fenders, lamps on the roof, a roll bar behind the
 # cab and a spare wheel in the back.
-k = kart("desert_pro", "Desert Pro", "A desert racer on big knobbly tires. Fast over the rough stuff and happy on the road too.")
+k = kart("desert_pro", "Desert Pro", "A desert racer on big knobby tires. Fast over the rough stuff and happy on the road too.")
 T = racer(k, "w_truck", "w_truck", 1, 10, arches=0, width=4)
 (k.pair("p_brick_1x4", 8, T, 0, colour=WHITE)
     .add("p_brick_2x4", 9, T, 0, colour=WHITE)
@@ -661,7 +661,7 @@ T = racer(k, "w_truck", "w_truck", 1, 12, arches=0, width=4)
 fenders(k, 2, T + 3)
 fenders(k, 12, T + 3)
 
-# 31. A rock crawler: tall on huge wheels, a lime bonnet out front, an
+# 31. A rock crawler: tall on huge wheels, a lime hood out front, an
 # open cage with lamps and the engine out back over the back wheels, which
 # need the weight to push.
 k = kart("rock_crawler", "Rock Crawler", "A rock crawler up on huge wheels. Slow, but it doesn't care what's under it.")
@@ -738,8 +738,8 @@ bike("streak", "Streak", "A superbike, low and faired in. Very fast and quick to
       ("b_fork_sport", (-25, 20.4, -10), None)],
      [("w_scooter", 0, None, 0), ("w_scooter", 140, None, 0)])
 
-# 16. A scrambler in orange with a white number, up high on knobbly wheels.
-bike("scrambler", "Scrambler", "A dirt bike up on big knobbly wheels. It rides over grass and bumps better than anything, but it's slow to turn on tarmac.", 45,
+# 16. A scrambler in orange with a white number, up high on knobby wheels.
+bike("scrambler", "Scrambler", "A dirt bike up on big knobby wheels. It rides over grass and bumps better than anything, but it's slow to turn on asphalt.", 45,
      [("b_frame_scrambler", (-19, 20, 12), DARK), ("b_body_scrambler", (-14, 51, 21), ORANGE), ("b_fork_dirt_small", (-27, 26.4, -10), ORANGE)],
      [("w_scrambler", 0, None, 0), ("w_scrambler", 144, None, 0)])
 
@@ -781,7 +781,7 @@ bike("ton_up", "Ton Up", "A café racer, low with a long tank and a round lamp. 
      [("w_street", 0, None, 0), ("w_street", 140, None, 0)])
 
 # 34. A supermoto in white with red, a dirt bike on road wheels.
-bike("kerb_hopper", "Kerb Hopper", "A supermoto, a dirt bike on road tires. Good on a bit of everything and easy to flick about.", 45,
+bike("kerb_hopper", "Curb Hopper", "A supermoto, a dirt bike on road tires. Good on a bit of everything and easy to flick about.", 45,
      [("b_frame_scrambler", (-19, 20, 12), DARK), ("b_body_supermoto", (-14, 53, 21), WHITE), ("b_fork_dirt_small", (-27, 26.4, -10), RED)],
      [("w_supermoto", 0, None, 0), ("w_supermoto", 144, None, 0)])
 
@@ -836,8 +836,8 @@ def quad(key, part_key, name, about, colour, wheel, rims):
 quad("zipper", "zipper", "Zipper", "A sport quad, quick and nimble. It sits flat in the bends like a kart and handles grass better than one.",
      "#1f7fd6", "w_quad", None)
 
-# 23. A tall green mud quad on big knobbly wheels with racks front and back.
-quad("mudlark_quad", "mudlark", "Mudlark", "A mud quad up on big knobbly wheels, with racks front and back. Slow on tarmac but happy anywhere off it.",
+# 23. A tall green mud quad on big knobby wheels with racks front and back.
+quad("mudlark_quad", "mudlark", "Mudlark", "A mud quad up on big knobby wheels, with racks front and back. Slow on asphalt but happy anywhere off it.",
      "#5fa83a", "w_offroad", ORANGE)
 
 # 24. A low yellow racing quad on wide wheels.

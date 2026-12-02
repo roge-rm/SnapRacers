@@ -61,8 +61,7 @@ static var _face_pictures := {}
 var _chip: Button
 var _card: PanelContainer
 var _file_menu: PopupMenu
-var _load_popup: PopupPanel
-var _load_list: VBoxContainer
+var _load_popup: EditorLoadWindow
 var _new_dialog: ConfirmationDialog
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
@@ -289,24 +288,10 @@ func _on_file_menu(id: int) -> void:
 
 
 func _build_dialogs() -> void:
-	_load_popup = PopupPanel.new()
-	PadFocus.close_on_b(_load_popup)
-	_load_popup.theme = MenuStyle.theme()
+	_load_popup = EditorLoadWindow.new(Sharing.DRIVER)
+	_load_popup.chosen.connect(load_chosen.emit)
+	_load_popup.add_pressed.connect(import_pressed.emit)
 	add_child(_load_popup)
-	var box := VBoxContainer.new()
-	_load_popup.add_child(box)
-	var title := Label.new()
-	title.text = "Load a driver"
-	title.theme_type_variation = "LeadLabel"
-	box.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.custom_minimum_size = Vector2(460, 460)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	_load_list = VBoxContainer.new()
-	_load_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	scroll.add_child(_load_list)
 
 	_new_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_new_dialog)
@@ -345,28 +330,10 @@ func _open_rename() -> void:
 ## The drivers you've saved, then the stock drivers. Loading a stock driver
 ## gives you a copy of them to change.
 func _open_load() -> void:
-	for child in _load_list.get_children():
-		child.queue_free()
-	_load_list.add_child(MenuStyle.button("Add a driver...", func() -> void:
-		_load_popup.hide()
-		import_pressed.emit()))
-	var saved := CharacterDesign.saved_drivers()
-	if not saved.is_empty():
-		_load_list.add_child(MenuStyle.heading("Your drivers"))
-		for entry in saved:
-			_load_list.add_child(_load_button(entry.name, entry.path))
-	_load_list.add_child(MenuStyle.heading("Stock drivers"))
+	var stock: Array[String] = []
 	for key in Game.stock_driver_keys():
-		var path := "%s/%s.json" % [Game.ROSTER, key]
-		_load_list.add_child(_load_button(CharacterDesign.load_file(path).name, path))
-	_load_popup.popup_centered()
-	PadFocus.focus_first(_load_popup)
-
-
-func _load_button(text: String, path: String) -> Button:
-	return MenuStyle.button(text, func() -> void:
-		_load_popup.hide()
-		load_chosen.emit(path))
+		stock.append("%s/%s.json" % [Game.ROSTER, key])
+	_load_popup.open_library(CharacterDesign.saved_paths(), stock)
 
 
 func _build_drawer() -> void:

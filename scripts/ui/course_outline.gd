@@ -40,7 +40,9 @@ static func of(path: String) -> Dictionary:
 		saved = "%s/%d-%s-%s.json" % [SAVED, LOOK, ProjectSettings.get_setting("application/config/version", ""), path.md5_text()]
 	else:
 		text = FileAccess.get_file_as_string(path)
-		saved = "%s/%d-%s.json" % [SAVED, LOOK, text.md5_text()]
+		# Saved drafts can be open. Drop their old outlines that joined the ends.
+		var content_key := "open outline\n" + text if path.begins_with("user://") else text
+		saved = "%s/%d-%s.json" % [SAVED, LOOK, content_key.md5_text()]
 	var outline := _read(saved)
 	if outline.is_empty():
 		if text == "":
@@ -76,8 +78,13 @@ static func of_track(track: TrackPath) -> Dictionary:
 	if line.is_empty():
 		line.append(Vector2.ZERO)
 		heights.append(0.0)
-	line.append(line[0])
-	heights.append(heights[0])
+	if track.closes or track.points.is_empty():
+		line.append(line[0])
+		heights.append(heights[0])
+	elif line.size() == 1 or (track.points.size() - 1) % EVERY != 0:
+		var end: Vector3 = track.points[-1]
+		line.append(Vector2(end.x, end.z))
+		heights.append(end.y)
 	var rotation := deg_to_rad(track.map_rotation)
 	var box := Rect2(line[0].rotated(rotation), Vector2.ZERO)
 	for p in line:

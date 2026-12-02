@@ -219,8 +219,7 @@ var _toast_left := 0.0
 var _hint := ""
 var _problem_count := 0
 
-var _load_popup: PopupPanel
-var _load_list: VBoxContainer
+var _load_popup: EditorLoadWindow
 var _new_dialog: ConfirmationDialog
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
@@ -1348,23 +1347,13 @@ func _build_dialogs() -> void:
 	_close_failure.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_close_failure)
 	PadFocus.close_on_b(_close_failure)
-	_load_popup = PopupPanel.new()
-	_load_popup.theme = MenuStyle.theme()
+	_load_popup = EditorLoadWindow.new(Sharing.COURSE)
+	_load_popup.chosen.connect(load_chosen.emit)
+	_load_popup.add_pressed.connect(func() -> void:
+		AddWindow.open(self, "Add a course").added.connect(func(kind: String, path: String) -> void:
+			if kind == Sharing.COURSE:
+				load_chosen.emit(path)))
 	add_child(_load_popup)
-	var box := VBoxContainer.new()
-	_load_popup.add_child(box)
-	var title := Label.new()
-	title.text = "Load a course"
-	title.theme_type_variation = "LeadLabel"
-	box.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.custom_minimum_size = Vector2(460, 460)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	_load_list = VBoxContainer.new()
-	_load_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	scroll.add_child(_load_list)
 
 	_new_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_new_dialog)
@@ -1403,28 +1392,7 @@ func _open_rename() -> void:
 ## Your courses, then the ones that come with the game. Loading one of those
 ## gives you a copy of it to change.
 func _open_load() -> void:
-	for child in _load_list.get_children():
-		child.queue_free()
-	_load_list.add_child(MenuStyle.button("Add a course you've been sent", func() -> void:
-		_load_popup.hide()
-		AddWindow.open(self, "Add a course").added.connect(func(kind: String, path: String) -> void:
-			if kind == Sharing.COURSE:
-				load_chosen.emit(path))))
-	var saved := CourseDesign.saved()
-	if not saved.is_empty():
-		_load_list.add_child(MenuStyle.heading("Your courses"))
-		for path in saved:
-			var course := CourseDesign.load_file(path)
-			if course != null:
-				_load_list.add_child(_load_button(course.name, path))
-	_load_list.add_child(MenuStyle.heading("The game's courses"))
-	for id in Tracks.all():
-		var track := TrackPath.load_file(Tracks.path_of(id))
-		_load_list.add_child(_load_button(track.name, Tracks.path_of(id)))
-	_load_popup.popup_centered()
-
-
-func _load_button(text: String, path: String) -> Button:
-	return MenuStyle.button(text, func() -> void:
-		_load_popup.hide()
-		load_chosen.emit(path))
+	var stock: Array[String] = []
+	for key in Tracks.all():
+		stock.append(Tracks.path_of(key))
+	_load_popup.open_library(CourseDesign.saved(), stock)

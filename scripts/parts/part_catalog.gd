@@ -62,11 +62,13 @@ static func _read(id: String, part: Dictionary) -> Dictionary:
 		for c in part.connectors:
 			connectors.append({ "type": str(c.type), "at": _vector(c.at), "axis": _vector(c.axis).normalized(), "length": float(c.get("length", 0.0)) })
 		part["connectors"] = connectors
-	if part.has("solids"):
-		var solids: Array[AABB] = []
-		for b in part.solids:
-			solids.append(AABB(_vector(b.slice(0, 3)), _vector(b.slice(3, 6)) - _vector(b.slice(0, 3))))
-		part["solids"] = solids
+	for key in ["solids", "pick_boxes"]:
+		if part.has(key):
+			var boxes: Array[AABB] = []
+			for b in part[key]:
+				var low := _vector(b.slice(0, 3))
+				boxes.append(AABB(low, _vector(b.slice(3, 6)) - low))
+			part[key] = boxes
 	if part.has("racing_hull"):
 		# Convex racing vertices use the same fine unit and corner as solids.
 		var points := PackedVector3Array()

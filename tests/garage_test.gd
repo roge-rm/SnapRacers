@@ -134,6 +134,7 @@ func _ready() -> void:
 	var parts := garage.design.parts.size()
 	check(parts == KartDesign.load_file(OLD_STARTER).parts.size(), "with the old starter kart in it (%d parts)" % parts)
 	await _bank()
+	_check_new_building_parts()
 	await _placing(parts)
 	await _mirror_and_paint(parts)
 	await _air(parts)
@@ -147,9 +148,13 @@ func _ready() -> void:
 	await _wheel_on_bike(parts)
 	_mirror_off_centre()
 	_mirror_wheels()
+	await _modular_bikes()
 	garage.ui.drive_pressed.emit()
 	await frames(6)
-	check(host.get_child(host.get_child_count() - 1) is TestDrive, "drive takes the kart out to the track")
+	var drive := host.get_child(host.get_child_count() - 1) as TestDrive
+	check(drive != null, "Test Drive takes the electric trail bike out to the track")
+	if drive != null:
+		await _ride_trail_bike(drive.kart)
 	print("All garage checks passed." if failures == 0 else "%d garage checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -165,6 +170,24 @@ func _bank() -> void:
 		await frames(1)
 		var ids: Array = garage.ui.find_children("*", "Button", true, false).filter(func(b): return b is GarageUI.PartTile and not b.is_queued_for_deletion()).map(func(b): return b.id)
 		check(not ids.is_empty(), "the %s tab has parts in it" % GarageUI.CATEGORIES[i][0])
+		var headings := garage.ui._tiles.get_children().filter(func(child): return child is Label)
+		check(headings.all(func(label): return label.text.replace("&", "").split(" ", false).size() <= 2),
+			"the %s headings use one or two words" % GarageUI.CATEGORIES[i][0])
+		_check_part_sections(GarageUI.CATEGORIES[i][0])
+		if i == GarageUI.BIKES:
+			check(headings.map(func(label): return label.text) == Array(GarageUI.BIKE_SECTIONS),
+				"the Bikes drawer has labelled sections in build order")
+			check(ids.front() == "b_open_frame" and GarageUI.BIKE_WHEELS.all(func(id): return id in ids),
+				"the modular frame is first and the bike wheels are easy to find")
+			var sections := garage.ui._tiles.get_children().filter(func(child): return child is GridContainer)
+			var section_parts := func(section: int) -> Array:
+				return sections[section].get_children().map(func(tile): return tile.id)
+			check(section_parts.call(GarageUI.BikeSection.FRAMES).has("b_frame_superbike")
+				and section_parts.call(GarageUI.BikeSection.FRAMES).has("b_open_frame"), "stock and open frames share one section")
+			check(section_parts.call(GarageUI.BikeSection.FORKS).has("b_fork_sport")
+				and section_parts.call(GarageUI.BikeSection.FORKS).has("b_open_fork_road"), "stock and modular forks share one section")
+			check(section_parts.call(GarageUI.BikeSection.BODYWORK).has("b_body_superbike")
+				and section_parts.call(GarageUI.BikeSection.BODYWORK).has("b_open_tank"), "stock and modular bodywork share one section")
 		for id in ids:
 			shown[id] = true
 	var missing := PartCatalog.in_garage().filter(func(id): return not shown.has(id))
@@ -174,7 +197,7 @@ func _bank() -> void:
 	check(mounts.all(func(id): return shown.has(id)), "the inverted and opposite-side mounts, centred jumper and compact Technic adapters are in the drawer")
 	var shapes := ["p_inverted_slope_1x2", "p_inverted_slope_1x3", "p_brick_1x3", "p_tile_1x3", "p_tile_2x3", "p_wedge_2x4_left", "p_wedge_2x4_right"]
 	check(shapes.all(func(id): return shown.has(id)), "the narrow inverted slopes, 1×3 brick, smooth tiles and medium wedges are in the drawer")
-	check(shown.size() == 356 and PartCatalog.ids().size() == 379, "the drawer offers 356 parts and keeps all 379 saved IDs")
+	check(shown.size() == 377 and PartCatalog.ids().size() == 400, "the drawer offers 377 parts and keeps all 400 saved IDs")
 	check(GarageUI.category_of(PartCatalog.get_part("d_number_brick")) == 1, "the race-number brick is in Bricks")
 	check(shown.has("p_tile_2x4") and not shown.has("tile_2x4"), "the smooth 2×4 tile replaces the legacy tile in the drawer")
 	check(shown.has("plate_6x10") and shown.has("p_plate_6x10") and shown.has("plate_6x12") and shown.has("p_plate_6x12"), "both chassis plate sizes offer the side-mount and plain versions")
@@ -703,6 +726,20 @@ func _camera() -> void:
 	var far := garage._distance
 	garage.show_view("fit")
 	check(garage._distance > 2.0 and garage._distance < 16.0 and is_equal_approx(garage._distance, far), "and fit frames the whole kart (%.1f m)" % garage._distance)
+	var scroll := garage.ui._tiles.get_parent() as ScrollContainer
+	var wheel := InputEventMouseButton.new()
+	wheel.position = scroll.get_global_rect().get_center()
+	wheel.pressed = true
+	for edge in [0, int(scroll.get_v_scroll_bar().max_value)]:
+		scroll.scroll_vertical = edge
+		wheel.button_index = MOUSE_BUTTON_WHEEL_UP if edge == 0 else MOUSE_BUTTON_WHEEL_DOWN
+		garage._unhandled_input(wheel)
+		check(garage._distance == far, "the wheel at each end of the parts list leaves the kart zoom alone")
+	wheel.position = get_viewport().get_visible_rect().size * Vector2(0.75, 0.5)
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	garage._unhandled_input(wheel)
+	check(is_equal_approx(garage._distance, far * 0.9), "the wheel over the kart still zooms")
+	garage.show_view("fit")
 
 
 ## The free spot on the kart at this point, in the fine unit, from the ones
@@ -712,6 +749,221 @@ func spot_at(at: Vector3) -> Dictionary:
 		if spot.at.distance_to(at) < 0.5:
 			return spot
 	return {}
+
+
+func _check_part_sections(tab: String) -> void:
+	const EXAMPLES := {
+		"Plates": {"Chassis": ["plate_6x10", "p_plate_6x10"], "Tiles": ["p_tile_2x4", "p_round_tile_1x1"]},
+		"Bricks": {"Bricks": ["p_brick_corner_2x2"], "Round": ["p_round_brick_1x2"],
+			"Mounts": ["p_bracket_1x2", "p_side_stud_brick", "p_side_stud_brick_1x2"], "Extras": ["p_ballast_1x2"]},
+		"Curves": {"Fenders": ["fender_1x4", "p_arch_1x4"], "Bodywork": ["p_bonnet_4x4", "p_truck_cab_4x4", "p_drag_body_2x10_flames"]},
+		"Rods & joints": {"Wheel mounts": ["p_kart_axle_plate", "p_wheel_holder_2x2", "p_wheel_holder_narrow", "p_wheel_holder_offset"], "Ball joints": ["p_ball_plate", "p_cup_plate"]},
+		"Wheels": {"Bikes & quads": ["w_quad", "wheel_skinny", "w_scrambler"], "Dragsters": ["w_drag_front", "w_drag_slick"],
+			"Off-road": ["w_rally", "w_rally_small", "w_mud_narrow"]},
+		"Engines": {"Gas & diesel": ["engine_small", "engine_diesel", "e_blower_v8"], "Electric & hybrid": ["electric_motor", "engine_hybrid"]},
+		"Cockpit": {"Windows": ["windscreen_2", "d_canopy"], "Seats": ["s_seat", "s_bucket_seat"]},
+		"Bikes": {"Seats": ["b_saddle", "b_open_saddle_low", "b_open_saddle_bench"],
+			"Controls": ["b_bars", "b_open_bars_riser"], "Swingarms": ["b_open_swingarm_road", "b_open_swingarm_short"]},
+		"Wings": {"Front aero": ["front_wing_6x2", "d_front_splitter"], "Spoilers": ["spoiler_4", "d_spoiler"]},
+	}
+	if not EXAMPLES.has(tab):
+		return
+	var in_section := {}
+	var section := ""
+	for child in garage.ui._tiles.get_children():
+		if child is Label:
+			section = child.text
+		elif child is GridContainer:
+			in_section[section] = child.get_children().map(func(tile): return tile.id)
+	for title in EXAMPLES[tab]:
+		var ids: Array = in_section.get(title, [])
+		check(EXAMPLES[tab][title].all(func(id): return id in ids), "%s groups related parts under %s" % [tab, title])
+	if tab == "Wheels":
+		for title in in_section:
+			var diameters: Array = in_section[title].map(func(id): return PartCatalog.fine_size(id).y)
+			var sorted := diameters.duplicate()
+			sorted.sort()
+			check(diameters == sorted, "%s are sorted by diameter" % title)
+
+
+func _check_new_building_parts() -> void:
+	var corner := KartDesign.placed_entry("p_brick_corner_2x2", Transform3D(Basis.IDENTITY, Vector3(100, 24, 120)))
+	var twin := Garage.mirrored(corner, 200.0)
+	check(not KartDesign.clash(corner.id, KartDesign.place_of(corner), "p_brick_1x1", Transform3D(Basis.IDENTITY, Vector3(120, 24, 140)))
+		and not KartDesign.clash(twin.id, KartDesign.place_of(twin), "p_brick_1x1", Transform3D(Basis.IDENTITY, Vector3(260, 24, 140)))
+		and KartDesign.clash(twin.id, KartDesign.place_of(twin), "p_brick_1x1", Transform3D(Basis.IDENTITY, Vector3(280, 24, 140))),
+		"the corner brick leaves a stud clear and Mirror puts that gap on the other side")
+	var corner_build := KartDesign.new()
+	corner_build.parts.append(corner)
+	check(BuildMath.cast(corner_build, Vector3(6.5, 12.0, 7.5), Vector3.DOWN).part == -1,
+		"the garage lets you pick through the corner brick's gap")
+	var small: Dictionary = PartCatalog.get_part("p_ballast_1x2")
+	check(is_equal_approx(small.mass * 2.0, PartCatalog.get_part("ballast").mass), "the narrow ballast weighs half as much")
+	var panel_mount := KartDesign.new()
+	panel_mount.parts.append(KartDesign.placed_entry("p_side_stud_brick_1x2", Transform3D(Basis.IDENTITY, Vector3(160, 80, 120))))
+	var face := Snap.spots_for(panel_mount, "p_tile_2x2").filter(func(spot): return spot.axis == Vector3.FORWARD)
+	check(face.size() == 2 and face.all(func(spot):
+		return Snap.way_on(panel_mount, "p_tile_2x2", spot, Basis(Vector3.RIGHT, -PI * 0.5)).get("fits", false)
+	), "both side studs can hold a panel")
+	for row in [["p_wheel_holder_narrow", "w_rally_small", 130.0], ["p_wheel_holder_offset", "w_mud_narrow", 150.0]]:
+		var mount := KartDesign.new()
+		mount.parts.append(KartDesign.placed_entry(row[0], Transform3D(Basis.IDENTITY, Vector3(160, 80, 120))))
+		var pins := Snap.spots_for(mount, row[1]).filter(func(spot): return spot.step == 10)
+		for pin in pins:
+			var turn := Snap.facing_out(Basis.IDENTITY, pin.at.x, mount.middle())
+			var way := Snap.way_on(mount, row[1], pin, turn)
+			if way.get("fits", false):
+				mount.parts.append(KartDesign.placed_entry(row[1], way.place))
+		check(pins.size() == 2 and mount.parts.size() == 3 and is_equal_approx(mount.box_of(1).get_center().z * Grid.STUD_FINE, row[2])
+			and is_equal_approx(mount.box_of(2).get_center().z * Grid.STUD_FINE, row[2]),
+			"%s fits both %s wheels at the right axle position" % [PartCatalog.get_part(row[0]).name, PartCatalog.get_part(row[1]).name])
+
+
+func _snap_bike_part(id: String, at: Vector3, origin: Vector3) -> void:
+	garage.start_placing(id, Basis.IDENTITY, null, Vector3i(0, 4, 0))
+	var snapped := garage.snap_to(spot_at(at))
+	var on_mount := func() -> bool:
+		return garage._ghost_place.origin.distance_to(origin) < Connectors.NEAR and garage._ghost_place.basis.is_equal_approx(Basis.IDENTITY)
+	for attempt in Connectors.of(id).size():
+		if not snapped or on_mount.call():
+			break
+		garage.ui.way_pressed.emit()
+	var placed: bool = snapped and garage._ghost_ok and on_mount.call()
+	check(placed, "%s snaps into place (%s)" % [id, garage._ghost_place.origin])
+	if placed:
+		garage.ui.place_pressed.emit()
+	garage.cancel()
+
+
+func _modular_bikes() -> void:
+	var before := garage.design.to_dict()
+	garage.ui._on_file_menu(5)
+	await frames(1)
+	check(garage.ui._new_dialog.visible and garage.ui._new_dialog.title == "Start a new bike?",
+		"Bike starter opens the confirmation")
+	garage.ui._new_dialog.get_ok_button().pressed.emit()
+	check(garage.ui._category == GarageUI.BIKES and garage.saved_path == "" and garage.design.problems().is_empty(),
+		"the Bike starter opens the Bikes tab with a rideable, unsaved bike %s" % [garage.design.problems()])
+	_check_bike_clearance(garage.design)
+	garage.show_view("side")
+	var side := garage._camera
+	garage._tap(side.unproject_position(Vector3(220, 105, 130) * Grid.FINE))
+	check(garage._selected >= 0 and garage.design.parts[garage._selected].id == "b_tank", "clicking the tank selects it through the gap in the bars")
+	garage._tap(side.unproject_position(Vector3(220, 46, 140) * Grid.FINE))
+	var engine_selected: bool = garage._selected >= 0 and garage.design.parts[garage._selected].id == "engine_small"
+	check(engine_selected, "clicking the exposed engine selects it through the open frame")
+	if engine_selected:
+		garage.delete_selected()
+		check(garage.design.problems().has("It needs an engine."), "the starter gets its power from the removable engine")
+		_snap_bike_part("p_jumper_2x2", Vector3(190, 36, 130), Vector3(180, 36, 120))
+		_snap_bike_part("engine_micro", Vector3(200, 44, 140), Vector3(190, 44, 130))
+		check(garage.design.problems().is_empty(), "the centred Micro engine powers the starter %s" % [garage.design.problems()])
+		garage.undo()
+		garage.undo()
+		garage.undo()
+	garage.undo()
+	check(garage.design.to_dict() == before, "Undo restores the build from before the Bike starter")
+
+	garage._new_kart()
+	garage.start_placing("b_open_frame", Basis.IDENTITY, null, Vector3i(9, 4, 4))
+	garage.place()
+	garage.cancel()
+	_check_shared_fork_mount()
+	_snap_bike_part("b_open_fork_dirt", Vector3(190, 92, 90), Vector3(180, 32, 36))
+	_snap_bike_part("b_open_swingarm_short", Vector3(200, 92, 190), Vector3(180, 32, 180))
+	_snap_bike_part("w_moto_trail", Vector3(198, 40, 46), Vector3(191.2, 4, 10))
+	_snap_bike_part("w_moto_trail", Vector3(198, 40, 220), Vector3(191.2, 4, 184))
+	_snap_bike_part("electric_motor", Vector3(190, 40, 120), Vector3(180, 40, 110))
+	_snap_bike_part("b_footpegs", Vector3(190, 40, 160), Vector3(160, 40, 150))
+	_snap_bike_part("b_open_bars_riser", Vector3(190, 100, 90), Vector3(160, 100, 80))
+	_snap_bike_part("b_open_tank", Vector3(190, 100, 110), Vector3(180, 100, 100))
+	_snap_bike_part("b_open_saddle_low", Vector3(190, 100, 150), Vector3(180, 100, 140))
+	_snap_bike_part("b_open_guard_front", Vector3(190, 92, 70), Vector3(180, 92, 18))
+	_snap_bike_part("b_open_guard_rear", Vector3(190, 100, 210), Vector3(180, 100, 200))
+	garage.set_mirror(true)
+	_snap_bike_part("b_open_panel", Vector3(220, 96, 150), Vector3(220, 80, 140))
+	garage.set_mirror(false)
+	var panels := garage.design.parts.filter(func(entry): return entry.id == "b_open_panel")
+	check(panels.size() == 2 and panels.all(func(entry): return KartDesign.joined(garage.design.parts[0], entry)),
+		"Mirror attaches a side panel to each side of the frame")
+	check(garage.design.parts.size() == 14 and garage.design.problems().is_empty(),
+		"the electric trail bike built in the garage is ready to ride %s" % [garage.design.problems()])
+	_check_bike_clearance(garage.design)
+	var rebuilt := KartDesign.from_dict(garage.design.to_dict())
+	check(rebuilt.problems().is_empty() and rebuilt.to_dict() == garage.design.to_dict(), "the custom bike survives a save and load")
+	rebuilt.parts = rebuilt.parts.filter(func(entry): return entry.id not in ["b_open_saddle_low", "b_open_guard_rear"])
+	rebuilt.parts.append(KartDesign.placed_entry("b_open_saddle_bench", Transform3D(Basis.IDENTITY, Vector3(180, 100, 140))))
+	check(rebuilt.problems().is_empty(), "the bench saddle fits on the same frame %s" % [rebuilt.problems()])
+	var mixed := KartDesign.load_file(Garage.BIKE_STARTER)
+	mixed.parts = mixed.parts.filter(func(entry): return entry.id not in ["b_open_fork_road", "b_bars", "b_tank", "w_moto"])
+	for part in [
+		["b_fork_dirt_small", Vector3(173, 38.4, 70)],
+		["w_scrambler", Vector3(192, 12, 50)],
+		["w_scrambler", Vector3(192, 6, 210)],
+	]:
+		mixed.parts.append(KartDesign.placed_entry(part[0], Transform3D(Basis.IDENTITY, part[1])))
+	check(mixed.problems().is_empty(), "the Scrambler fork with its own controls and wheels makes a rideable open bike %s" % [mixed.problems()])
+
+
+func _check_shared_fork_mount() -> void:
+	for id in PartCatalog.in_garage().filter(Snap.is_bike_fork):
+		garage.start_placing(id, Basis.IDENTITY, null, Vector3i(0, 4, 0))
+		var axle: Dictionary = Connectors.of(id).filter(func(connector): return connector.type == "axle")[0]
+		var axle_middle: Vector3 = axle.at + axle.axis * (axle.length * 0.5)
+		var centred := true
+		for x in [190, 210]:
+			var snapped := garage.snap_to(spot_at(Vector3(x, 92, 90)))
+			var axle_here: Vector3 = garage._ghost_place * axle_middle
+			centred = centred and snapped and garage._ghost_ok and absf(axle_here.x - 200.0) < Connectors.NEAR
+		check(centred, "%s snaps on centred from either socket" % PartCatalog.get_part(id).name)
+		garage.cancel()
+	var stock := KartDesign.new()
+	stock.parts.append(KartDesign.placed_entry("b_frame_superbike", Transform3D(Basis.IDENTITY, Vector3(180, 32, 90))))
+	var sockets := Snap.open_spots(stock).filter(func(spot): return spot.type == "socket" and spot.at.y == 74)
+	for id in ["b_open_fork_road", "b_open_fork_dirt"]:
+		check(sockets.size() == 2 and sockets.all(func(spot):
+			var way := Snap.way_on(stock, id, spot, Basis.IDENTITY)
+			return way.get("fits", false) and is_equal_approx(way.place.origin.x, 180.0)
+		), "%s also snaps onto the stock Superbike frame" % PartCatalog.get_part(id).name)
+
+
+func _check_bike_clearance(design: KartDesign) -> void:
+	var wheels := design.parts.filter(func(entry): return KartDesign.is_wheel(entry.id))
+	if wheels.size() != 2:
+		return
+	var wheel: Dictionary = wheels[0]
+	var frame: Dictionary = design.parts[0]
+	var wheel_place := KartDesign.place_of(wheel)
+	wheel_place.origin.y += Kart.SUSPENSION_TRAVEL / Grid.FINE
+	var front := design.parts.filter(func(entry): return entry.id.begins_with("b_open_fork") or entry.id == "b_open_guard_front")
+	check(front.all(func(entry): return not KartDesign.clash(wheel.id, wheel_place, entry.id, KartDesign.place_of(entry))),
+		"the front tire clears the fork and any front mudguard at full suspension travel")
+	var axle := KartDesign.fine_box(wheel.id, wheel_place).get_center()
+	for angle in [-Kart.SHOWN_LOCK, Kart.SHOWN_LOCK]:
+		var turn := Basis(Vector3.UP, angle)
+		var steered := Transform3D(turn * wheel_place.basis, axle + turn * (wheel_place.origin - axle))
+		check(not KartDesign.clash(wheel.id, steered, frame.id, KartDesign.place_of(frame)),
+			"the compressed front tire clears the frame at full steering lock")
+
+
+func _ride_trail_bike(kart: Kart) -> void:
+	await frames(90)
+	check(kart.wheels.size() == 2 and kart.wheels.all(func(w): return w.grounded), "the trail bike settles on both wheels")
+	var controls := KartControls.new()
+	kart.controls = controls
+	controls.throttle = 0.6
+	await frames(120)
+	check(kart.forward_speed > 10.0, "the trail bike accelerates with its Electric motor (%.1f m/s)" % kart.forward_speed)
+	var turning := kart.turning_parts()
+	check(turning.size() == 2, "the trail fork and front mudguard turn with the wheel")
+	if turning.size() == 2:
+		var straight := turning[0].position
+		controls.steer = 0.7
+		await frames(45)
+		var fork_travel := turning[0].position.distance_to(straight)
+		var guard_turn := turning[1].basis.z.signed_angle_to(Vector3.BACK, Vector3.UP)
+		check(fork_travel > 0.02 and absf(guard_turn - kart.shown_steer()) < 0.001 and absf(guard_turn) > 0.05,
+			"the trail fork swings around the axle and the mudguard turns with the wheel (%.1f degrees)" % rad_to_deg(guard_turn))
 
 
 func _snapping(parts: int) -> void:

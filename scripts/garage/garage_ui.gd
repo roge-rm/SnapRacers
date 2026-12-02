@@ -42,6 +42,7 @@ signal air_toggled(on: bool)
 signal colour_chosen(colour: Color)
 signal view_pressed(view: String)
 signal new_pressed
+signal bike_starter_pressed
 signal share_pressed
 signal import_pressed
 signal save_pressed
@@ -60,13 +61,79 @@ const CATEGORIES := [
 	["Plates", ["plate"], ["plates", "tiles"], "plates"],
 	["Bricks", ["brick"], ["bricks", "brackets"], "bricks"],
 	["Curves", ["body", "fairing", "gadget"], ["curves", "slopes", "arches"], "slopes"],
-	["Rods and joints", [], ["bars", "technic", "hinges"], "rods"],
+	["Rods & joints", [], ["bars", "technic", "hinges"], "rods"],
 	["Wheels", ["wheel"], ["wheels"], "wheels"],
 	["Engines", ["engine"], [], "engines"],
 	["Cockpit", ["seat", "steering", "screen"], ["details"], "extras"],
 	["Bikes", [], ["bike"], "bikes"],
 	["Wings", ["wing"], [], "wings"],
 ]
+const BIKES := 7
+enum BikeSection { FRAMES, FORKS, SWINGARMS, WHEELS, SEATS, CONTROLS, BODYWORK }
+const BIKE_SECTIONS := [
+	"Frames", "Forks", "Swingarms", "Wheels", "Seats", "Controls", "Bodywork",
+]
+const BIKE_WHEELS := ["w_moto", "w_moto_trail", "w_scrambler", "w_supermoto", "w_street", "w_scooter", "w_scooter_small", "w_quad"]
+## Match the part's group, kind, shape or ID. A trailing * matches the start of an ID.
+## The row with no rules takes the parts that didn't match.
+const PART_SECTIONS := {
+	"Plates": [
+		["Plates", ["p_plate_1*", "p_plate_2*", "p_plate_4*", "p_round_plate*"]],
+		["Chassis", ["p_plate_6*", "plate_6*", "plate_8*"]],
+		["Wedges & jumpers", ["wedge_left_4x6", "wedge_right_4x6", "p_wedge*", "p_jumper*"]],
+		["Tiles", ["p_tile_*", "p_round_tile*", "tile"]],
+		["Trim", []],
+	],
+	"Bricks": [
+		["Bricks", ["brick_*", "p_brick_*"]],
+		["Round", ["p_round_brick*"]],
+		["Mounts", ["brackets"]],
+		["Extras", []],
+	],
+	"Curves": [
+		["Slopes", ["slopes", "slope_*"]],
+		["Curves", ["p_curve_*", "p_inverted_curve*", "p_bow_*", "curve_4x4", "curve_6x4"]],
+		["Fenders", ["arches", "fender_1x4"]],
+		["Fairings", ["nose_*", "p_nose_*", "fairing"]],
+		["Bodywork", ["p_bonnet_*", "p_cowl_*", "p_cab_*", "p_truck_cab_*", "p_drag_body_*"]],
+		["Scoops & trim", []],
+	],
+	"Rods & joints": [
+		["Bars & clips", ["bars"]],
+		["Beams & holes", ["p_beam_*", "p_technic_brick_*", "p_axle_hole_brick*"]],
+		["Pins & axles", ["p_pin", "p_axle_2", "p_axle_3", "p_axle_4", "p_axle_6", "p_axle_8"]],
+		["Wheel mounts", ["p_wheel_holder*", "p_axle_plate_*", "p_kart_axle_plate*"]],
+		["Hinges", ["p_hinge_*"]],
+		["Ball joints", []],
+	],
+	"Wheels": [
+		["Road", []],
+		["Off-road", ["wheel_knobbly", "wheel_studded", "wheel_balloon", "w_offroad", "w_rally*", "w_mud_narrow"]],
+		["Bikes & quads", BIKE_WHEELS + ["wheel_skinny"]],
+		["Dragsters", ["w_drag_*"]],
+		["Trucks", ["w_truck", "w_monster", "wheel_monster"]],
+	],
+	"Engines": [
+		["Gas & diesel", ["engine_small", "engine_big", "engine_micro", "engine_twin", "engine_diesel", "engine_v8", "engine_rotary", "engine_flat4", "e_blower_v8"]],
+		["Electric & hybrid", ["electric_*", "engine_hybrid"]],
+		["Jet & pedals", []],
+	],
+	"Cockpit": [
+		["Seats", ["seat"]],
+		["Steering", ["steering"]],
+		["Windows", ["screen"]],
+		["Lights & mirrors", ["d_light_*", "d_taillight_*", "d_amber_*", "d_round_lamp*", "d_spotlights", "d_fog_lamps*", "d_mirror"]],
+		["Roll cages", ["d_roll_*"]],
+		["Exhausts", ["d_exhaust*", "d_open_exhausts", "d_side_pipe_*"]],
+		["Accessories", []],
+	],
+	"Wings": [
+		["Front aero", ["front_wing_*", "d_front_*"]],
+		["Rear & top", ["rear_wing_*", "d_rear_wing_*", "d_swan_wing_*", "d_sprint_wing"]],
+		["Spoilers", ["spoiler_*", "d_spoiler", "ducktail"]],
+		["Diffusers & winglets", []],
+	],
+}
 ## The colours you can paint parts, the classic brick ones.
 const PAINTS := [
 	"#c4281c", "#da8540", "#f2cd37", "#a4bd46", "#4b9f4a", "#237841", "#36aebf", "#0d69ab",
@@ -74,7 +141,7 @@ const PAINTS := [
 ]
 ## What the stats card says about where most of the kart's drag comes from.
 const DRAG_TIPS := {
-	"driver": "Most of the drag is the driver. A windscreen in front of them, or a seat that lays them back, would help.",
+	"driver": "Most of the drag is the driver. A windshield in front of them, or a seat that lays them back, would help.",
 	"wheels": "Most of the drag is the wheels. Fairings in front of them would help.",
 	"flat": "Most of the drag is flat fronts. Slopes, curves or a nose cone would help.",
 	"smooth": "The air gets past this kart smoothly.",
@@ -104,7 +171,8 @@ var _drawer_open := true
 var _peek := false
 var _rail: Array[IconButton] = []
 var _heading: Label
-var _tiles: GridContainer
+var _tiles: VBoxContainer
+var part_tiles: Dictionary[String, PartTile] = {}
 var _category := 0
 
 var _stats_chip: Button
@@ -147,9 +215,9 @@ var _new_kart := false
 var _toast_left := 0.0
 var _hint := ""
 
-var _load_popup: PopupPanel
-var _load_list: VBoxContainer
+var _load_popup: EditorLoadWindow
 var _new_dialog: ConfirmationDialog
+var _starting_bike := false
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
 var _kart_name := ""
@@ -358,7 +426,7 @@ func _build_toolbar() -> void:
 	_views_menu = _menu(["Front", "Side", "Top", "Angle", "Fit the kart"])
 	_views_menu.id_pressed.connect(func(id: int) -> void: view_pressed.emit(["front", "side", "top", "angle", "fit"][id]))
 	camera.pressed.connect(_pop_under.bind(_views_menu, camera))
-	_file_menu = _menu(["Save", "Load", "Rename", "New kart", "Share"])
+	_file_menu = _menu(["Save", "Load", "Rename", "New kart", "Share", "Bike starter"])
 	_file_menu.id_pressed.connect(_on_file_menu)
 	more.pressed.connect(_pop_under.bind(_file_menu, more))
 
@@ -371,7 +439,10 @@ func _on_file_menu(id: int) -> void:
 			_open_load()
 		2:
 			_open_rename()
-		3:
+		3, 5:
+			_starting_bike = id == 5
+			_new_dialog.title = "Start a new bike?" if _starting_bike else "Start a new kart?"
+			_new_dialog.dialog_text = "This replaces the current build. Undo brings it back." if _starting_bike else "This clears the garage. Undo brings it back."
 			_new_dialog.popup_centered()
 		4:
 			share_pressed.emit()
@@ -426,10 +497,8 @@ func _build_drawer() -> void:
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
-	_tiles = GridContainer.new()
-	_tiles.columns = 2
-	_tiles.add_theme_constant_override("h_separation", 4)
-	_tiles.add_theme_constant_override("v_separation", 4)
+	_tiles = VBoxContainer.new()
+	_tiles.add_theme_constant_override("separation", 4)
 	scroll.add_child(_tiles)
 
 	# The handle that's left at the edge when the drawer is away.
@@ -454,18 +523,83 @@ func _show_category(index: int) -> void:
 		_rail[i].on = i == index
 	_heading.text = CATEGORIES[index][0].to_upper()
 	for child in _tiles.get_children():
+		_tiles.remove_child(child)
 		child.queue_free()
+	part_tiles.clear()
+	(_tiles.get_parent() as ScrollContainer).scroll_vertical = 0
 	shown.clear()
 	var ids := PartCatalog.in_garage().filter(func(id: String) -> bool: return category_of(PartCatalog.get_part(id)) == index)
-	ids.sort_custom(func(a: String, b: String) -> bool: return _comes_before(index, a, b))
+	if index == BIKES:
+		ids.append_array(BIKE_WHEELS)
+	var rules: Array = PART_SECTIONS.get(CATEGORIES[index][0], [["", []]])
+	var sections: Array[Array] = []
+	var count := BIKE_SECTIONS.size() if index == BIKES else rules.size()
+	sections.resize(count)
+	for i in count:
+		sections[i] = []
 	for id in ids:
 		var part := PartCatalog.get_part(id)
-		var tile := PartTile.new(id, part.name + _engine_line(part))
-		tile.chosen.connect(func() -> void: part_chosen.emit(id))
-		tile.dragged.connect(func(finger: int) -> void: part_dragged.emit(id, finger))
-		_tiles.add_child(tile)
-		shown.append(id)
+		var section := _bike_section(part) if index == BIKES else _part_section(part, rules)
+		sections[section].append(id)
+	for i in count:
+		if sections[i].is_empty():
+			continue
+		sections[i].sort_custom(func(a: String, b: String) -> bool: return _comes_before(index, a, b))
+		var grid := _part_grid(BIKE_SECTIONS[i] if index == BIKES else rules[i][0])
+		for id in sections[i]:
+			var part := PartCatalog.get_part(id)
+			var tile := PartTile.new(id, part.name + _engine_line(part))
+			tile.chosen.connect(func() -> void: part_chosen.emit(id))
+			tile.dragged.connect(func(finger: int) -> void: part_dragged.emit(id, finger))
+			grid.add_child(tile)
+			part_tiles[id] = tile
+			shown.append(id)
 	tab_shown.emit(shown)
+
+
+func _part_grid(title: String) -> GridContainer:
+	if title != "":
+		var label := Label.new()
+		label.text = title
+		label.add_theme_font_size_override("font_size", 18)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tiles.add_child(label)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	_tiles.add_child(grid)
+	return grid
+
+
+static func _part_section(def: Dictionary, sections: Array) -> int:
+	var tags := [def.id, def.kind, def.get("group", ""), def.get("shape", "")]
+	var fallback := 0
+	for i in sections.size():
+		var rules: Array = sections[i][1]
+		if rules.is_empty():
+			fallback = i
+		for rule: String in rules:
+			if rule in tags or (rule.ends_with("*") and def.id.begins_with(rule.trim_suffix("*"))):
+				return i
+	return fallback
+
+
+static func _bike_section(def: Dictionary) -> int:
+	var id: String = def.id
+	if "frame" in id:
+		return BikeSection.FRAMES
+	if Snap.is_bike_fork(id):
+		return BikeSection.FORKS
+	if "swingarm" in id:
+		return BikeSection.SWINGARMS
+	if def.kind == "wheel":
+		return BikeSection.WHEELS
+	if def.kind == "seat":
+		return BikeSection.SEATS
+	if def.kind == "steering" or id == "b_footpegs":
+		return BikeSection.CONTROLS
+	return BikeSection.BODYWORK
 
 
 ## A second line on an engine's tile: its top speed and pull on a plain kart.
@@ -476,15 +610,20 @@ static func _engine_line(part: Dictionary) -> String:
 	return "\n%d km/h\n%.2f g" % [roundi(alone.top_speed() * 3.6), alone.pull()]
 
 
-## The order parts go in a tab: by kind in the order the tab lists them, then
-## smallest first by footprint and height, then by name.
+## Parts in a section go from small to large, then by name.
 static func _comes_before(index: int, a: String, b: String) -> bool:
-	var kind_a := _kind_rank(index, PartCatalog.get_part(a))
-	var kind_b := _kind_rank(index, PartCatalog.get_part(b))
-	if kind_a != kind_b:
-		return kind_a < kind_b
+	if index == BIKES:
+		var first_a := a.begins_with("b_open_") or a in ["w_moto", "w_moto_trail"]
+		var first_b := b.begins_with("b_open_") or b in ["w_moto", "w_moto_trail"]
+		if first_a != first_b:
+			return first_a
 	var size_a := PartCatalog.fine_size(a)
 	var size_b := PartCatalog.fine_size(b)
+	if CATEGORIES[index][0] == "Wheels":
+		if not is_equal_approx(size_a.y, size_b.y):
+			return size_a.y < size_b.y
+		if not is_equal_approx(size_a.x, size_b.x):
+			return size_a.x < size_b.x
 	var area_a := size_a.x * size_a.z
 	var area_b := size_b.x * size_b.z
 	if not is_equal_approx(area_a, area_b):
@@ -496,28 +635,6 @@ static func _comes_before(index: int, a: String, b: String) -> bool:
 	if name_a != name_b:
 		return name_a.naturalnocasecmp_to(name_b) < 0
 	return a < b
-
-
-## Where a part's kind comes in its tab: its group, or its kind after them.
-## The first parts have no group, so theirs comes from their kind.
-static func _kind_rank(index: int, def: Dictionary) -> int:
-	var groups: Array = CATEGORIES[index][2]
-	var kinds: Array = CATEGORIES[index][1]
-	var group: String = def.get("group", "")
-	if group == "":
-		match def.get("kind", ""):
-			"plate":
-				group = "tiles" if def.get("shape", "") == "tile" else "plates"
-			"brick":
-				group = "bricks"
-			"wheel":
-				group = "wheels"
-	if groups.has(group):
-		return groups.find(group)
-	var kind: String = def.get("kind", "")
-	if kinds.has(kind):
-		return groups.size() + kinds.find(kind)
-	return groups.size() + kinds.size()
 
 
 ## Which of the drawer's tabs a part goes in.
@@ -539,9 +656,8 @@ static func category_of(def: Dictionary) -> int:
 
 ## Puts a part's picture on its tile once it's been taken.
 func show_picture(id: String, picture: Texture2D) -> void:
-	for tile in _tiles.get_children():
-		if tile is PartTile and tile.id == id:
-			tile.icon = picture
+	if part_tiles.has(id):
+		part_tiles[id].icon = picture
 
 
 func _build_stats() -> void:
@@ -823,33 +939,21 @@ func for_new_kart() -> void:
 
 
 func _build_dialogs() -> void:
-	_load_popup = PopupPanel.new()
-	PadFocus.close_on_b(_load_popup)
-	_load_popup.theme = MenuStyle.theme()
+	_load_popup = EditorLoadWindow.new(Sharing.KART)
+	_load_popup.chosen.connect(load_chosen.emit)
+	_load_popup.add_pressed.connect(import_pressed.emit)
 	add_child(_load_popup)
-	var box := VBoxContainer.new()
-	_load_popup.add_child(box)
-	var title := Label.new()
-	title.text = "Load a kart"
-	title.theme_type_variation = "LeadLabel"
-	box.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.custom_minimum_size = Vector2(460, 460)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	_load_list = VBoxContainer.new()
-	_load_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	scroll.add_child(_load_list)
 
 	_new_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_new_dialog)
 	_new_dialog.theme = MenuStyle.theme()
-	_new_dialog.title = "Start a new kart?"
-	_new_dialog.dialog_text = "This clears the garage. Undo brings it back."
 	_new_dialog.ok_button_text = "New"
 	_new_dialog.cancel_button_text = "Keep building"
-	_new_dialog.confirmed.connect(func() -> void: new_pressed.emit())
+	_new_dialog.confirmed.connect(func() -> void:
+		if _starting_bike:
+			bike_starter_pressed.emit()
+		else:
+			new_pressed.emit())
 	add_child(_new_dialog)
 
 	_name_dialog = ConfirmationDialog.new()
@@ -880,28 +984,10 @@ func _open_rename() -> void:
 ## The karts you've saved, then the stock karts. Loading a stock kart gives
 ## you a copy of it to change.
 func _open_load() -> void:
-	for child in _load_list.get_children():
-		child.queue_free()
-	_load_list.add_child(MenuStyle.button("Add a kart...", func() -> void:
-		_load_popup.hide()
-		import_pressed.emit()))
-	var saved := KartDesign.saved_paths()
-	if not saved.is_empty():
-		_load_list.add_child(MenuStyle.heading("Your karts"))
-		for path in saved:
-			_load_list.add_child(_load_button(KartDesign.load_file(path).name, path))
-	_load_list.add_child(MenuStyle.heading("Stock karts"))
+	var stock: Array[String] = []
 	for key in Game.stock_keys():
-		var design := Game.stock_kart(key)
-		_load_list.add_child(_load_button(design.name, "%s/%s.json" % [Game.STOCK, key]))
-	_load_popup.popup_centered()
-	PadFocus.focus_first(_load_popup)
-
-
-func _load_button(text: String, path: String) -> Button:
-	return MenuStyle.button(text, func() -> void:
-		_load_popup.hide()
-		load_chosen.emit(path))
+		stock.append("%s/%s.json" % [Game.STOCK, key])
+	_load_popup.open_library(KartDesign.saved_paths(), stock)
 
 
 ## A part in the drawer: its picture and name. Tap it to get it on the kart,

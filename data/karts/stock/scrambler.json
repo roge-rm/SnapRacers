@@ -1,6 +1,6 @@
 {
 	"name": "Scrambler",
-	"about": "A dirt bike up on big knobbly wheels. It rides over grass and bumps better than anything, but it's slow to turn on tarmac.",
+	"about": "A dirt bike up on big knobby wheels. It rides over grass and bumps better than anything, but it's slow to turn on asphalt.",
 	"parts": [
 		{"id": "b_frame_scrambler", "pos": [181.0, 20, 57], "turn": 0, "color": "#1b1b1b"},
 		{"id": "b_body_scrambler", "pos": [186.0, 51, 66], "turn": 0, "color": "#da8540"},

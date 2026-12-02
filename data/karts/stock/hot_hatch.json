@@ -1,6 +1,6 @@
 {
 	"name": "Hot Hatch",
-	"about": "A little rally hatchback on knobbly tires. It grips on everything, road, dirt or grass, and it's middling on the straights.",
+	"about": "A little rally hatchback on knobby tires. It grips on everything, road, dirt or grass, and it's middling on the straights.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 29.6, 60], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_offroad", "pos": [128.0, 0, 46.4], "turn": 0},

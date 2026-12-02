@@ -934,9 +934,12 @@ func _add_wheel(info: KartStats.PartInfo) -> Wheel:
 ## or a steering wheel, to the kart. False for any other look, which goes in
 ## the baked body.
 func _add_loose_look(info: KartStats.PartInfo, look: Node3D) -> bool:
-	if info.def.get("steers", false) and _beside_steered_wheel(info):
+	var at_axle: bool = info.def.get("steers_at_axle", false)
+	var wheel := _nearby_steered_wheel(info) if at_axle or info.def.get("steers", false) else null
+	if wheel != null:
 		_looks.add_child(look)
-		_turning.append([look, look.basis])
+		var pivot: Vector3 = wheel.centre if at_axle else look.position
+		_turning.append([look, look.transform, pivot])
 	elif look is SteeringVisual:
 		_looks.add_child(look)
 		if _steering == null:
@@ -1008,14 +1011,13 @@ func _add_bodies(info: KartStats.PartInfo) -> void:
 		_part_nodes[info.index].append(shape)
 
 
-## Whether the wheel nearest this part is one that steers, so a fork turns
-## with the wheel in it.
-func _beside_steered_wheel(part: KartStats.PartInfo) -> bool:
+## The wheel nearest this part, if it steers.
+func _nearby_steered_wheel(part: KartStats.PartInfo) -> KartStats.PartInfo:
 	var nearest: KartStats.PartInfo = null
 	for info in stats.wheels:
 		if nearest == null or info.centre.distance_to(part.centre) < nearest.centre.distance_to(part.centre):
 			nearest = info
-	return nearest != null and _wheel_setup.has(nearest.index) and _wheel_setup[nearest.index][0]
+	return nearest if nearest != null and _wheel_setup.has(nearest.index) and _wheel_setup[nearest.index][0] else null
 
 
 ## Where the driver's eyes are, in world space, for a first person camera.
@@ -2985,7 +2987,9 @@ func _process(delta: float) -> void:
 		_bars = move_toward(_bars, clampf(steer_angle * BARS_SHOWN, -SHOWN_LOCK, SHOWN_LOCK), BARS_RATE * delta)
 	var steered := Basis(Vector3.UP, -shown_steer())
 	for turning in _turning:
-		turning[0].basis = steered * turning[1]
+		var rest: Transform3D = turning[1]
+		var pivot: Vector3 = turning[2]
+		turning[0].transform = Transform3D(steered * rest.basis, pivot + steered * (rest.origin - pivot))
 	for w in wheels:
 		w.visual.position = w.rest + Vector3.UP * (SUSPENSION_TRAVEL - w.length)
 		var turn := steered if w.steered else Basis.IDENTITY

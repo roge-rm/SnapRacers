@@ -182,7 +182,8 @@ static func from_dict(data: Dictionary) -> TrackPath:
 		track.start.origin *= Vector3(grow, 1.0, grow)
 		track.landmarks = grown_landmarks(track.landmarks, grow)
 	for spec in data.get("pieces", []):
-		track.pieces.append(TrackPiece.from_spec(spec))
+		if spec is Dictionary:
+			track.pieces.append(TrackPiece.from_spec(spec))
 	track.build()
 	return track
 

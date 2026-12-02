@@ -791,11 +791,15 @@ func _driver() -> void:
 	check(builder.design.to_dict() == saved_pieces, "and redo loads it again")
 	ui._open_load()
 	await frames(2)
-	var texts: Array = ui._load_list.get_children().map(func(c): return c.text if c is Button else "")
+	var grids := ui._load_popup.find_children("*", "GridContainer", true, false)
+	var cards := ui._load_popup.find_children("*", "Button", true, false).filter(func(c): return c is MenuCard)
+	var texts := cards.map(func(c): return c.tooltip_text)
 	var stock_ok := true
 	for key in Game.stock_driver_keys():
 		stock_ok = stock_ok and texts.has(CharacterDesign.load_file("%s/%s.json" % [Game.ROSTER, key]).name)
-	check(ui._load_list.get_child(0) is Button and ui._load_list.get_child(0).text == "Add a driver..." and ui._load_list.get_child(2) is Button and ui._load_list.get_child(2).text == "Menu Test Zq" and texts.count("") == 2, "the saved driver is listed first, under Your drivers")
+	check(grids.size() == 2 and grids[0].columns > 1 and not cards.is_empty()
+		and cards[0].tooltip_text == "Menu Test Zq" and cards[0].content.get_child(0) is TextureRect,
+		"the saved driver has a picture card first in the grid under Your drivers")
 	check(stock_ok, "and every stock driver's name is listed, racer included")
 	check(Game.stock_driver_keys()[0] == "racer" and Game.stock_driver_keys().size() == Game.ai_driver_keys().size() + 1, "stock drivers are the roster with racer first")
 	if not existed:

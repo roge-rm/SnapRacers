@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 
 ## Rides the stock Superbike and Tourer on the test track with no screen. The bike has to stay upright on its own, standing still,
 ## through a slalom and in a hard turn, and lean into the bends the right way.
@@ -7,7 +7,7 @@ extends SceneTree
 ## two wheels.
 ##
 ## Run it with:
-##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/bike_test.gd
+##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . res://tests/bike_test.tscn
 
 
 class Runner:
@@ -25,6 +25,7 @@ class Runner:
 	var lean_right := false
 	var on_trike := false
 	var on_quad := false
+	var on_open_bike := false
 
 	## A motorbike built from bits, in the fine unit, with the front wheel in a
 	## fork and the back one in a swingarm, joined by a plate along the top,
@@ -93,6 +94,9 @@ class Runner:
 		var c := kart.controls
 		if tick > 30:
 			most_roll = maxf(most_roll, roll())
+		if on_open_bike:
+			_open_bike_ride(c)
+			return
 		if on_quad:
 			_quad_ride(c)
 			return
@@ -203,12 +207,25 @@ class Runner:
 				check(most_roll < 15.0, "doesn't tip over in a hard turn (rolled %.1f degrees at most)" % most_roll)
 				check(absf(kart.lean) < 0.01, "and the quad itself doesn't lean")
 				check(leaning > 4.0 and leaning < 16.0, "but the rider leans into the bend a little (%.1f degrees)" % leaning)
-				if failures.is_empty():
-					print("All bike checks passed.")
-				else:
-					print("%d bike checks failed." % failures.size())
-				get_tree().quit(1 if not failures.is_empty() else 0)
+				on_open_bike = true
+				tick = 0
+				_ride(KartDesign.load_file("res://data/karts/bike_starter.json"))
+
+	func _open_bike_ride(c: KartControls) -> void:
+		match tick:
+			90:
+				check(kart.upright > 0.9 and kart.wheels.all(func(w): return w.grounded),
+					"the Bike starter settles on both wheels")
+				c.throttle = 0.6
+			270:
+				check(kart.forward_speed > 10.0, "the Bike starter accelerates with its Small engine (%.1f m/s)" % kart.forward_speed)
+				c.steer = 0.8
+				most_roll = 0.0
+			330:
+				check(absf(kart.lean) > deg_to_rad(5.0) and most_roll < 8.0, "the Bike starter leans through a turn and stays upright")
+				print("All bike checks passed." if failures.is_empty() else "%d bike checks failed." % failures.size())
+				get_tree().quit(0 if failures.is_empty() else 1)
 
 
-func _initialize() -> void:
-	root.add_child(Runner.new())
+func _ready() -> void:
+	add_child(Runner.new())

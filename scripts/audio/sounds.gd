@@ -75,6 +75,7 @@ const ALL := [
 const TUNES := ["menu", "race_one", "race_two", "race_three", "race_four", "race_indoor", "race_rally", "race_coaster", "race_legends", "race_beach", "race_alpine", "race_canyon", "race_jungle", "race_city", "race_sky"]
 
 static var _music: AudioStreamPlayer
+static var _music_fade: Tween
 static var _music_name := ""
 static var _menu_music := false
 static var _menu_started := false
@@ -94,6 +95,7 @@ static func stream(name: String) -> AudioStream:
 ## Lets go of every sound and the music, when the game closes.
 static func forget() -> void:
 	_music = null
+	_music_fade = null
 	_music_name = ""
 	_menu_music = false
 	_menu_started = false
@@ -232,12 +234,16 @@ static func music(name: String) -> void:
 
 static func _start_music(name: String, host: SoundHost) -> void:
 	_music_name = name
+	if _music_fade != null:
+		_music_fade.kill()
+		_music_fade = null
 	var old := _music
 	_music = null
+	host.set_process(false)
 	var tree := host.get_tree() if host.is_inside_tree() else Engine.get_main_loop() as SceneTree
 	if old != null:
 		var out := tree.create_tween().bind_node(old)
-		out.tween_property(old, "volume_db", -60.0, CROSSFADE)
+		out.tween_property(old, "volume_linear", 0.001, CROSSFADE)
 		out.tween_callback(old.queue_free)
 	var tune := stream("music/" + name) if name != "" else null
 	if tune == null:
@@ -249,12 +255,28 @@ static func _start_music(name: String, host: SoundHost) -> void:
 	_music = AudioStreamPlayer.new()
 	_music.stream = tune
 	_music.bus = MUSIC_BUS
-	_music.volume_db = -40.0
+	_music.volume_db = -60.0
 	_music.autoplay = audible()
 	if _menu_music:
 		_music.finished.connect(_menu_finished.bind(_music))
 	host.add_child(_music)
-	tree.create_tween().bind_node(_music).tween_property(_music, "volume_db", MUSIC_LEVEL, CROSSFADE * 0.6)
+	_music_fade = tree.create_tween().bind_node(_music)
+	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), CROSSFADE)
+	host.set_process(_menu_music and _music.autoplay)
+
+
+static func update_menu_music() -> void:
+	if _music != null and _music.playing:
+		_menu_near_end(_music.get_playback_position())
+
+
+## Start the next tune while the current one can still fade out.
+static func _menu_near_end(position: float) -> void:
+	if not _menu_music or _music == null:
+		return
+	var length := _music.stream.get_length()
+	if length > CROSSFADE and position >= length - CROSSFADE:
+		_menu_finished(_music)
 
 
 static func _menu_finished(player: AudioStreamPlayer) -> void:

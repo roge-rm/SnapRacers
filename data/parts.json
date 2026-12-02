@@ -306,7 +306,7 @@
 			"replaced_by": "p_tile_2x4"
 		},
 		"fender_2x4": {
-			"name": "Mudguard 2x4",
+			"name": "Fender 2x4",
 			"replaced_by": "p_mudguard_2x4",
 			"kind": "body",
 			"shape": "arch",
@@ -370,10 +370,10 @@
 			"color": "#c4281c"
 		},
 		"fender_1x4": {
-			"name": "Mudguard 1x4",
+			"name": "Fender 1x4",
 			"kind": "body",
 			"shape": "arch",
-			"about": "A narrow mudguard, for a narrow wheel.",
+			"about": "A narrow fender, for a narrow wheel.",
 			"size": [1, 2, 4],
 			"mass": 0.5,
 			"strength": 450.0,
@@ -677,7 +677,7 @@
 			"color": "#202020"
 		},
 		"wheel_knobbly": {
-			"name": "Knobbly wheel",
+			"name": "Knobby wheel",
 			"kind": "wheel",
 			"tread": "knobbly",
 			"about": "Chunky tread that bites into grass and dirt. It's a bit slow on the road.",
@@ -957,7 +957,7 @@
 			"name": "Yoke",
 			"kind": "steering",
 			"style": "yoke",
-			"about": "A low flat-topped steering wheel that tucks in under a windscreen.",
+			"about": "A low flat-topped steering wheel that tucks in under a windshield.",
 			"size": [2, 4, 1],
 			"mass": 1.2,
 			"strength": 1500.0,
@@ -987,7 +987,7 @@
 			"control": 0.9
 		},
 		"windscreen_2": {
-			"name": "Windscreen 2x1",
+			"name": "Windshield 2x1",
 			"kind": "screen",
 			"shape": "screen",
 			"size": [2, 3, 1],
@@ -998,7 +998,7 @@
 			"color": "#9fd8ef"
 		},
 		"windscreen_4": {
-			"name": "Windscreen 4x1",
+			"name": "Windshield 4x1",
 			"kind": "screen",
 			"shape": "screen",
 			"size": [4, 3, 1],
@@ -1008,10 +1008,10 @@
 			"color": "#9fd8ef"
 		},
 		"windscreen_6": {
-			"name": "Windscreen 6x1",
+			"name": "Windshield 6x1",
 			"kind": "screen",
 			"shape": "screen",
-			"about": "A windscreen the full width of the kart.",
+			"about": "A windshield the full width of the kart.",
 			"size": [6, 3, 1],
 			"mass": 1.3,
 			"strength": 450.0,
@@ -1019,10 +1019,10 @@
 			"color": "#9fd8ef"
 		},
 		"windscreen_tall": {
-			"name": "Tall windscreen 2x1",
+			"name": "Tall windshield 2x1",
 			"kind": "screen",
 			"shape": "screen",
-			"about": "A tall windscreen, for a driver who sits up high.",
+			"about": "A tall windshield, for a driver who sits up high.",
 			"size": [2, 5, 1],
 			"mass": 0.7,
 			"strength": 400.0,

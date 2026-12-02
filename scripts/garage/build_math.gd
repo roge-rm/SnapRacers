@@ -59,11 +59,23 @@ static func ray_box(origin: Vector3, dir: Vector3, box: AABB) -> Array:
 static func cast(design: KartDesign, origin: Vector3, dir: Vector3) -> Hit:
 	var hit := Hit.new()
 	for i in design.parts.size():
-		var result := ray_box(origin, dir, design.box_of(i))
-		if not result.is_empty() and result[0] < hit.t:
-			hit.t = result[0]
-			hit.normal = result[1]
-			hit.part = i
+		var bounds := design.box_of(i)
+		var result := ray_box(origin, dir, bounds)
+		if result.is_empty() or result[0] >= hit.t:
+			continue
+		var entry := design.parts[i]
+		var def := PartCatalog.get_part(entry.id)
+		var boxes: Array = def.get("pick_boxes", [])
+		if def.get("pick_solids", false):
+			boxes = def.solids
+		if boxes.is_empty():
+			_take_hit(hit, result, i)
+			continue
+		var place := KartDesign.place_of(entry)
+		for box: AABB in boxes:
+			var local := place * box
+			var pick := AABB(local.position / Grid.UNIT_FINE, local.size / Grid.UNIT_FINE)
+			_take_hit(hit, ray_box(origin, dir, pick), i)
 	if dir.y < 0.0 and origin.y > 0.0:
 		var t := -origin.y / dir.y
 		var p := origin + dir * t
@@ -75,6 +87,13 @@ static func cast(design: KartDesign, origin: Vector3, dir: Vector3) -> Hit:
 	if hit.is_hit():
 		hit.point = origin + dir * hit.t
 	return hit
+
+
+static func _take_hit(hit: Hit, result: Array, part: int) -> void:
+	if not result.is_empty() and result[0] < hit.t:
+		hit.t = result[0]
+		hit.normal = result[1]
+		hit.part = part
 
 
 ## Where a part of this size goes when it's put down on this spot. On top of

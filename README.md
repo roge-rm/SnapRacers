@@ -114,28 +114,29 @@ Test drive takes your kart onto a short course with jumps, a raised bridge and d
 
 ### Parts
 
-There are 302 parts.
+There are 377 parts.
 
 | Parts | What's there |
 |---|---|
 | Plates | Small plates, long and wide chassis plates with or without side mounts, smooth tiles, grilles, wedges and centred jumpers. |
 | Bricks | Plain and round bricks, brackets, opposite side studs, race numbers, headlights and ballast. |
-| Curves | Slopes, inverted slopes, nose cones, arches, fairings, side pods and a ram plate. |
-| Car bodies | Bonnets, cabs, engine covers, scoops, dragster bodies, roll cages, mudguards, exhausts and wheelie bars. |
-| Rods and joints | Bars, clips, beams, pins, axles, hinges and ball joints. |
+| Curves | Slopes, arches, fenders, fairings, hoods, cabs, dragster bodies and scoops. |
+| Rods & joints | Bars, clips, beams, pins, axles, hinges and ball joints. |
 | Wheels | Kart, truck, dragster, quad, scooter and motorbike wheels, from tiny to monster truck size. |
-| Engines | Petrol and electric engines, a diesel, V8s, a jet and pedals. Each sounds different. |
-| Cockpit | Seats, steering wheels, handlebars, windscreens, canopies, mirrors and lights. |
-| Bikes, trikes and quads | Frames, forks, bodywork, saddles, tanks, footpegs and fairings. |
-| Wings | Front and rear wings, spoilers and a ducktail. |
+| Engines | Gasoline and electric engines, a diesel, V8s, a jet and pedals. Each sounds different. |
+| Cockpit | Seats, steering, windshields, lights, mirrors, cages, exhausts and accessories. |
+| Bikes | Frames, forks, bodywork, saddles, tanks, footpegs and fairings for bikes, trikes and quads. |
+| Wings | Front and rear wings, splitters, spoilers, diffusers and winglets. |
+
+Choose **Bike starter** from the garage menu to begin with a rideable road bike. The Bikes drawer groups parts by type. Stock and modular forks share a two-stud mount. Forks put the axle at different heights, so check that the two tires sit level when you mix parts. The Small engine and Electric motor fit the lower deck. Use a 2×2 jumper plate to centre a Micro engine there.
 
 Brackets and side studs hold panels sideways or below a deck. Jumpers offset a part by half a stud, and compact hole bricks hold pins and axles. The brick with a race number is in Bricks.
 
-You can use more than one engine. Micro engines fit small gaps, larger petrol engines put more power in one part and electric motors pull hardest at low speed. Extra engines add weight as well as power.
+You can use more than one engine. Micro engines fit small gaps, larger gasoline engines put more power in one part and electric motors pull hardest at low speed. Extra engines add weight as well as power.
 
-Slick tires grip the road best, knobbly tires handle dirt and grass, studded tires help on ice and balloon tires handle sand and curbs. Skinny wheels roll further.
+Slick tires grip the road best, knobby tires handle dirt and grass, studded tires help on ice and balloon tires handle sand and curbs. Skinny wheels roll further.
 
-The kart's shape decides its drag. Flat faces catch the wind, slopes and nose cones let it past, and fairings help around open wheels. A windscreen shelters the driver. Lying down keeps the driver out of the wind too, but slows their steering. Put the steering close to the seat, the further they reach the slower their hands move.
+The kart's shape decides its drag. Flat faces catch the wind, slopes and nose cones let it past, and fairings help around open wheels. A windshield shelters the driver. Lying down keeps the driver out of the wind too, but slows their steering. Put the steering close to the seat, the further they reach the slower their hands move.
 
 ### Stock vehicles
 
@@ -147,30 +148,30 @@ You can pick any of the 40 stock vehicles before a race, even while your garage 
 | Redline | A formula racer with open wheels and wings. Quick through fast corners. |
 | Big Block | A heavy muscle car with a big engine. Slow to get going, then quick. |
 | Oval Ace | A stock car with a roof and a rear spoiler. Steady and easy to drive. |
-| Gravel Rat | A rally car with knobbly tires and four lamps. Good on dirt and gravel. |
+| Gravel Rat | A rally car with knobby tires and four lamps. Good on dirt and gravel. |
 | Night Shift | An endurance racer with the driver lying under a canopy. Fast and smooth. |
 | Quarter Mile | A dragster with a blower V8 and huge slicks. Fast on straights, slow in corners. |
 | Flathead | A hot rod with a blower V8. Plenty of pull and a handful to drive. |
 | Sandhopper | A dune buggy with a roll cage. Good on sand and grass. |
 | Volt | An electric racer with wings. Quick off the line and easy to drive. |
 | Shifter | A tiny sprint kart on soft slicks. Nothing corners faster, but it's slow on the straights. |
-| Dirt Wing | A sprint car with a huge wing on top. Brilliant on dirt, a bit twitchy on tarmac. |
-| Hot Hatch | A little rally hatchback on knobbly tires. Grips on road, dirt or grass. |
+| Dirt Wing | A sprint car with a huge wing on top. Brilliant on dirt, a bit twitchy on asphalt. |
+| Hot Hatch | A little rally hatchback on knobby tires. Grips on road, dirt or grass. |
 | Long Lap | A long endurance racer under a bubble. The fastest down a long straight, heavy in the tight stuff. |
 | Dune Bug | A light beach buggy. Bounces about on the road and floats over sand and grass. |
 | Crusher | A tall monster truck. Rolls over bumps but needs care in corners. |
 | Long Haul | A big rig without a trailer. Slow to start and stop, and shoves other karts about. |
-| Desert Pro | A desert racer on big knobbly tires. Good on rough ground and the road. |
+| Desert Pro | A desert racer on big knobby tires. Good on rough ground and the road. |
 | Six Pack | A truck with two rear axles. Plenty of grip but slow to turn. |
 | Tow Boss | A tow truck with a boom and hook. Heavy and tough, and barges through a crowd. |
 | Rock Crawler | A rock crawler on huge wheels. Slow, but doesn't care what's under it. |
 | Fire Chief | A short fire engine with a ladder. Strong off the line and steady once going. |
 | Streak | A low superbike with fairings. Fast, but gets knocked about and takes bends wider than a kart. |
-| Scrambler | A dirt bike. Good on grass and bumps, slower to turn on tarmac. |
+| Scrambler | A dirt bike. Good on grass and bumps, slower to turn on asphalt. |
 | Zippy | A little scooter. Quick off the line, with a low top speed. |
 | Long Fork | A chopper with a long fork. Fast on straights but slow to turn. |
 | Ton Up | A café racer. Quick on smooth road, and its treaded tires keep it going in the wet. |
-| Kerb Hopper | A supermoto. Good on a bit of everything and easy to flick about. |
+| Curb Hopper | A supermoto. Good on a bit of everything and easy to flick about. |
 | Spark | An electric bike. Loads of pull, but not much top speed. |
 | Twin Nose | A trike with two front wheels. Leans into bends and corners nearly like a kart. |
 | Sunday Trike | A chopper trike with a rounded rear body. Steady but slow to turn. |
@@ -178,7 +179,7 @@ You can pick any of the 40 stock vehicles before a race, even while your garage 
 | Arrowhead | A sports trike with two wide front wheels. Low, steady and holds a bend well. |
 | Tuk Tuk | A little delivery trike with a canopy. Slow, but nips round corners. |
 | Zipper | A sport quad. Corners flat and handles grass well. |
-| Mudlark | A tall quad on big knobbly wheels. Good off the road, slow on tarmac. |
+| Mudlark | A tall quad on big knobby wheels. Good off the road, slow on asphalt. |
 | Flat Track | A low racing quad on wide wheels. Sharp in bends, with little grip on grass. |
 | Dust Devil | A long sport quad, the fastest of the quads. Sits flat in bends and doesn't mind dirt. |
 | Pip | A kids' mini quad. Turns on the spot, but there isn't much to it on the straights. |
@@ -213,7 +214,7 @@ The 56 courses are based on real circuits, with laps of 1.6 to 2.1 km. They're b
 | City | Lantern Lane, Skyline Sprint, Double Decker Dash, Tuk Tuk Turns |
 | Sky | Cumulus Curl, Weathervane Way, Zeppelin Zigzag, Skylark Swoop |
 
-The Legends Cup shrinks famous race tracks to kart size. Gravel mixes tarmac and gravel. Hangar is indoor, and one track has an upper deck. Corkscrew has drops and upside-down bends. Alpine has open switchbacks, ice and a ski jump. Canyon has a drop each side of the road, and a train crosses it. Jungle has mud on the road. City is raced at night. Sky has nothing under the road edges, with big jumps and two loops on one course.
+The Legends Cup shrinks famous race tracks to kart size. Gravel mixes asphalt and gravel. Hangar is indoor, and one track has an upper deck. Corkscrew has drops and upside-down bends. Alpine has open switchbacks, ice and a ski jump. Canyon has a drop each side of the road, and a train crosses it. Jungle has mud on the road. City is raced at night. Sky has nothing under the road edges, with big jumps and two loops on one course.
 
 Walls keep you from falling off, and tire stacks stop you cutting between nearby bits of road. Curbs can bounce your wheels into the air. Trees, fences and billboards break apart when you hit them, and crashes knock holes in buildings and grandstands. The loose bricks stay until the race ends. Tire stacks lose their top tires but keep the bottom ones.
 
@@ -289,9 +290,9 @@ In a browser you can join a server but not host or find games. Web players need 
 
 Change the graphics in Settings under Display. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
 
-The menus play the menu tune once, then shuffle through the 14 race tunes, playing each one before any repeat. Moving between menus and editors keeps the current tune playing. The new music was made in Acidulous.
+The menus play the menu tune once, then shuffle through the 14 race tunes, fading between them and playing each one before any repeat. Moving between menus and editors keeps the current tune playing. The music was made in Acidulous.
 
-Each engine has its own sound. Tires squeal, surfaces rumble, bricks clatter and the wind gets louder as you speed up. Drifts have their own tire sound on tarmac, dirt and snow, and a whoosh when the turbo kicks in. Effects volume is in Settings.
+Each engine has its own sound. Tires squeal, surfaces rumble, bricks clatter and the wind gets louder as you speed up. Drifts have their own tire sound on asphalt, dirt and snow, and a whoosh when the turbo kicks in. Effects volume is in Settings.
 
 ## Building
 

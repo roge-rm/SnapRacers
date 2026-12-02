@@ -1,6 +1,6 @@
 {
 	"name": "Dirt Wing",
-	"about": "A sprint car with a huge wing on top and a fat tire on the right. Brilliant on dirt, and a bit twitchy on tarmac.",
+	"about": "A sprint car with a huge wing on top and a fat tire on the right. Brilliant on dirt, and a bit twitchy on asphalt.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 24.0, 40], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_racing", "pos": [132.0, 0, 32.0], "turn": 0, "color": "#f2cd37"},

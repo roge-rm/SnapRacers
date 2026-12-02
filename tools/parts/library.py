@@ -177,6 +177,34 @@ def round_brick_2x2():
 
 
 @part
+def round_brick_1x2():
+    cells = grid_cells(1, 2)
+    ends = [cylinder(STUD * 0.5 - 0.004, BRICK - 0.002, "y", (STUD * 0.5, 0.001, (z + 0.5) * STUD)) for z in range(2)]
+    solid = union([union(ends).hull(), studs(cells, BRICK)])
+    return Part("p_round_brick_1x2", "Rounded brick 1×2", "brick", "bricks", (STUD, BRICK, 2 * STUD),
+                solid, sockets(cells) + top_studs(cells, BRICK), BLUE)
+
+
+@part
+def corner_brick_2x2():
+    cells = [(0, 0), (1, 0), (0, 1)]
+    outline = [(0, 0), (2 * STUD, 0), (2 * STUD, STUD), (STUD, STUD), (STUD, 2 * STUD), (0, 2 * STUD)]
+    solids = [[0, 0, 0, 2 * STUD, BRICK, STUD], [0, 0, STUD, STUD, BRICK, 2 * STUD]]
+    solid = union([plan_y(outline, 0.001, BRICK - 0.001), studs(cells, BRICK)])
+    return Part("p_brick_corner_2x2", "Corner brick 2×2", "brick", "bricks", (2 * STUD, BRICK, 2 * STUD),
+                solid, sockets(cells) + top_studs(cells, BRICK), RED,
+                solids=solids, pick_solids=True, mirror_quarter_turn=-1)
+
+
+@part
+def ballast_brick_1x2():
+    brick = _block("p_ballast_1x2", "Ballast brick 1×2", "brick", "bricks", 1, 2, 3, "#3c3f44")
+    brick.finish = "metal"
+    brick.stats.update(mass=4.0, strength=750.0)
+    return brick
+
+
+@part
 def grille_tile_1x2():
     body = box(0, 0, 0, STUD, PLATE, 2 * STUD)
     slots = union([box(0.04, PLATE * 0.6, 0.06 + k * 0.08, STUD - 0.04, PLATE * 1.2, 0.09 + k * 0.08, edge=0) for k in range(5)])
@@ -322,7 +350,7 @@ part(lambda: _wedge_2x4("right"))
 
 @part
 def wheel_arch_1x4():
-    """A mudguard arch over a wheel, two plates thick at the ends."""
+    """A fender arch over a wheel, two plates thick at the ends."""
     l = 4 * STUD
     h = 3 * PLATE
     outer = []
@@ -482,6 +510,22 @@ def wheel_holder_2x2():
     return Part("p_wheel_holder_2x2", "Wheel holder 2×2", "plate", "technic", (4 * STUD, PLATE, 2 * STUD), union([plate, pins]), con, BLACK, solids=[[STUD, 0, 0, 3 * STUD, PLATE, 2 * STUD]])
 
 
+def _compact_wheel_mount(id, name, across, along, axle_z, colour):
+    right = (across + 1) * STUD
+    length = along * STUD
+    cells = [(i, 0) for i in range(1, across + 1)]
+    base = [STUD, 0, 0, right, PLATE, length]
+    pins = [cylinder(PLATE * 0.5 - 0.006, STUD + 0.004, "x", (x, PLATE * 0.5, axle_z), 14) for x in (0, right - 0.004)]
+    con = sockets(cells) + top_studs(cells, PLATE)
+    con += [c("pin", (x, PLATE * 0.5, axle_z), (1, 0, 0), STUD) for x in (0, right)]
+    return Part(id, name, "plate", "technic", (right + STUD, PLATE, length),
+                union([box(*base), studs(cells, PLATE)] + pins), con, colour, solids=[base])
+
+
+part(lambda: _compact_wheel_mount("p_wheel_holder_narrow", "Narrow wheel mount", 1, 1, 0.5 * STUD, DARK_GREY))
+part(lambda: _compact_wheel_mount("p_wheel_holder_offset", "Offset wheel mount", 2, 2, 1.5 * STUD, BLACK))
+
+
 @part
 def axle_plate_2x6():
     """A long plate 2×6 with an axle across underneath at each end, for a
@@ -580,6 +624,16 @@ def side_stud_brick_1x1():
 
 
 @part
+def side_stud_brick_1x2():
+    brick = _block("p_side_stud_brick_1x2", "Brick 1×2 with two side studs", "brick", "brackets", 2, 1, 3, WHITE)
+    for i in range(2):
+        x = (i + 0.5) * STUD
+        brick.solid += cylinder(STUD_RADIUS, STUD_HEIGHT + 0.003, "-z", (x, BRICK * 0.5, 0.004), 12)
+        brick.connectors.append(c("stud", (x, BRICK * 0.5, 0), (0, 0, -1)))
+    return brick
+
+
+@part
 def opposite_stud_brick_1x1():
     solid = union([box(0, 0, 0, STUD, BRICK, STUD), studs([(0, 0)], BRICK),
                    cylinder(STUD_RADIUS, STUD_HEIGHT, "-z", (STUD * 0.5, BRICK * 0.5, 0.001), 12),
@@ -662,6 +716,10 @@ part(lambda: _wheel("w_kart_wide", "Wide kart wheel", 0.3, 0.45, 0.2, 1.2, 0.022
 part(lambda: _wheel("w_racing", "Racing tire", 0.35, 0.35, 0.27, 1.15, 0.018, color=WHITE))
 part(lambda: _wheel("w_slick", "Big slick", 0.4, 0.5, 0.28, 1.35, 0.028, color=DARK_GREY))
 part(lambda: _wheel("w_offroad", "Off-road wheel", 0.42, 0.4, 0.25, 1.05, 0.03, offroad=0.6, lugs=14, color=YELLOW))
+part(lambda: _wheel("w_rally_small", "Compact rally tire", 0.25, 0.21, 0.145, 0.95, 0.022, offroad=0.52,
+                    color=WHITE, deep=(14, 0.025, 0.026), shoulder=0.04, strength=950.0))
+part(lambda: _wheel("w_mud_narrow", "Tall mud tire", 0.46, 0.23, 0.23, 0.93, 0.034, offroad=0.7,
+                    color=DARK_GREY, deep=(15, 0.055, 0.045), shoulder=0.045, strength=1150.0))
 # Motorbike tires are thin, so they don't hold a bend as well as a kart's.
 part(lambda: _wheel("w_moto", "Motorbike wheel", 0.45, 0.2, 0.34, 0.95, 0.014, color=BLACK))
 part(lambda: _wheel("w_moto_trail", "Trail bike wheel", 0.45, 0.22, 0.32, 0.88, 0.02, offroad=0.5, lugs=16, color=RED))
@@ -677,19 +735,19 @@ part(lambda: _wheel("w_drag_front", "Dragster front wheel", 0.26, 0.12, 0.2, 0.9
 part(lambda: _wheel("w_monster", "Monster truck wheel", 0.6, 0.7, 0.32, 1.2, 0.042, offroad=0.75, color=LIGHT_GREY, deep=(16, 0.07, 0.075), shoulder=0.09,
                     mass=16.0, strength=1700.0, about="Huge, with deep tread. It climbs over anything, but lifts the truck up high where it rolls in corners."))
 part(lambda: _wheel("w_truck", "Truck tire", 0.45, 0.5, 0.26, 1.1, 0.032, offroad=0.65, color=WHITE, deep=(16, 0.045, 0.055), shoulder=0.07,
-                    mass=8.0, strength=1450.0, about="A chunky knobbly tire for trucks. Good on dirt and grass, a little slow on the road."))
+                    mass=8.0, strength=1450.0, about="A chunky knobby tire for trucks. Good on dirt and grass, a little slow on the road."))
 part(lambda: _wheel("w_quad", "Quad wheel", 0.28, 0.4, 0.17, 1.1, 0.03, offroad=0.6, color=WHITE, deep=(12, 0.04, 0.045), shoulder=0.09,
-                    mass=4.5, strength=1250.0, about="Small, fat and knobbly, for quads. It grips well on dirt."))
+                    mass=4.5, strength=1250.0, about="Small, fat and knobby, for quads. It grips well on dirt."))
 part(lambda: _wheel("w_kart_slick", "Kart slick", 0.3, 0.4, 0.2, 1.35, 0.02, offroad=-0.2, color=YELLOW, shoulder=0.05,
                     mass=4.0, strength=900.0, about="A soft wide slick for a kart. It sticks in the bends but hates grass."))
 # The same size as the truck tire, only wider, for the right back corner of a sprint car.
 part(lambda: _wheel("w_sprint_right", "Wide sprint tire", 0.45, 0.65, 0.26, 1.12, 0.034, offroad=0.7, color=WHITE, deep=(18, 0.04, 0.05), shoulder=0.08,
-                    mass=9.0, strength=1500.0, about="A tall, extra wide knobbly tire for the outside back corner of a sprint car. It digs into dirt."))
+                    mass=9.0, strength=1500.0, about="A tall, extra wide knobby tire for the outside back corner of a sprint car. It digs into dirt."))
 
 
 @part
 def mudguard_2x4():
-    """A mudguard arch two studs wide that clips over a wheel, with a plate
+    """A fender arch two studs wide that clips over a wheel, with a plate
     to fix it at each end."""
     l = 4 * STUD
     h = 3 * PLATE
@@ -697,10 +755,122 @@ def mudguard_2x4():
     inner = [(l * 0.5 - math.cos(t * math.pi) * (l * 0.5 - 0.05), (h - 0.05) * math.sin(t * math.pi)) for t in [k / 24.0 for k in range(24, -1, -1)]]
     arch = profile_x(outer + [(l - 0.05, 0.0)] + inner[1:-1] + [(0.05, 0.0)], 0.002, 2 * STUD - 0.002)
     cells = [(0, 0), (1, 0), (0, 3), (1, 3)]
-    return Part("p_mudguard_2x4", "Mudguard 2×4", "body", "arches", (2 * STUD, h, l), arch, sockets(cells), RED, aero={"front": 0.5, "back": 0.6, "side": 0.9})
+    return Part("p_mudguard_2x4", "Fender 2×4", "body", "arches", (2 * STUD, h, l), arch, sockets(cells), RED, aero={"front": 0.5, "back": 0.6, "side": 0.9})
 
 
 # Bike parts.
+
+@part
+def open_bike_frame():
+    # The engine sits on the lower 2×2 deck. A third row takes the footpegs.
+    # The gap behind the head clears the long chopper fork's upper clamp.
+    boxes = [
+        [0, 0, 26, 40, 8, 88],
+        [5, 8, 20, 35, 60, 28],
+        [4, 8, 90, 36, 60, 98],
+        [0, 60, 0, 40, 68, 16],
+        [0, 60, 16, 40, 65, 29],
+        [0, 65, 16, 4, 68, 29],
+        [36, 65, 16, 40, 68, 29],
+        [0, 60, 29, 40, 68, 140],
+    ]
+    deck = grid_cells(2, 7)
+    bay = [(i, j) for i in range(2) for j in (2, 3, 4)]
+    shapes = [_vbox(*b, edge=0.018) for b in boxes]
+    shapes += [studs(deck, 68 * FINE), studs(bay, 8 * FINE).translate(_f(0, 0, -10))]
+    connectors = top_studs(deck, 68 * FINE)
+    connectors += [c("stud", _f(x, 8, z), (0, 1, 0)) for x in (10, 30) for z in (40, 60, 80)]
+    connectors += [c("socket", _f(x, 60, 10), (0, -1, 0)) for x in (10, 30)]
+    connectors.append(c("socket", _f(20, 60, 110), (0, -1, 0)))
+    connectors += [c("side", _f(x, 64, z), (direction, 0, 0))
+                   for x, direction in [(0, -1), (40, 1)] for z in (70, 90)]
+    # These short extensions join the front down tube and rear seat support to the engine deck.
+    bridges = [[5, 0, 20, 35, 8, 30], [4, 0, 84, 36, 8, 98]]
+    shapes += [_vbox(*b) for b in bridges]
+    return Part("b_open_frame", "Open bike frame", "body", "bike", tuple(_f(40, 68, 140)),
+                union(shapes), connectors, DARK_GREY, mass=8.0, strength=1700.0, pick_solids=True,
+                solids=[_f(*b) for b in boxes + bridges])
+
+
+def _open_bike_fork(id, name, reach, dirt):
+    # The crown clears a 36-unit tire at full suspension compression (9.6 units).
+    mount = 46 + reach
+    axle_z = 10
+    boxes = [[0, 54, mount - 30, 40, 60, mount + 2]]
+    shapes = [_vbox(*boxes[0]), studs(grid_cells(2, 2), 60 * FINE).translate(_f(0, 0, mount - 30))]
+    for x in (5, 35):
+        shapes.append(_tube((x, 8, axle_z), (x, 56, mount - 17), 3.4 if dirt else 2.6))
+        if dirt:
+            shapes.append(_tube((x, 17, axle_z + 4), (x, 32, mount - 26), 4.0))
+        boxes.append([x - 4, 4, axle_z - 4, x + 4, 55, mount - 13])
+    shapes.append(cylinder(2.2 * FINE, 30 * FINE, "x", tuple(_f(5, 8, axle_z)), 12))
+    connectors = [c("stud", _f(x, 60, z), (0, 1, 0)) for z in (mount, mount - 20) for x in (10, 30)]
+    connectors.append(c("axle", _f(8, 8, axle_z), (1, 0, 0), 24 * FINE))
+    return Part(id, name, "body", "bike", tuple(_f(40, 60, mount + 2)), union(shapes), connectors,
+                METAL if dirt else DARK_GREY, steers_at_axle=True, pick_solids=True, solids=[_f(*b) for b in boxes])
+
+
+part(lambda: _open_bike_fork("b_open_fork_road", "Road bike fork", 0, False))
+part(lambda: _open_bike_fork("b_open_fork_dirt", "Trail bike fork", 8, True))
+
+
+def _open_bike_swingarm(id, name, reach, dirt):
+    axle_z = 50 + reach
+    boxes = [[0, 54 if reach < 0 else 52, 0, 40, 60, 20]]
+    shapes = [_vbox(*boxes[0]), cylinder(STUD_RADIUS, STUD_HEIGHT, "y", tuple(_f(20, 59.9, 10)), 12)]
+    for x in (5, 35):
+        shapes.append(_tube((x, 55, 12), (x, 8, axle_z), 3.6 if dirt else 2.8))
+        if dirt:
+            shapes.append(_tube((x, 50, 18), (x, 17, axle_z - 7), 3.8))
+        boxes.append([x - 4, 4, 8, x + 4, 56, axle_z + 4])
+    shapes.append(cylinder(2.2 * FINE, 30 * FINE, "x", tuple(_f(5, 8, axle_z)), 12))
+    connectors = [c("stud", _f(20, 60, 10), (0, 1, 0)),
+                  c("axle", _f(8, 8, axle_z), (1, 0, 0), 24 * FINE)]
+    return Part(id, name, "body", "bike", tuple(_f(40, 60, axle_z + 4)), union(shapes), connectors,
+                METAL if dirt else DARK_GREY, pick_solids=True, solids=[_f(*b) for b in boxes])
+
+
+part(lambda: _open_bike_swingarm("b_open_swingarm_road", "Road swingarm", 0, False))
+part(lambda: _open_bike_swingarm("b_open_swingarm_dirt", "Trail swingarm", 10, True))
+part(lambda: _open_bike_swingarm("b_open_swingarm_short", "Short swingarm", -10, False))
+
+
+@part
+def open_bike_tank():
+    tank = _lofted([(0, 14, 0, 9, 3), (8, 19, 0, 21, 6), (24, 17, 0, 21, 6), (40, 10, 0, 8, 3)])
+    cap = cylinder(4 * FINE, 2 * FINE, "y", tuple(_f(0, 21, 15)), 16)
+    return Part("b_open_tank", "Wedge bike tank", "body", "bike", tuple(_f(40, 23, 40)),
+                tank.translate(_f(20, 0, 0)), sockets(grid_cells(2, 2)), BLUE,
+                trim=(cap.translate(_f(20, 0, 0)), METAL, "metal"), aero={"front": 0.5, "side": 0.7})
+
+
+@part
+def open_bike_front_guard():
+    # The forward studs on either fork leave the guard free to turn with the wheel.
+    shell = _lofted([(0, 8, 2, 5, 1), (14, 12, 4, 9, 3), (31, 14, 6, 11, 3), (53, 16, 0, 7, 3)])
+    bracket = _vbox(3, 0, 45, 37, 6, 56)
+    connectors = [c("socket", _f(x, 0, 52), (0, -1, 0)) for x in (10, 30)]
+    return Part("b_open_guard_front", "Bike front fender", "body", "bike", tuple(_f(40, 11, 56)),
+                union([shell.translate(_f(20, 0, 0)), bracket]), connectors, RED, steers_at_axle=True)
+
+
+@part
+def open_bike_rear_guard():
+    tail = _lofted([(0, 17, 0, 8, 3), (17, 18, 0, 10, 3), (39, 15, 0, 8, 3), (57, 9, 0, 4, 2)])
+    return Part("b_open_guard_rear", "Bike rear fender", "body", "bike", tuple(_f(40, 10, 58)),
+                tail.translate(_f(20, 0, 0)), sockets(grid_cells(2, 1)), RED,
+                aero={"front": 0.65, "back": 0.7})
+
+
+@part
+def open_bike_side_panel():
+    panel = profile_x([tuple(_f(z, y)) for z, y in [(0, 12), (7, 4), (18, 0), (22, 0), (33, 4),
+                                                   (40, 12), (35, 20), (5, 20)]], 0, 6 * FINE)
+    clips = [c("clip", _f(x, 16, z), (direction, 0, 0))
+             for x, direction in [(0, -1), (6, 1)] for z in (10, 30)]
+    return Part("b_open_panel", "Bike side panel", "body", "bike", tuple(_f(6, 20, 40)),
+                panel, clips, RED, aero={"front": 0.7, "side": 0.6})
+
 
 @part
 def front_fork():
@@ -751,18 +921,48 @@ def saddle():
 
 
 @part
+def low_saddle():
+    solid = _lofted([(0, 13, 0, 5, 2), (10, 17, 0, 8, 3), (42, 17, 0, 8, 3), (59, 14, 0, 5, 2)])
+    return Part("b_open_saddle_low", "Low saddle", "seat", "bike", tuple(_f(40, 8, 60)),
+                solid.translate(_f(20, 0, 0)), sockets(grid_cells(2, 3)), BLACK,
+                control=1.05, driver_height=7, astride=True)
+
+
+@part
+def bench_saddle():
+    solid = _lofted([(0, 14, 0, 10, 3), (12, 18, 0, 13, 3), (38, 19, 0, 13, 3),
+                     (51, 20, 0, 16, 4), (70, 20, 0, 16, 4), (79, 16, 0, 12, 3)])
+    return Part("b_open_saddle_bench", "Bench saddle", "seat", "bike", tuple(_f(40, 16, 80)),
+                solid.translate(_f(20, 0, 0)), sockets(grid_cells(2, 4)), BLACK,
+                control=1.05, driver_height=7, astride=True, seat_box=_f(0, 0, 0, 40, 13, 60))
+
+
+@part
 def bike_bars():
     """Motorbike handlebars on a stem at the front, swept back over a tank
     toward the rider, with grips. They turn about the stem."""
-    high = PLATE + 0.3
+    return _bike_bars("b_bars", "Bike bars", 0.3)
+
+
+@part
+def bike_riser_bars():
+    return _bike_bars("b_open_bars_riser", "Riser bars", 0.46)
+
+
+def _bike_bars(id, name, rise):
+    high = PLATE + rise
     back = 3 * STUD - 0.05
-    stem = union([box(STUD * 1.5, 0, 0, STUD * 2.5, PLATE, STUD), cylinder(0.035, 0.3 + 0.025, "y", (2 * STUD, PLATE, STUD * 0.5), 10)])
+    stem = union([box(STUD * 1.5, 0, 0, STUD * 2.5, PLATE, STUD), cylinder(0.035, rise + 0.025, "y", (2 * STUD, PLATE, STUD * 0.5), 10)])
     riser = cylinder(0.025, back - STUD * 0.5, "z", (2 * STUD, high, STUD * 0.5), 10)
     bar = cylinder(0.025, 0.7, "x", (2 * STUD - 0.35, high, back), 10)
     grips = [cylinder(0.04, 0.14, "x", (x, high, back), 10) for x in (2 * STUD - 0.42, 2 * STUD + 0.28)]
     con = sockets([(1, 0), (2, 0)])
-    return Part("b_bars", "Bike bars", "steering", "bike", (4 * STUD, PLATE + 0.34, 3 * STUD), union([stem, riser, bar]), con, METAL, finish="metal", control=1.15, style="bikebars",
-                trim=(union(grips), BLACK, "plastic"), solids=[[STUD * 1.5, 0, 0, STUD * 2.5, PLATE, STUD]])
+    pick = [[STUD * 1.5, 0, 0, STUD * 2.5, PLATE, STUD],
+            [2 * STUD - 0.035, PLATE, STUD * 0.5 - 0.035, 2 * STUD + 0.035, high, STUD * 0.5 + 0.035],
+            [2 * STUD - 0.025, high - 0.025, STUD * 0.5, 2 * STUD + 0.025, high + 0.025, back],
+            [2 * STUD - 0.42, high - 0.04, back - 0.04, 2 * STUD + 0.42, high + 0.04, back + 0.04]]
+    return Part(id, name, "steering", "bike", (4 * STUD, high + 0.04, 3 * STUD), union([stem, riser, bar]), con, METAL, finish="metal", control=1.15, style="bikebars",
+                trim=(union(grips), BLACK, "plastic"), solids=[pick[0]], pick_boxes=pick)
 
 
 @part
@@ -870,7 +1070,7 @@ def _skin(body, boxes):
 
 
 def _bonnet(id, name, along, plates, stripes=False, stripe_colour=WHITE, lanes=None, across=6, top=True):
-    """A bonnet `across` studs wide, curving up from a thin lip at the
+    """A hood `across` studs wide, curving up from a thin lip at the
     front, rounded along both sides, with a row of studs along the flat back
     edge unless `top` is off. With `stripes` it has two racing stripes down
     the middle, or stripes in `lanes`, each (where it starts across, how
@@ -902,11 +1102,11 @@ def _bonnet(id, name, along, plates, stripes=False, stripe_colour=WHITE, lanes=N
                 aero={"front": 0.3, "back": 1.0, "side": 0.8}, **stats)
 
 
-part(lambda: _bonnet("p_bonnet_6x4", "Curved bonnet 6×4", 4, 2))
-part(lambda: _bonnet("p_bonnet_6x6", "Curved bonnet 6×6", 6, 3))
-part(lambda: _bonnet("p_bonnet_6x6_stripes", "Striped bonnet 6×6", 6, 3, stripes=True))
-part(lambda: _bonnet("p_bonnet_4x4_lime_stripe", "Smooth bonnet 4×4 with a lime stripe", 4, 3, stripes=True, stripe_colour=LIME, lanes=((1.8, 0.4),), across=4, top=False))
-part(lambda: _bonnet("p_bonnet_4x6_black_stripes", "Bonnet 4×6 with black stripes", 6, 3, stripes=True, stripe_colour=BLACK, lanes=((0, 1), (3, 1)), across=4))
+part(lambda: _bonnet("p_bonnet_6x4", "Curved hood 6×4", 4, 2))
+part(lambda: _bonnet("p_bonnet_6x6", "Curved hood 6×6", 6, 3))
+part(lambda: _bonnet("p_bonnet_6x6_stripes", "Striped hood 6×6", 6, 3, stripes=True))
+part(lambda: _bonnet("p_bonnet_4x4_lime_stripe", "Smooth hood 4×4 with a lime stripe", 4, 3, stripes=True, stripe_colour=LIME, lanes=((1.8, 0.4),), across=4, top=False))
+part(lambda: _bonnet("p_bonnet_4x6_black_stripes", "Hood 4×6 with black stripes", 6, 3, stripes=True, stripe_colour=BLACK, lanes=((0, 1), (3, 1)), across=4))
 
 
 def _shell(side_pts, front_pts, w, l, t, r_side, r_front):
@@ -932,7 +1132,7 @@ def _sills(outer, w, l, across):
 
 @part
 def car_cab():
-    """A car's cab 4×6 with a sloping windscreen and back window and two
+    """A car's cab 4×6 with a sloping windshield and back window and two
     windows down each side. The driver sits inside."""
     w, l, h = 4 * STUD, 6 * STUD, 0.6
     sv = [(0.0, -0.3), (0.0, 0.08), (0.55, h), (1.12, h), (l, 0.12), (l, -0.3)]
@@ -954,7 +1154,7 @@ def car_cab():
 
 @part
 def truck_cab():
-    """A tall boxy truck cab 6×4 with a big windscreen, side windows and a
+    """A tall boxy truck cab 6×4 with a big windshield, side windows and a
     small back window, and studs on the roof for lights."""
     w, l, h = 6 * STUD, 4 * STUD, 0.8
     sv = [(0.0, -0.3), (0.0, 0.32), (0.12, h), (l, h), (l, -0.3)]
@@ -1078,7 +1278,7 @@ def rear_wing_8():
 
 @part
 def bonnet_scoop():
-    """An air scoop 2×3 for a bonnet, tall at the front with a dark intake,
+    """An air scoop 2×3 for a hood, tall at the front with a dark intake,
     sloping down to the back."""
     w, l, h = 2 * STUD, 3 * STUD, 0.24
     stations = []
@@ -1087,7 +1287,7 @@ def bonnet_scoop():
         stations.append((0.002 + (l - 0.004) * t, w * 0.5, w * 0.5 - 0.02, h - (h - 0.08) * t * t, 0.05))
     intake = box(0.07, 0.04, -0.1, w - 0.07, h - 0.06, 0.12, edge=0)
     inside = box(0.075, 0.045, 0.03, w - 0.075, h - 0.065, 0.13, edge=0)
-    return Part("p_scoop_2x3", "Bonnet scoop 2×3", "body", "curves", (w, h, l), _loft(stations) - intake, sockets(grid_cells(2, 3)), RED,
+    return Part("p_scoop_2x3", "Hood scoop 2×3", "body", "curves", (w, h, l), _loft(stations) - intake, sockets(grid_cells(2, 3)), RED,
                 trim=(inside, BLACK, "plastic"), aero={"front": 0.9, "back": 0.5, "side": 0.8})
 
 
@@ -1235,7 +1435,7 @@ def _moto_frame(id, name, style, color, twin, power, push, about):
             parts.append(arm)
             solids.append([x, R - 5, 96, x + 6, R + 5, back + 6])
         axle = c("axle", _f(8.8, R, back), (1, 0, 0), 22.4 * FINE)
-        # A mudguard over the back wheel, and the exhaust along the right.
+        # A fender over the back wheel, and the exhaust along the right.
         guard = cut(cylinder((R + 7) * FINE, 20 * FINE, "x", (0, 0, 0), 24).translate(_f(10, R, back)),
                     cylinder((R + 3) * FINE, 30 * FINE, "x", (0, 0, 0), 24).translate(_f(5, R, back)),
                     box(*_f(0, -10, back - 60, 40, R + 6, back + 60), edge=0), box(*_f(0, -10, back - 60, 40, R + 60, back - 10), edge=0))
@@ -1322,7 +1522,7 @@ def _moto_fork(id, name, style, about):
 part(lambda: _moto_fork("b_moto_fork", "Motorbike fork", "road",
                         "A front fork with the bars on top, for a motorbike frame. The bars and the front wheel turn together."))
 part(lambda: _moto_fork("b_moto_fork_dirt", "Dirt bike fork", "dirt",
-                        "A dirt bike's fork with high bars and a mudguard up high over the wheel."))
+                        "A dirt bike's fork with high bars and a fender up high over the wheel."))
 part(lambda: _moto_fork("b_moto_fork_scooter", "Scooter fork", "scooter",
                         "A short fork with bars and a lamp, for the scooter frame and small wheels."))
 
@@ -1472,14 +1672,14 @@ def spoiler_4():
 
 
 def _screen(id, name, across, h, color=GLASS):
-    """A windscreen leaning back from its bottom front edge."""
+    """A windshield leaning back from its bottom front edge."""
     l = 2 * STUD
     shell = profile_x([(0.0, 0.0), (0.04, 0.0), (l - 0.02, h - 0.02), (l - 0.06, h)], 0.004, across * STUD - 0.004)
     return Part(id, name, "screen", "details", (across * STUD, h, l), shell, sockets([(i, 0) for i in range(across)]), color, finish="glass", aero={"front": 0.5, "back": 1.0})
 
 
-part(lambda: _screen("d_screen_2", "Windscreen 2 wide", 2, 0.35))
-part(lambda: _screen("d_screen_4", "Windscreen 4 wide", 4, 0.4))
+part(lambda: _screen("d_screen_2", "Windshield 2 wide", 2, 0.35))
+part(lambda: _screen("d_screen_4", "Windshield 4 wide", 4, 0.4))
 
 
 @part
@@ -2068,7 +2268,7 @@ def roll_cage_4x4():
 
 
 TEAL = "#36aebf"
-part(lambda: _bonnet("p_bonnet_4x4", "Smooth bonnet 4×4", 4, 3, across=4, top=False))
+part(lambda: _bonnet("p_bonnet_4x4", "Smooth hood 4×4", 4, 3, across=4, top=False))
 part(lambda: _big_arch("p_arch_2x6_teal_stripe", "Smooth wheel arch 2×6 with a teal stripe", 2, smooth=True, stripe=TEAL))
 
 
@@ -2107,7 +2307,7 @@ def tub_side_flames():
 
 @part
 def truck_fender():
-    """A truck's mudguard curved over the top of a tire 2 wide, on a plate
+    """A truck's fender curved over the top of a tire 2 wide, on a plate
     1×2 along its inside that sits on a brick beside the tire and has studs
     on top. With the plate level with the top of a tire 0.45 m round (or a
     brick and a plate above a big slick's axle), the inside clears the tire
@@ -2127,17 +2327,17 @@ def truck_fender():
     plate = box(2 * STUD, tab, STUD, w, tab + PLATE, 3 * STUD)
     web = box(2 * STUD - 0.01, tab, STUD, 2 * STUD + 0.02, h, 3 * STUD, edge=0.004)
     cells = [(2, 1), (2, 2)]
-    return Part("d_truck_fender", "Truck mudguard", "body", "arches", (w, h, l), union([sheet, plate, web, studs(cells, tab + PLATE)]),
+    return Part("d_truck_fender", "Truck fender", "body", "arches", (w, h, l), union([sheet, plate, web, studs(cells, tab + PLATE)]),
                 sockets(cells, tab) + top_studs(cells, tab + PLATE), BLACK, aero={"front": 0.5, "back": 0.6, "side": 0.9}, mass=0.8, strength=600.0,
                 solids=[[2 * STUD, tab, STUD, w, tab + PLATE, 3 * STUD], [0, 0.45 - low, zc - 0.25, 2 * STUD, h, zc + 0.25]])
 
 
-part(lambda: _bonnet("p_bonnet_4x4_red_stripe", "Low bonnet 4×4 with a red stripe", 4, 2, stripes=True, stripe_colour=RED, lanes=((1.5, 1),), across=4, top=False))
+part(lambda: _bonnet("p_bonnet_4x4_red_stripe", "Low hood 4×4 with a red stripe", 4, 2, stripes=True, stripe_colour=RED, lanes=((1.5, 1),), across=4, top=False))
 
 
 @part
 def car_cab_4x4():
-    """A short car cab 4×4 with a steep windscreen, a window down each side
+    """A short car cab 4×4 with a steep windshield, a window down each side
     and two studs on the roof for lamps. The driver sits inside."""
     w, l, h = 4 * STUD, 4 * STUD, 0.6
     sv = [(0.0, -0.3), (0.0, 0.08), (0.34, h), (0.84, h), (l, 0.2), (l, -0.3)]
@@ -2159,7 +2359,7 @@ def car_cab_4x4():
 
 @part
 def truck_cab_4x4():
-    """A tall truck cab 4×4 with a big upright windscreen, side windows, a
+    """A tall truck cab 4×4 with a big upright windshield, side windows, a
     small back window and a smooth roof. The driver sits inside."""
     w, l, h = 4 * STUD, 4 * STUD, 0.65
     sv = [(0.0, -0.3), (0.0, 0.28), (0.1, h), (l, h), (l, -0.3)]
@@ -2320,7 +2520,7 @@ def _vbox(x0, y0, z0, x1, y1, z1, edge=0.01):
 def _arc(r0, r1, axle, x0, x1, a0, a1, n=24):
     """A curved band round an axle at (z, y), from radius r0 to r1, swept
     from angle a0 to a1 (degrees, 0 straight up, going back), across from
-    x0 to x1. For mudguards."""
+    x0 to x1. For fenders."""
     zc, yc = axle
     pts = []
     for k in range(n + 1):
@@ -2363,7 +2563,7 @@ def _vpart(id, name, kind, at, solid, color, con=(), solids=(), seat_box=None, t
     `at`. Connectors are (type, point, axis[, length]), and they, the solid
     boxes and the seat box are in that space too. The box reaches as far as
     the model does, or is `size`. With `loose` the model can reach out
-    past the box, like a fork's mudguard."""
+    past the box, like a fork's fender."""
     pieces = [solid] + [t[0] for t in (trim, lamp) if t]
     b = union(pieces).bounding_box()
     lo = [v / FINE for v in b[:3]]
@@ -2386,11 +2586,11 @@ def _vpart(id, name, kind, at, solid, color, con=(), solids=(), seat_box=None, t
 
 # Small wheels for the stock bikes and trikes.
 part(lambda: _wheel("w_scrambler", "Scrambler wheel", 0.375, 0.2, 0.24, 0.9, 0.02, offroad=0.65, color=LIGHT_GREY, deep=(16, 0.035, 0.03), shoulder=0.05,
-                    about="A knobbly wheel for a dirt bike, smaller than a motorbike wheel. Good on grass and gravel."))
+                    about="A knobby wheel for a dirt bike, smaller than a motorbike wheel. Good on grass and gravel."))
 part(lambda: _wheel("w_scooter_small", "Little scooter wheel", 0.25, 0.15, 0.17, 0.95, 0.018, color=WHITE,
                     about="A little fat wheel for scooters and little trikes."))
 part(lambda: _wheel("w_supermoto", "Supermoto wheel", 0.375, 0.2, 0.26, 0.93, 0.017, offroad=0.3, mass=3.5, strength=900.0, color=YELLOW, lugs=10, shoulder=0.05,
-                    about="A road tire with a light tread, the size of the scrambler wheel. Fine on tarmac and fair on dirt."))
+                    about="A road tire with a light tread, the size of the scrambler wheel. Fine on asphalt and fair on dirt."))
 part(lambda: _wheel("w_street", "Street tire", 0.3, 0.18, 0.2, 0.93, 0.019, offroad=0.4, mass=3.2, strength=1100.0, color=WHITE, lugs=14, shoulder=0.045,
                     about="A bike wheel the size of the scooter wheel, with a tread that grips better in the wet and the snow."))
 part(lambda: _wheel("w_kart_tread", "Treaded kart wheel", 0.3, 0.25, 0.2, 0.98, 0.019, offroad=0.5, mass=3.2, strength=1100.0, color=LIGHT_GREY, lugs=14,
@@ -2402,8 +2602,8 @@ def _bike_fork(id, name, R, crown, grip, style, about, color=METAL):
     (0, R) like the motorbike fork. `crown` is (z, y) of the middle of the
     crown and its bottom, with the frame's head on top of it, and `grip`
     is (z, y, x) where the right hand holds. `style` is "sport" (low
-    clip-ons), "dirt" (tall bars with a mudguard up high and a number
-    plate), "scooter" (a mudguard round the wheel and a headset with the
+    clip-ons), "dirt" (tall bars with a fender up high and a number
+    plate), "scooter" (a fender round the wheel and a headset with the
     lamp) or "chopper" (a long raked fork with high bars)."""
     cz, cy = crown
     gz, gy, gx = grip
@@ -2439,7 +2639,7 @@ def _bike_fork(id, name, R, crown, grip, style, about, color=METAL):
         silver.append(_tube((-9, gy - 6, gz - 1.5), (9, gy - 6, gz - 1.5), 1.8))
         silver += grips
         own = [crown_box, _vbox(-15, clamp, zc - 6, 15, clamp + 4, zc + 6, edge=0.015)]
-        # A mudguard up high under the crown, reaching well out in front.
+        # A fender up high under the crown, reaching well out in front.
         g = 2 * R + 3
         own.append(_lofted([(-R - 6, 5, g - 5, g - 1, 1.5), (-R + 2, 8, g - 1, g + 4, 2), (-8, 9, g, g + 5, 2), (cz - 4, 8, g, g + 5, 2)]))
         # The number plate in front of the fork legs and the frame's head.
@@ -2451,7 +2651,7 @@ def _bike_fork(id, name, R, crown, grip, style, about, color=METAL):
         solids.append([-15, clamp, zc - 6, 15, clamp + 4, zc + 6])
         lamp = cylinder(3.4 * FINE, 1.0 * FINE, "-z", tuple(_f(0, clamp - 6, pz - 1.4)), 16)
     elif style == "scooter":
-        # The mudguard over the front of the wheel, the fork short under it,
+        # The fender over the front of the wheel, the fork short under it,
         # and a stem up to the headset with the lamp and bars.
         own = [_arc(R + 3, R + 7, (0, R), -9, 9, -70, 55)]
         own.append(crown_box)
@@ -2517,9 +2717,9 @@ def _roundel(body, at, r, number, x_out=60):
 part(lambda: _bike_fork("b_fork_sport", "Sports fork", 24, (26, 50), (52, 76, 20), "sport",
                         "A short sports fork with low bars, for small wheels on the superbike frame."))
 part(lambda: _bike_fork("b_fork_dirt_small", "Scrambler fork", 30, (20, 68), (44, 96, 22), "dirt",
-                        "A dirt bike fork with tall bars, a mudguard up high and a number plate, for the scrambler frame.", color=ORANGE))
+                        "A dirt bike fork with tall bars, a fender up high and a number plate, for the scrambler frame.", color=ORANGE))
 part(lambda: _bike_fork("b_fork_scooter_small", "Little scooter fork", 20, (18, 48), (40, 70, 20), "scooter",
-                        "A scooter's front end: a mudguard round the wheel, the headset with its lamp and the bars, for little wheels.", color=BLUE))
+                        "A scooter's front end: a fender round the wheel, the headset with its lamp and the bars, for little wheels.", color=BLUE))
 part(lambda: _bike_fork("b_fork_cafe", "Café racer fork", 24, (26, 50), (52, 76, 20), "cafe",
                         "A short fork with low bars and a round headlamp, for small wheels on the café racer frame."))
 part(lambda: _bike_fork("b_fork_chopper_long", "Long chopper fork", 24, (44, 70), (104, 88, 22), "chopper",
@@ -2644,8 +2844,8 @@ def body_electric():
                   about="An electric bike's sharp cover over the battery and a short tail, with stripes and a number.", aero={"front": 0.4, "back": 0.6, "side": 0.8}, mass=2.2, strength=800.0)
 
 
-# Scrambler, a dirt bike: tall, with knobbly wheels 30 in radius 144 apart,
-# a long flat seat, a tank between the knees and a high front mudguard.
+# Scrambler, a dirt bike: tall, with knobby wheels 30 in radius 144 apart,
+# a long flat seat, a tank between the knees and a high front fender.
 
 @part
 def frame_scrambler():
@@ -2665,7 +2865,7 @@ def frame_scrambler():
     solids = [[-8, 76, 14, 8, 85.5, 22], [-11, 22, 38, 11, 50, 78], [-11, 70, 50, 11, 80, 120], [-13, 26, 80, 13, 40, 112]]
     return _vpart("b_frame_scrambler", "Scrambler frame", "seat", (-19, 20, 12), union(black), BLACK, con=con, solids=solids,
                   seat_box=[-11, 72, 56, 11, 80, 100], trim=(union(metal), METAL, "metal"),
-                  about="A tall dirt bike frame with a single in it, a long flat seat and the swingarm. Put the scrambler fork and knobbly wheels on it.",
+                  about="A tall dirt bike frame with a single in it, a long flat seat and the swingarm. Put the scrambler fork and knobby wheels on it.",
                   engine_twin="engine_micro", aero={"front": 0.6, "back": 0.7, "side": 0.8}, power=6200.0, max_force=1300.0,
                   astride=True, driver_height=7, control=1.05, recline=0)
 
@@ -2682,7 +2882,7 @@ def body_scrambler():
     solids = [[-11, 68, 29, 11, 84, 50], [10.5, 51, 29.5, 13.5, 80, 46], [-13.5, 51, 29.5, -10.5, 80, 46], [11.5, 60, 84, 13.5, 76, 112],
               [-13.5, 60, 84, -11.5, 76, 112], [-10, 72, 121, 10, 83, 176]]
     return _vpart("b_body_scrambler", "Scrambler bodywork", "body", (-14, 51, 21), body, ORANGE, con=con, solids=solids, trim=(trim, WHITE, "plastic"),
-                  about="The scrambler's tank, radiator scoops, number boards and back mudguard in one.", aero={"front": 0.6, "back": 0.7, "side": 0.8}, mass=1.6, strength=700.0)
+                  about="The scrambler's tank, radiator scoops, number boards and back fender in one.", aero={"front": 0.6, "back": 0.7, "side": 0.8}, mass=1.6, strength=700.0)
 
 
 @part
@@ -2784,7 +2984,7 @@ def body_delta_trike():
     con = [("socket", (x, 26.5, z), (0, -1, 0)) for x in (-6, 6) for z in (40, 60)]
     solids = [[-14, 26.5, 30, 14, 31, 62], [-15, 31, 27.5, 15, 47.5, 40], [-12, 26.5, 66, 12, 37.5, 92], [-46, 40, 94, -30, 47, 120], [30, 40, 94, 46, 47, 120]]
     return _vpart("b_body_delta_trike", "Little trike bodywork", "body", (-47, 18, 23), body, "#e86a9a", con=con, solids=solids,
-                  trim=(mat, BLACK, "plastic"), about="A little trike's apron, floor, a stand for its saddle and mudguards over the back wheels.",
+                  trim=(mat, BLACK, "plastic"), about="A little trike's apron, floor, a stand for its saddle and fenders over the back wheels.",
                   aero={"front": 0.5, "back": 0.6, "side": 0.8}, mass=2.0, strength=800.0)
 
 
@@ -2873,9 +3073,9 @@ def fender_chopper():
     guard = _arc(rb + 3, rb + 9, (back, rb), -16, 16, -45, 105, 30)
     struts = [_tube((s * 17, rb, back), (s * 17, rb + 30, back + 8), 2.0) for s in (-1, 1)]
     con = [("socket", (x, 56, 190), (0, -1, 0)) for x in (-10, 10)]
-    return _vpart("b_fender_chopper", "Chopper mudguard", "body", (-20, 18, 173), guard, "#2a9d6e", con=con,
+    return _vpart("b_fender_chopper", "Chopper fender", "body", (-20, 18, 173), guard, "#2a9d6e", con=con,
                   solids=[[-16, 58, 186, 16, 64, 214]], trim=(union(struts), METAL, "metal"),
-                  about="A long rounded mudguard over a chopper's fat back wheel, on chrome stays.", aero={"front": 0.5, "back": 0.6, "side": 0.8}, mass=0.8, strength=600.0)
+                  about="A long rounded fender over a chopper's fat back wheel, on chrome stays.", aero={"front": 0.5, "back": 0.6, "side": 0.8}, mass=0.8, strength=600.0)
 
 
 @part
@@ -3076,7 +3276,7 @@ def _quad_frame_v(key, name, about, **stats):
 
 
 def _quad_shell(q, z0, z1, axles):
-    """A smooth body across the quad from z0 to z1: a mudguard over each
+    """A smooth body across the quad from z0 to z1: a fender over each
     wheel that drops down at both ends, and a rounded block between the
     wheels under it. `axles` are the axles it covers, one or two."""
     R, ww, wb, xo, hw, yt, ys = q
@@ -3186,7 +3386,7 @@ part(lambda: _quad_frame_v("zipper", "Sport quad", "A sport quad's frame with th
                            power=7400.0, max_force=1500.0, control=1.1))
 part(lambda: _quad_front_v("zipper", "Sport quad", BLUE, WHITE, "2", "A sport quad's front body over both front wheels, with lamps, a stripe and the tank."))
 part(lambda: _quad_back_v("zipper", "Sport quad", BLUE, "A sport quad's back body over both back wheels, with studs on top and tail lights.", "studs"))
-part(lambda: _quad_frame_v("mudlark", "Mud quad", "A tall mud quad's frame with the engine and saddle on it and an axle across each end for big knobbly wheels. Put its bodies over the wheels.",
+part(lambda: _quad_frame_v("mudlark", "Mud quad", "A tall mud quad's frame with the engine and saddle on it and an axle across each end for big knobby wheels. Put its bodies over the wheels.",
                            power=7000.0, max_force=1700.0, control=1.0))
 part(lambda: _quad_front_v("mudlark", "Mud quad", GREEN, BLACK, "", "A mud quad's front body over both front wheels, with lamps, a rack and the tank.", rack=True))
 part(lambda: _quad_back_v("mudlark", "Mud quad", GREEN, "A mud quad's back body over both back wheels, with a rack and a tow hitch.", "rack"))
@@ -3544,7 +3744,7 @@ def side_pipe_1x6():
 
 @part
 def bonnet_pins_1x2():
-    """A smooth tile 1×2 with two chrome bonnet pins on it, each with its
+    """A smooth tile 1×2 with two chrome hood pins on it, each with its
     clip."""
     w, l = STUD, 2 * STUD
     tile = box(0, 0, 0, w, PLATE, l)
@@ -3553,7 +3753,7 @@ def bonnet_pins_1x2():
         chrome.append(cylinder(0.06, 0.012, "y", (w * 0.5, PLATE - 0.002, z), 20))
         chrome.append(cylinder(0.014, 0.05, "y", (w * 0.5, PLATE, z), 10))
         chrome.append(cylinder(0.034, 0.01, "y", (w * 0.5 + 0.03, PLATE + 0.018, z), 16) - cylinder(0.024, 0.03, "y", (w * 0.5 + 0.03, PLATE + 0.01, z), 16))
-    return Part("d_bonnet_pins_1x2", "Bonnet pins 1×2", "plate", "details", (w, PLATE + 0.05, l), tile, sockets(grid_cells(1, 2)), RED,
+    return Part("d_bonnet_pins_1x2", "Hood pins 1×2", "plate", "details", (w, PLATE + 0.05, l), tile, sockets(grid_cells(1, 2)), RED,
                 trim=(union(chrome), METAL, "metal"), aero={"front": 0.9, "back": 0.9}, solids=[[0, 0, 0, w, PLATE, l]])
 
 
@@ -3584,7 +3784,7 @@ def chequer_tile_2x4():
     sx, sz = (w - 0.02) / 4, (l - 0.02) / 8
     squares = [box(0.01 + i * sx + 0.0005, PLATE - 0.006, 0.01 + k * sz + 0.0005, 0.01 + (i + 1) * sx - 0.0005, PLATE + 0.004, 0.01 + (k + 1) * sz - 0.0005, edge=0)
                for i in range(4) for k in range(8) if (i + k) % 2 == 0]
-    return Part("p_chequer_tile_2x4", "Chequered tile 2×4", "plate", "tiles", (w, PLATE, l), tile, sockets(grid_cells(2, 4)), WHITE,
+    return Part("p_chequer_tile_2x4", "Checkered tile 2×4", "plate", "tiles", (w, PLATE, l), tile, sockets(grid_cells(2, 4)), WHITE,
                 trim=(union(squares), BLACK, "plastic"), aero={"front": 0.9, "back": 0.9})
 
 

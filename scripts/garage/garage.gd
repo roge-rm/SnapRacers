@@ -35,6 +35,7 @@ const DOT_COLOURS := {
 const MIN_DISTANCE := 2.0
 const MAX_DISTANCE := 16.0
 const UNDO_LIMIT := 100
+const BIKE_STARTER := "res://data/karts/bike_starter.json"
 const VIEWS := {
 	"front": [180.0, -14.0],
 	"side": [90.0, -14.0],
@@ -209,6 +210,7 @@ func _ready() -> void:
 	ui.air_toggled.connect(set_air)
 	ui.view_pressed.connect(show_view)
 	ui.new_pressed.connect(_new_kart)
+	ui.bike_starter_pressed.connect(_start_bike)
 	ui.share_pressed.connect(_share)
 	ui.import_pressed.connect(_open_import)
 	ui.save_pressed.connect(_save)
@@ -703,6 +705,11 @@ func _new_kart() -> void:
 	_selected = -1
 	_rebuild()
 	show_view("fit")
+
+
+func _start_bike() -> void:
+	_load(BIKE_STARTER)
+	ui._show_category(GarageUI.BIKES)
 
 
 func _share() -> void:
@@ -1320,7 +1327,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_touch(event)
 	elif event is InputEventScreenDrag:
 		_on_drag(event)
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and not ui.is_over_ui(event.position):
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(0.9)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:

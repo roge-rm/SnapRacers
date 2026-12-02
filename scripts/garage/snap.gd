@@ -75,6 +75,10 @@ static func how(own: Dictionary, spot: Dictionary) -> String:
 	return Connectors.PAIRS.get(own.type, {}).get(spot.type, "")
 
 
+static func is_bike_fork(id: String) -> bool:
+	return id.begins_with("b_") and "_fork" in id
+
+
 ## Every way the part can go onto the spot, best first: turned as near as it
 ## can be to `keep`, then with its middle as near as it can be to `near`, seen
 ## along the spot's axis. So a part goes on the way it's already turned,
@@ -117,7 +121,12 @@ static func ways(id: String, spot: Dictionary, keep: Basis, near: Vector3) -> Ar
 ## wheel is on the axle there, and the way it
 ## gives back says the spot it ended up on as "spot".
 static func way_on(design: KartDesign, id: String, spot: Dictionary, keep: Basis) -> Dictionary:
-	var choices := ways(id, spot, keep, spot.at)
+	var near: Vector3 = spot.at
+	if spot.type == "socket" and spot.get("part", -1) >= 0 and is_bike_fork(id):
+		var frame: Dictionary = design.parts[spot.part]
+		if frame.id.begins_with("b_") and "frame" in frame.id:
+			near = _fork_mount_middle(frame, spot)
+	var choices := ways(id, spot, keep, near)
 	if choices.is_empty() or not KartDesign.is_wheel(id) or spot.get("part", -1) < 0:
 		return best(design, id, choices)
 	var other: Dictionary = design.parts[spot.part]
@@ -166,6 +175,20 @@ static func way_on(design: KartDesign, id: String, spot: Dictionary, keep: Basis
 		if plain.fits:
 			return plain
 	return way
+
+
+## The two sockets at the head of a bike frame centre the axle.
+static func _fork_mount_middle(frame: Dictionary, spot: Dictionary) -> Vector3:
+	var sockets := Connectors.of(frame.id)
+	var anchor: Vector3 = sockets[spot.index].at
+	var across := Vector3.RIGHT * Grid.STUD_FINE
+	for socket in sockets:
+		if socket.type != "socket":
+			continue
+		var offset: Vector3 = socket.at - anchor
+		if offset.distance_to(across) < Connectors.NEAR or offset.distance_to(-across) < Connectors.NEAR:
+			return spot.at + KartDesign.place_of(frame).basis * (offset * 0.5)
+	return spot.at
 
 
 ## How far apart two turns are, 0 for the same up to 4 for opposite.
@@ -291,6 +314,11 @@ static func mirror_place(id: String, place: Transform3D, middle: float) -> Trans
 	if KartDesign.is_wheel(id):
 		own = Transform3D(Basis.from_scale(Vector3(1.0, 1.0, -1.0)), Vector3(0.0, 0.0, size.z))
 	var twin := across * place * own
+	var quarter_turns: int = PartCatalog.get_part(id).get("mirror_quarter_turn", 0)
+	if quarter_turns != 0:
+		var turn := Basis(Vector3.UP, quarter_turns * PI * 0.5)
+		var centre := size * 0.5
+		twin *= Transform3D(turn, centre - turn * centre)
 	return Transform3D(exact(twin.basis), twin.origin)
 
 

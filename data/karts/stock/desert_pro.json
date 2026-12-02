@@ -1,6 +1,6 @@
 {
 	"name": "Desert Pro",
-	"about": "A desert racer on big knobbly tires. Fast over the rough stuff and happy on the road too.",
+	"about": "A desert racer on big knobby tires. Fast over the rough stuff and happy on the road too.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 32.0, 20], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_truck", "pos": [120.0, 0, 4.0], "turn": 0},

@@ -16634,7 +16634,7 @@
 			"strength": 1100.0
 		},
 		"p_mudguard_2x4": {
-			"name": "Mudguard 2\u00d74",
+			"name": "Fender 2\u00d74",
 			"kind": "body",
 			"group": "arches",
 			"size": [
@@ -17224,6 +17224,40 @@
 					50.0,
 					8.0,
 					20.0
+				]
+			],
+			"pick_boxes": [
+				[
+					30.0,
+					0.0,
+					0.0,
+					50.0,
+					8.0,
+					20.0
+				],
+				[
+					37.2,
+					8.0,
+					7.2,
+					42.8,
+					32.0,
+					12.8
+				],
+				[
+					38.0,
+					30.0,
+					10.0,
+					42.0,
+					34.0,
+					56.0
+				],
+				[
+					6.4,
+					28.8,
+					52.8,
+					73.6,
+					35.2,
+					59.2
 				]
 			],
 			"trim": {
@@ -18920,7 +18954,7 @@
 				"mesh": "res://parts/meshes/b_moto_fork_dirt_lamp.obj",
 				"color": "#e8f4f8"
 			},
-			"about": "A dirt bike's fork with high bars and a mudguard up high over the wheel.",
+			"about": "A dirt bike's fork with high bars and a fender up high over the wheel.",
 			"style": "bikebars",
 			"control": 1.15,
 			"grip_reach": 0.3,
@@ -20099,7 +20133,7 @@
 			"strength": 670.0
 		},
 		"d_screen_2": {
-			"name": "Windscreen 2 wide",
+			"name": "Windshield 2 wide",
 			"kind": "screen",
 			"group": "details",
 			"size": [
@@ -20151,7 +20185,7 @@
 			"strength": 575.0
 		},
 		"d_screen_4": {
-			"name": "Windscreen 4 wide",
+			"name": "Windshield 4 wide",
 			"kind": "screen",
 			"group": "details",
 			"size": [
@@ -21314,7 +21348,7 @@
 			"strength": 600.0
 		},
 		"p_bonnet_6x4": {
-			"name": "Curved bonnet 6\u00d74",
+			"name": "Curved hood 6\u00d74",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -21730,7 +21764,7 @@
 			"strength": 1000.0
 		},
 		"p_bonnet_6x6": {
-			"name": "Curved bonnet 6\u00d76",
+			"name": "Curved hood 6\u00d76",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -22302,7 +22336,7 @@
 			"strength": 1750.0
 		},
 		"p_bonnet_6x6_stripes": {
-			"name": "Striped bonnet 6\u00d76",
+			"name": "Striped hood 6\u00d76",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -24288,7 +24322,7 @@
 			"strength": 350.0
 		},
 		"p_scoop_2x3": {
-			"name": "Bonnet scoop 2\u00d73",
+			"name": "Hood scoop 2\u00d73",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -25115,7 +25149,7 @@
 			"grip": 1.1,
 			"rolling": 0.032,
 			"offroad": 0.65,
-			"about": "A chunky knobbly tire for trucks. Good on dirt and grass, a little slow on the road."
+			"about": "A chunky knobby tire for trucks. Good on dirt and grass, a little slow on the road."
 		},
 		"w_quad": {
 			"name": "Quad wheel",
@@ -25161,7 +25195,7 @@
 			"grip": 1.1,
 			"rolling": 0.03,
 			"offroad": 0.6,
-			"about": "Small, fat and knobbly, for quads. It grips well on dirt."
+			"about": "Small, fat and knobby, for quads. It grips well on dirt."
 		},
 		"e_blower_v8": {
 			"name": "Blower V8",
@@ -28060,7 +28094,7 @@
 			"strength": 2500.0
 		},
 		"p_bonnet_4x6_black_stripes": {
-			"name": "Bonnet 4\u00d76 with black stripes",
+			"name": "Hood 4\u00d76 with black stripes",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -28455,7 +28489,7 @@
 			"strength": 1300.0
 		},
 		"p_bonnet_4x4_lime_stripe": {
-			"name": "Smooth bonnet 4\u00d74 with a lime stripe",
+			"name": "Smooth hood 4\u00d74 with a lime stripe",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -29614,7 +29648,7 @@
 			"strength": 1500.0
 		},
 		"p_bonnet_4x4": {
-			"name": "Smooth bonnet 4\u00d74",
+			"name": "Smooth hood 4\u00d74",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -30141,7 +30175,7 @@
 			"strength": 625.0
 		},
 		"d_truck_fender": {
-			"name": "Truck mudguard",
+			"name": "Truck fender",
 			"kind": "body",
 			"group": "arches",
 			"size": [
@@ -30237,7 +30271,7 @@
 			"strength": 600.0
 		},
 		"p_bonnet_4x4_red_stripe": {
-			"name": "Low bonnet 4\u00d74 with a red stripe",
+			"name": "Low hood 4\u00d74 with a red stripe",
 			"kind": "body",
 			"group": "curves",
 			"size": [
@@ -31020,7 +31054,7 @@
 			"grip": 0.9,
 			"rolling": 0.02,
 			"offroad": 0.65,
-			"about": "A knobbly wheel for a dirt bike, smaller than a motorbike wheel. Good on grass and gravel.",
+			"about": "A knobby wheel for a dirt bike, smaller than a motorbike wheel. Good on grass and gravel.",
 			"mass": 1.35,
 			"strength": 625.0
 		},
@@ -32058,7 +32092,7 @@
 				"mesh": "res://parts/meshes/b_fork_dirt_small_lamp.obj",
 				"color": "#e8f4f8"
 			},
-			"about": "A dirt bike fork with tall bars, a mudguard up high and a number plate, for the scrambler frame.",
+			"about": "A dirt bike fork with tall bars, a fender up high and a number plate, for the scrambler frame.",
 			"style": "bikebars",
 			"control": 1.15,
 			"grip_reach": 0.275,
@@ -32143,7 +32177,7 @@
 				"mesh": "res://parts/meshes/b_fork_scooter_small_lamp.obj",
 				"color": "#e8f4f8"
 			},
-			"about": "A scooter's front end: a mudguard round the wheel, the headset with its lamp and the bars, for little wheels.",
+			"about": "A scooter's front end: a fender round the wheel, the headset with its lamp and the bars, for little wheels.",
 			"style": "bikebars",
 			"control": 1.15,
 			"grip_reach": 0.25,
@@ -32394,7 +32428,7 @@
 				"color": "#9aa0a6",
 				"finish": "metal"
 			},
-			"about": "A tall dirt bike frame with a single in it, a long flat seat and the swingarm. Put the scrambler fork and knobbly wheels on it.",
+			"about": "A tall dirt bike frame with a single in it, a long flat seat and the swingarm. Put the scrambler fork and knobby wheels on it.",
 			"aero": {
 				"front": 0.6,
 				"back": 0.7,
@@ -32544,7 +32578,7 @@
 				"color": "#f2f3f2",
 				"finish": "plastic"
 			},
-			"about": "The scrambler's tank, radiator scoops, number boards and back mudguard in one.",
+			"about": "The scrambler's tank, radiator scoops, number boards and back fender in one.",
 			"aero": {
 				"front": 0.6,
 				"back": 0.7,
@@ -33198,7 +33232,7 @@
 				"color": "#1b2a34",
 				"finish": "plastic"
 			},
-			"about": "A little trike's apron, floor, a stand for its saddle and mudguards over the back wheels.",
+			"about": "A little trike's apron, floor, a stand for its saddle and fenders over the back wheels.",
 			"aero": {
 				"front": 0.5,
 				"back": 0.6,
@@ -33746,7 +33780,7 @@
 			"strength": 600.0
 		},
 		"b_fender_chopper": {
-			"name": "Chopper mudguard",
+			"name": "Chopper fender",
 			"kind": "body",
 			"group": "bike",
 			"size": [
@@ -33804,7 +33838,7 @@
 				"color": "#9aa0a6",
 				"finish": "metal"
 			},
-			"about": "A long rounded mudguard over a chopper's fat back wheel, on chrome stays.",
+			"about": "A long rounded fender over a chopper's fat back wheel, on chrome stays.",
 			"aero": {
 				"front": 0.5,
 				"back": 0.6,
@@ -34878,7 +34912,7 @@
 				"color": "#9aa0a6",
 				"finish": "metal"
 			},
-			"about": "A tall mud quad's frame with the engine and saddle on it and an axle across each end for big knobbly wheels. Put its bodies over the wheels.",
+			"about": "A tall mud quad's frame with the engine and saddle on it and an axle across each end for big knobby wheels. Put its bodies over the wheels.",
 			"aero": {
 				"front": 0.7,
 				"back": 0.8,
@@ -39158,7 +39192,7 @@
 			"grip": 1.12,
 			"rolling": 0.034,
 			"offroad": 0.7,
-			"about": "A tall, extra wide knobbly tire for the outside back corner of a sprint car. It digs into dirt."
+			"about": "A tall, extra wide knobby tire for the outside back corner of a sprint car. It digs into dirt."
 		},
 		"d_sprint_wing": {
 			"name": "Sprint car top wing 6\u00d76",
@@ -39511,7 +39545,7 @@
 			"grip": 0.93,
 			"rolling": 0.017,
 			"offroad": 0.3,
-			"about": "A road tire with a light tread, the size of the scrambler wheel. Fine on tarmac and fair on dirt."
+			"about": "A road tire with a light tread, the size of the scrambler wheel. Fine on asphalt and fair on dirt."
 		},
 		"b_fork_cafe": {
 			"name": "Caf\u00e9 racer fork",
@@ -44021,7 +44055,7 @@
 			"strength": 700.0
 		},
 		"d_bonnet_pins_1x2": {
-			"name": "Bonnet pins 1\u00d72",
+			"name": "Hood pins 1\u00d72",
 			"kind": "plate",
 			"group": "details",
 			"size": [
@@ -44188,7 +44222,7 @@
 			"strength": 450.0
 		},
 		"p_chequer_tile_2x4": {
-			"name": "Chequered tile 2\u00d74",
+			"name": "Checkered tile 2\u00d74",
 			"kind": "plate",
 			"group": "tiles",
 			"size": [
@@ -44701,6 +44735,2162 @@
 			"rolling": 0.021,
 			"offroad": -0.15,
 			"about": "A soft racing tire on a gold wire wheel. It grips harder than the racing tire, but it's heavier, drags more and hates grass."
+		},
+		"b_open_frame": {
+			"name": "Open bike frame",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				9,
+				7
+			],
+			"fine_size": [
+				40.0,
+				68.0,
+				140.0
+			],
+			"color": "#635f61",
+			"mesh": "res://parts/meshes/b_open_frame.obj",
+			"connectors": [
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						30.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						50.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						70.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						90.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						110.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						68.0,
+						130.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						30.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						50.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						70.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						90.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						110.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						68.0,
+						130.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						8.0,
+						40.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						8.0,
+						60.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						8.0,
+						80.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						8.0,
+						40.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						8.0,
+						60.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						8.0,
+						80.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						60.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						60.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						20.0,
+						60.0,
+						110.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "side",
+					"at": [
+						0.0,
+						64.0,
+						70.0
+					],
+					"axis": [
+						-1,
+						0,
+						0
+					]
+				},
+				{
+					"type": "side",
+					"at": [
+						0.0,
+						64.0,
+						90.0
+					],
+					"axis": [
+						-1,
+						0,
+						0
+					]
+				},
+				{
+					"type": "side",
+					"at": [
+						40.0,
+						64.0,
+						70.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					]
+				},
+				{
+					"type": "side",
+					"at": [
+						40.0,
+						64.0,
+						90.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					]
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					0.0,
+					26.0,
+					40.0,
+					8.0,
+					88.0
+				],
+				[
+					5.0,
+					8.0,
+					20.0,
+					35.0,
+					60.0,
+					28.0
+				],
+				[
+					4.0,
+					8.0,
+					90.0,
+					36.0,
+					60.0,
+					98.0
+				],
+				[
+					0.0,
+					60.0,
+					0.0,
+					40.0,
+					68.0,
+					16.0
+				],
+				[
+					0.0,
+					60.0,
+					16.0,
+					40.0,
+					65.0,
+					29.0
+				],
+				[
+					0.0,
+					65.0,
+					16.0,
+					4.0,
+					68.0,
+					29.0
+				],
+				[
+					36.0,
+					65.0,
+					16.0,
+					40.0,
+					68.0,
+					29.0
+				],
+				[
+					0.0,
+					60.0,
+					29.0,
+					40.0,
+					68.0,
+					140.0
+				],
+				[
+					5.0,
+					0.0,
+					20.0,
+					35.0,
+					8.0,
+					30.0
+				],
+				[
+					4.0,
+					0.0,
+					84.0,
+					36.0,
+					8.0,
+					98.0
+				]
+			],
+			"mass": 8.0,
+			"strength": 1700.0,
+			"pick_solids": true
+		},
+		"b_open_fork_road": {
+			"name": "Road bike fork",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				8,
+				3
+			],
+			"fine_size": [
+				40.0,
+				60.0,
+				48.0
+			],
+			"color": "#635f61",
+			"mesh": "res://parts/meshes/b_open_fork_road.obj",
+			"connectors": [
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						60.0,
+						46.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						60.0,
+						46.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						60.0,
+						26.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						60.0,
+						26.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "axle",
+					"at": [
+						8.0,
+						8.0,
+						10.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 24.0
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					54.0,
+					16.0,
+					40.0,
+					60.0,
+					48.0
+				],
+				[
+					1.0,
+					4.0,
+					6.0,
+					9.0,
+					55.0,
+					33.0
+				],
+				[
+					31.0,
+					4.0,
+					6.0,
+					39.0,
+					55.0,
+					33.0
+				]
+			],
+			"steers_at_axle": true,
+			"pick_solids": true,
+			"mass": 2.7,
+			"strength": 850.0
+		},
+		"b_open_fork_dirt": {
+			"name": "Trail bike fork",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				8,
+				3
+			],
+			"fine_size": [
+				40.0,
+				60.0,
+				56.0
+			],
+			"color": "#9aa0a6",
+			"mesh": "res://parts/meshes/b_open_fork_dirt.obj",
+			"connectors": [
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						60.0,
+						54.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						60.0,
+						54.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						60.0,
+						34.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						60.0,
+						34.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "axle",
+					"at": [
+						8.0,
+						8.0,
+						10.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 24.0
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					54.0,
+					24.0,
+					40.0,
+					60.0,
+					56.0
+				],
+				[
+					1.0,
+					4.0,
+					6.0,
+					9.0,
+					55.0,
+					41.0
+				],
+				[
+					31.0,
+					4.0,
+					6.0,
+					39.0,
+					55.0,
+					41.0
+				]
+			],
+			"steers_at_axle": true,
+			"pick_solids": true,
+			"mass": 3.15,
+			"strength": 925.0
+		},
+		"b_open_swingarm_road": {
+			"name": "Road swingarm",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				8,
+				3
+			],
+			"fine_size": [
+				40.0,
+				60.0,
+				54.0
+			],
+			"color": "#635f61",
+			"mesh": "res://parts/meshes/b_open_swingarm_road.obj",
+			"connectors": [
+				{
+					"type": "stud",
+					"at": [
+						20.0,
+						60.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "axle",
+					"at": [
+						8.0,
+						8.0,
+						50.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 24.0
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					52.0,
+					0.0,
+					40.0,
+					60.0,
+					20.0
+				],
+				[
+					1.0,
+					4.0,
+					8.0,
+					9.0,
+					56.0,
+					54.0
+				],
+				[
+					31.0,
+					4.0,
+					8.0,
+					39.0,
+					56.0,
+					54.0
+				]
+			],
+			"pick_solids": true,
+			"mass": 3.04,
+			"strength": 906.0
+		},
+		"b_open_swingarm_dirt": {
+			"name": "Trail swingarm",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				8,
+				4
+			],
+			"fine_size": [
+				40.0,
+				60.0,
+				64.0
+			],
+			"color": "#9aa0a6",
+			"mesh": "res://parts/meshes/b_open_swingarm_dirt.obj",
+			"connectors": [
+				{
+					"type": "stud",
+					"at": [
+						20.0,
+						60.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "axle",
+					"at": [
+						8.0,
+						8.0,
+						60.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 24.0
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					52.0,
+					0.0,
+					40.0,
+					60.0,
+					20.0
+				],
+				[
+					1.0,
+					4.0,
+					8.0,
+					9.0,
+					56.0,
+					64.0
+				],
+				[
+					31.0,
+					4.0,
+					8.0,
+					39.0,
+					56.0,
+					64.0
+				]
+			],
+			"pick_solids": true,
+			"mass": 3.6,
+			"strength": 1000.0
+		},
+		"b_open_tank": {
+			"name": "Wedge bike tank",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				3,
+				2
+			],
+			"fine_size": [
+				40.0,
+				23.0,
+				40.0
+			],
+			"color": "#0d69ab",
+			"mesh": "res://parts/meshes/b_open_tank.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				}
+			],
+			"trim": {
+				"mesh": "res://parts/meshes/b_open_tank_trim.obj",
+				"color": "#9aa0a6",
+				"finish": "metal"
+			},
+			"aero": {
+				"front": 0.5,
+				"side": 0.7
+			},
+			"mass": 0.86,
+			"strength": 544.0
+		},
+		"b_open_guard_front": {
+			"name": "Bike front fender",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				2,
+				3
+			],
+			"fine_size": [
+				40.0,
+				11.0,
+				56.0
+			],
+			"color": "#c4281c",
+			"mesh": "res://parts/meshes/b_open_guard_front.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						52.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						52.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				}
+			],
+			"steers_at_axle": true,
+			"mass": 0.58,
+			"strength": 496.0
+		},
+		"b_open_guard_rear": {
+			"name": "Bike rear fender",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				2,
+				3
+			],
+			"fine_size": [
+				40.0,
+				10.0,
+				58.0
+			],
+			"color": "#c4281c",
+			"mesh": "res://parts/meshes/b_open_guard_rear.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				}
+			],
+			"aero": {
+				"front": 0.65,
+				"back": 0.7
+			},
+			"mass": 0.54,
+			"strength": 491.0
+		},
+		"b_open_panel": {
+			"name": "Bike side panel",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				1,
+				3,
+				2
+			],
+			"fine_size": [
+				6.0,
+				20.0,
+				40.0
+			],
+			"color": "#c4281c",
+			"mesh": "res://parts/meshes/b_open_panel.obj",
+			"connectors": [
+				{
+					"type": "clip",
+					"at": [
+						0.0,
+						16.0,
+						10.0
+					],
+					"axis": [
+						-1,
+						0,
+						0
+					]
+				},
+				{
+					"type": "clip",
+					"at": [
+						0.0,
+						16.0,
+						30.0
+					],
+					"axis": [
+						-1,
+						0,
+						0
+					]
+				},
+				{
+					"type": "clip",
+					"at": [
+						6.0,
+						16.0,
+						10.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					]
+				},
+				{
+					"type": "clip",
+					"at": [
+						6.0,
+						16.0,
+						30.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					]
+				}
+			],
+			"aero": {
+				"front": 0.7,
+				"side": 0.6
+			},
+			"mass": 0.11,
+			"strength": 419.0
+		},
+		"p_round_brick_1x2": {
+			"name": "Rounded brick 1\u00d72",
+			"kind": "brick",
+			"group": "bricks",
+			"size": [
+				1,
+				3,
+				2
+			],
+			"fine_size": [
+				20.0,
+				24.0,
+				40.0
+			],
+			"color": "#0d69ab",
+			"mesh": "res://parts/meshes/p_round_brick_1x2.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						30.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				}
+			],
+			"mass": 0.45,
+			"strength": 475.0
+		},
+		"p_brick_corner_2x2": {
+			"name": "Corner brick 2\u00d72",
+			"kind": "brick",
+			"group": "bricks",
+			"size": [
+				2,
+				3,
+				2
+			],
+			"fine_size": [
+				40.0,
+				24.0,
+				40.0
+			],
+			"color": "#c4281c",
+			"mesh": "res://parts/meshes/p_brick_corner_2x2.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						24.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						30.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					0.0,
+					0.0,
+					40.0,
+					24.0,
+					20.0
+				],
+				[
+					0.0,
+					0.0,
+					20.0,
+					20.0,
+					24.0,
+					40.0
+				]
+			],
+			"pick_solids": true,
+			"mirror_quarter_turn": -1,
+			"mass": 0.9,
+			"strength": 550.0
+		},
+		"p_ballast_1x2": {
+			"name": "Ballast brick 1\u00d72",
+			"kind": "brick",
+			"group": "bricks",
+			"size": [
+				1,
+				3,
+				2
+			],
+			"fine_size": [
+				20.0,
+				24.0,
+				40.0
+			],
+			"color": "#3c3f44",
+			"mesh": "res://parts/meshes/p_ballast_1x2.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						30.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				}
+			],
+			"finish": "metal",
+			"mass": 4.0,
+			"strength": 750.0
+		},
+		"p_wheel_holder_narrow": {
+			"name": "Narrow wheel mount",
+			"kind": "plate",
+			"group": "technic",
+			"size": [
+				3,
+				1,
+				1
+			],
+			"fine_size": [
+				60.0,
+				8.0,
+				20.0
+			],
+			"color": "#635f61",
+			"mesh": "res://parts/meshes/p_wheel_holder_narrow.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						8.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "pin",
+					"at": [
+						0.0,
+						4.0,
+						10.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 20.0
+				},
+				{
+					"type": "pin",
+					"at": [
+						40.0,
+						4.0,
+						10.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 20.0
+				}
+			],
+			"solids": [
+				[
+					20.0,
+					0.0,
+					0.0,
+					40.0,
+					8.0,
+					20.0
+				]
+			],
+			"mass": 0.23,
+			"strength": 438.0
+		},
+		"p_wheel_holder_offset": {
+			"name": "Offset wheel mount",
+			"kind": "plate",
+			"group": "technic",
+			"size": [
+				4,
+				1,
+				2
+			],
+			"fine_size": [
+				80.0,
+				8.0,
+				40.0
+			],
+			"color": "#1b2a34",
+			"mesh": "res://parts/meshes/p_wheel_holder_offset.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						50.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						8.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						50.0,
+						8.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "pin",
+					"at": [
+						0.0,
+						4.0,
+						30.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 20.0
+				},
+				{
+					"type": "pin",
+					"at": [
+						60.0,
+						4.0,
+						30.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 20.0
+				}
+			],
+			"solids": [
+				[
+					20.0,
+					0.0,
+					0.0,
+					60.0,
+					8.0,
+					40.0
+				]
+			],
+			"mass": 0.6,
+			"strength": 500.0
+		},
+		"p_side_stud_brick_1x2": {
+			"name": "Brick 1\u00d72 with two side studs",
+			"kind": "brick",
+			"group": "brackets",
+			"size": [
+				2,
+				3,
+				1
+			],
+			"fine_size": [
+				40.0,
+				24.0,
+				20.0
+			],
+			"color": "#f2f3f2",
+			"mesh": "res://parts/meshes/p_side_stud_brick_1x2.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						24.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						24.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						10.0,
+						12.0,
+						0.0
+					],
+					"axis": [
+						0,
+						0,
+						-1
+					]
+				},
+				{
+					"type": "stud",
+					"at": [
+						30.0,
+						12.0,
+						0.0
+					],
+					"axis": [
+						0,
+						0,
+						-1
+					]
+				}
+			],
+			"mass": 0.45,
+			"strength": 475.0
+		},
+		"w_rally_small": {
+			"name": "Compact rally tire",
+			"kind": "wheel",
+			"group": "wheels",
+			"size": [
+				1,
+				5,
+				2
+			],
+			"fine_size": [
+				16.8,
+				40.0,
+				40.0
+			],
+			"color": "#f2f3f2",
+			"mesh": "res://parts/meshes/w_rally_small.obj",
+			"connectors": [
+				{
+					"type": "hub",
+					"at": [
+						0.0,
+						20.0,
+						20.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 16.8
+				}
+			],
+			"trim": {
+				"mesh": "res://parts/meshes/w_rally_small_trim.obj",
+				"color": "#202020",
+				"finish": "plastic"
+			},
+			"strength": 950.0,
+			"radius": 0.25,
+			"width": 0.21,
+			"grip": 0.95,
+			"rolling": 0.022,
+			"offroad": 0.52,
+			"mass": 0.63
+		},
+		"w_mud_narrow": {
+			"name": "Tall mud tire",
+			"kind": "wheel",
+			"group": "wheels",
+			"size": [
+				1,
+				10,
+				4
+			],
+			"fine_size": [
+				18.4,
+				73.6,
+				73.6
+			],
+			"color": "#635f61",
+			"mesh": "res://parts/meshes/w_mud_narrow.obj",
+			"connectors": [
+				{
+					"type": "hub",
+					"at": [
+						0.0,
+						36.8,
+						36.8
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 18.4
+				}
+			],
+			"trim": {
+				"mesh": "res://parts/meshes/w_mud_narrow_trim.obj",
+				"color": "#202020",
+				"finish": "plastic"
+			},
+			"strength": 1150.0,
+			"radius": 0.46,
+			"width": 0.23,
+			"grip": 0.93,
+			"rolling": 0.034,
+			"offroad": 0.7,
+			"mass": 2.34
+		},
+		"b_open_swingarm_short": {
+			"name": "Short swingarm",
+			"kind": "body",
+			"group": "bike",
+			"size": [
+				2,
+				8,
+				3
+			],
+			"fine_size": [
+				40.0,
+				60.0,
+				44.0
+			],
+			"color": "#635f61",
+			"mesh": "res://parts/meshes/b_open_swingarm_short.obj",
+			"connectors": [
+				{
+					"type": "stud",
+					"at": [
+						20.0,
+						60.0,
+						10.0
+					],
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				{
+					"type": "axle",
+					"at": [
+						8.0,
+						8.0,
+						40.0
+					],
+					"axis": [
+						1,
+						0,
+						0
+					],
+					"length": 24.0
+				}
+			],
+			"solids": [
+				[
+					0.0,
+					54.0,
+					0.0,
+					40.0,
+					60.0,
+					20.0
+				],
+				[
+					1.0,
+					4.0,
+					8.0,
+					9.0,
+					56.0,
+					44.0
+				],
+				[
+					31.0,
+					4.0,
+					8.0,
+					39.0,
+					56.0,
+					44.0
+				]
+			],
+			"pick_solids": true,
+			"mass": 2.48,
+			"strength": 812.0
+		},
+		"b_open_saddle_low": {
+			"name": "Low saddle",
+			"kind": "seat",
+			"group": "bike",
+			"size": [
+				2,
+				1,
+				3
+			],
+			"fine_size": [
+				40.0,
+				8.0,
+				60.0
+			],
+			"color": "#1b2a34",
+			"mesh": "res://parts/meshes/b_open_saddle_low.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						50.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						50.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				}
+			],
+			"control": 1.05,
+			"driver_height": 7,
+			"astride": true,
+			"mass": 0.45,
+			"strength": 475.0
+		},
+		"b_open_saddle_bench": {
+			"name": "Bench saddle",
+			"kind": "seat",
+			"group": "bike",
+			"size": [
+				2,
+				2,
+				4
+			],
+			"fine_size": [
+				40.0,
+				16.0,
+				80.0
+			],
+			"color": "#1b2a34",
+			"mesh": "res://parts/meshes/b_open_saddle_bench.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						50.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						10.0,
+						0.0,
+						70.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						30.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						50.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						70.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				}
+			],
+			"control": 1.05,
+			"driver_height": 7,
+			"astride": true,
+			"seat_box": [
+				0.0,
+				0.0,
+				0.0,
+				40.0,
+				13.0,
+				60.0
+			],
+			"mass": 1.2,
+			"strength": 600.0
+		},
+		"b_open_bars_riser": {
+			"name": "Riser bars",
+			"kind": "steering",
+			"group": "bike",
+			"size": [
+				4,
+				6,
+				3
+			],
+			"fine_size": [
+				80.0,
+				48.0,
+				60.0
+			],
+			"color": "#9aa0a6",
+			"mesh": "res://parts/meshes/b_open_bars_riser.obj",
+			"connectors": [
+				{
+					"type": "socket",
+					"at": [
+						30.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				},
+				{
+					"type": "socket",
+					"at": [
+						50.0,
+						0.0,
+						10.0
+					],
+					"axis": [
+						0,
+						-1,
+						0
+					]
+				}
+			],
+			"finish": "metal",
+			"solids": [
+				[
+					30.0,
+					0.0,
+					0.0,
+					50.0,
+					8.0,
+					20.0
+				]
+			],
+			"pick_boxes": [
+				[
+					30.0,
+					0.0,
+					0.0,
+					50.0,
+					8.0,
+					20.0
+				],
+				[
+					37.2,
+					8.0,
+					7.2,
+					42.8,
+					44.8,
+					12.8
+				],
+				[
+					38.0,
+					42.8,
+					10.0,
+					42.0,
+					46.8,
+					56.0
+				],
+				[
+					6.4,
+					41.6,
+					52.8,
+					73.6,
+					48.0,
+					59.2
+				]
+			],
+			"trim": {
+				"mesh": "res://parts/meshes/b_open_bars_riser_trim.obj",
+				"color": "#1b2a34",
+				"finish": "plastic"
+			},
+			"control": 1.15,
+			"style": "bikebars",
+			"mass": 5.4,
+			"strength": 1300.0
 		}
 	}
 }

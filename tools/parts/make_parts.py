@@ -65,9 +65,10 @@ def entry_for(p):
         if c.get("length"):
             con["length"] = round(c["length"] / FINE, 3)
         out["connectors"].append(con)
-    solids = p.stats.pop("solids", None)
-    if solids is not None:
-        out["solids"] = [fine(s[:3]) + fine(s[3:]) for s in solids]
+    for key in ("solids", "pick_boxes"):
+        boxes = p.stats.pop(key, None)
+        if boxes is not None:
+            out[key] = [fine(b[:3]) + fine(b[3:]) for b in boxes]
     hull = p.stats.pop("racing_hull", None)
     if hull is not None:
         out["racing_hull"] = [fine(point) for point in hull]

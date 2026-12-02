@@ -13,6 +13,10 @@ extends Node
 var kept: Array[AudioStream] = []
 
 
+func _init() -> void:
+	set_process(false)
+
+
 func _enter_tree() -> void:
 	# The music and the menu's clicks carry on while a race is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,6 +29,10 @@ func _exit_tree() -> void:
 	get_tree().node_added.disconnect(_on_node_added)
 	# The game's closing, so let go of everything that was kept.
 	Sounds.forget()
+
+
+func _process(_delta: float) -> void:
+	Sounds.update_menu_music()
 
 
 func _on_node_added(node: Node) -> void:

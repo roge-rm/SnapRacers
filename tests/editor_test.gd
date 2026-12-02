@@ -39,6 +39,13 @@ func _ready() -> void:
 	editor = screen()
 	check(editor is TrackEditor, "the track editor opens")
 	check(editor.course.pieces.size() == 1 and not editor.track.closes, "with a new course: a straight to start from")
+	var distance := editor._distance
+	var wheel := InputEventMouseButton.new()
+	wheel.position = editor.ui._tiles.get_parent().get_global_rect().get_center()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	editor._unhandled_input(wheel)
+	check(editor._distance == distance, "a wheel event at the top of the drawer leaves the course zoom alone")
 
 	# Clicking pieces onto the end.
 	var tiles := editor.ui._tiles.get_children()
@@ -139,9 +146,40 @@ func _ready() -> void:
 	editor = screen()
 
 	# Loading one of the game's courses gives you a copy to build on.
-	editor.load_course(Tracks.path_of("peach_pit"))
+	get_tree().root.size = Vector2i(1280, 720)
+	await frames(2)
+	var opened := Time.get_ticks_usec()
+	editor.ui._open_load()
+	var open_ms := (Time.get_ticks_usec() - opened) / 1000.0
+	await frames(10)
+	var popup := editor.ui._load_popup
+	var cards := popup.find_children("*", "Button", true, false).filter(func(c): return c is MenuCard)
+	var stock_path := Tracks.path_of("peach_pit")
+	var stock := cards.filter(func(c): return c.get_meta("creation") == stock_path)
+	check(cards.size() == Tracks.all().size() + 1 and stock.size() == 1,
+		"the Load grid lists the saved course and all the stock courses (opened in %.1f ms)" % open_ms)
+	if not stock.is_empty():
+		check(stock[0].find_children("*", "Control", true, false).any(func(c): return c is CourseOutlineView)
+			and not cards[-1].find_children("*", "Control", true, false).any(func(c): return c is CourseOutlineView),
+			"Load works out previews for the cards in view")
+		popup._scroll.scroll_vertical = int(popup._scroll.get_v_scroll_bar().max_value)
+		await frames(10)
+		check(cards[-1].find_children("*", "Control", true, false).any(func(c): return c is CourseOutlineView),
+			"scrolling down prepares the last course's preview")
+		stock[0].tapped.emit()
 	check(editor.course.name == "Peach Pit" and editor.path == "", "loading one of the game's courses gives you a copy")
 	check(editor.track.closes and editor.course.problems().is_empty(), "which is finished already")
+
+	var draft_path := CourseDesign.path_for("Editor Test Draft")
+	var draft := CourseDesign.starter().to_dict()
+	draft.pieces.append(null)
+	var file := FileAccess.open(draft_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(draft))
+	file.close()
+	var outline := CourseOutline.of(draft_path)
+	check(outline.line.size() >= 2 and outline.line[0] != outline.line[-1],
+		"a saved draft stays open in its preview, even with an extra invalid piece")
+	DirAccess.remove_absolute(draft_path)
 
 	await _splits()
 

@@ -1,5 +1,5 @@
 {
-	"name": "Kerb Hopper",
+	"name": "Curb Hopper",
 	"about": "A supermoto, a dirt bike on road tires. Good on a bit of everything and easy to flick about.",
 	"parts": [
 		{"id": "b_frame_scrambler", "pos": [181.0, 20, 57], "turn": 0, "color": "#1b1b1b"},

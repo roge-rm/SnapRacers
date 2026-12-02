@@ -150,6 +150,11 @@ class Runner:
 		check(Sounds._music == intro, "changing menu screens leaves the original tune playing")
 		# This seed repeats at the shuffle boundary unless the first tune is swapped.
 		Sounds._menu_rng.seed = 5
+		var fade_at := intro.stream.get_length() - Sounds.CROSSFADE
+		Sounds._menu_near_end(fade_at - 0.1)
+		check(Sounds._music == intro, "the menu tune keeps playing until the crossfade window")
+		await get_tree().create_timer(Sounds.CROSSFADE + 0.1).timeout
+		var full := intro.volume_linear
 
 		var race_count := Sounds.TUNES.size() - 1
 		var unique := true
@@ -159,7 +164,15 @@ class Runner:
 		for cycle in 2:
 			var heard := []
 			for i in race_count:
-				Sounds._music.finished.emit()
+				if cycle == 0 and i == 0:
+					Sounds._menu_near_end(fade_at + 0.05)
+					var incoming := Sounds._music
+					await get_tree().create_timer(Sounds.CROSSFADE * 0.5).timeout
+					check(incoming != intro and intro.is_inside_tree() and intro.volume_linear < full
+						and incoming.volume_linear > 0.001 and incoming.volume_linear < full,
+						"the old menu tune fades out while the next one fades in")
+				else:
+					Sounds._music.finished.emit()
 				var name := Sounds.music_playing()
 				unique = unique and name != "menu" and name in Sounds.TUNES and name not in heard
 				if cycle == 1 and i == 0:

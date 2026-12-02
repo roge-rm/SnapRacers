@@ -1,6 +1,6 @@
 {
 	"name": "Oval Ace",
-	"about": "A stock car built for long fast bends, with a roof over the driver and a spoiler on the boot. Steady and easy to drive.",
+	"about": "A stock car built for long fast bends, with a roof over the driver and a spoiler on the trunk. Steady and easy to drive.",
 	"parts": [
 		{"id": "p_kart_axle_plate_4", "pos": [140, 24.0, 60], "turn": 0, "color": "#1b1b1b"},
 		{"id": "w_racing", "pos": [132.0, 0, 52.0], "turn": 0},
