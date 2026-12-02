@@ -353,18 +353,6 @@ func _add_piece(index: int) -> void:
 	var body := _road_body(index, _piece_mesh(index), piece.surface)
 	if body == null:
 		return
-	# A corkscrew holds karts to its line like a roller coaster's rails, so
-	# its road knows where its middle runs.
-	if piece.type == "corkscrew":
-		var line := PackedVector3Array()
-		var ahead := PackedVector3Array()
-		var across := PackedVector3Array()
-		for k in track.points.size():
-			if track.piece_of[k] == index:
-				line.append(track.points[k])
-				ahead.append(track.forwards[k])
-				across.append(track.rights[k])
-		body.set_meta("rail", [line, ahead, across])
 	if piece.type == "curve" and piece.cut:
 		_add_cut(index, piece)
 

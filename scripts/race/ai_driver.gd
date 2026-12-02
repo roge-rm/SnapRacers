@@ -112,6 +112,8 @@ var ease_off := 0.0
 ## negative when it's ahead. The race keeps this up to date.
 var behind := 0.0
 
+## On a corkscrew it steers back to its line over about this many metres.
+const CORKSCREW_AIM := 12.0
 const BRAKING := 8.0 # m/s² it counts on when planning to slow down
 ## The least share of that it counts on while cornering at its limit.
 const BRAKE_TURNING := 0.4
@@ -747,11 +749,12 @@ func _drive(delta: float, speed: float) -> void:
 		var curve := heading.signed_angle_to(_line_heading(offset + near, road_up), road_up) / near
 		bend_steer = atan(-curve * kart.wheelbase) / maxf(kart.full_lock, 0.001)
 	# On a corkscrew the point ahead is round the roll from here, and the
-	# road takes you round it without steering, so it only edges back toward
-	# its line.
+	# road takes you round it without steering, so it aims along the road
+	# here and edges back toward its line.
 	if piece == "corkscrew":
 		var off_line := (kart.global_position - track.point_at(offset)).dot(track.right_at(offset)) - line_at(offset)
-		angle = atan(off_line / 20.0)
+		var along := track.forward_at(offset) * CORKSCREW_AIM - track.right_at(offset) * off_line
+		angle = facing.signed_angle_to(along - up * along.dot(up), up)
 	var straight := piece != "corkscrew" and not TrackPiece.turns_over(piece) and track.bend_at(offset) < STRAIGHT_BEND and track.bend_at(offset + look * 0.4) < STRAIGHT_BEND
 	# On a straight the kart's lock shrinks with speed, so aiming with that
 	# lock slams the stick for a tiny heading error and the wheels wiggle.
