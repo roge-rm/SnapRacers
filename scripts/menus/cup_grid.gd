@@ -1,41 +1,63 @@
 class_name CupGrid
 extends Control
 
-## Every cup on one screen, each with its trophy and its courses' layouts. The
+## The cups on three pages, each with its trophy and its courses' layouts:
+## Classic, World and Your cups (Your courses outside a Grand Prix, which
+## opens CourseGrid). The tabs sit in the header beside the title, and LB/RB,
+## Q/E, a swipe or the d-pad off the edge of the cards turn the page. The
 ## trophy's light grey until you finish the cup in the top three, then it's
 ## gold, silver or bronze for your best place in the layout Reverse and
 ## Mirrored currently pick. Weather, Time, Reverse and Mirrored sit between
-## the title and Back, and for two on one phone the AI's difficulty too
+## the tabs and Back, and for two on one phone the AI's difficulty too
 ## (not in Versus, which has no AI).
 ##
 ## In a Grand Prix you pick a cup to race. For a single race, a time trial,
 ## practice or a race for two you pick a cup and then one of its courses (see
-## CourseGrid). Your own cups and courses are behind their own cards at the end.
-## For two on this phone (from the Multiplayer menu) both players have picked
-## their karts first (see Game.show_two_setup), so tapping a cup starts the
-## Grand Prix at once, and Back goes to player 2's kart page.
+## CourseGrid). For two on this phone (from the Multiplayer menu) both players
+## have picked their karts first (see Game.show_two_setup), so tapping a cup
+## starts the Grand Prix at once, and Back goes to player 2's kart page.
 
 const TROPHIES := { 1: "Gold trophy", 2: "Silver trophy", 3: "Bronze trophy" }
 const MEDALS := UiKit.MEDALS
+## The pages, the game's cups in two (see "page" in data/grand_prix.json)
+## and then your own.
+const CLASSIC := "classic"
+const WORLD := "world"
+const YOURS := "yours"
+const PAGES: Array[String] = [CLASSIC, WORLD, YOURS]
+## Most of the game's cups on a page.
+const MOST_ON_PAGE := 12
 ## How wide a card can get, and how few go across.
 const CARD_WIDTH := 200.0
 const GAP := 14
-## Most cups across, so 15 cards make three rows.
-const MOST_ACROSS := 5
+## Cards across on a page of the game's cups. 2 only on a narrow screen.
+const ACROSS_CHOICES: Array[int] = [6, 4, 3, 2]
+## How far a finger slides across to turn the page.
+const SWIPE := 120.0
 ## The trophy's height on a card. The game's cups shrink it down to SMALLEST so
 ## every card fits on the screen, or grow it to BIGGEST to fill it.
 const TROPHY := 106.0
 const SMALLEST := 56.0
 const BIGGEST := 180.0
 
+## The page last open in each mode, until the game quits.
+static var _last_page := {}
+
 var mode := Game.MODE_GRAND_PRIX
 var alone := false
-## Your own cups instead of the game's.
-var yours := false
+## The page that's open.
+var page := CLASSIC
+## Whether Your cups is open.
+var yours: bool:
+	get:
+		return page == YOURS
 
 var _grid: GridContainer
 var _column: VBoxContainer
 var _conditions_row: HBoxContainer
+## The page tabs, and each page's tab.
+var _tabs: HBoxContainer
+var _tab_buttons := {}
 ## The title row, and the line under it the conditions go to when the title
 ## row hasn't room.
 var _header: HBoxContainer
@@ -51,35 +73,81 @@ var _difficulty: Button
 var _trophies := {}
 ## Each card's trophy picture.
 var _pictures: Array[TextureRect] = []
+## Where a finger went down, for a swipe, or INF.
+var _swipe_from := Vector2.INF
 
 
 func _init(for_mode := Game.MODE_GRAND_PRIX, for_one := false, your_cups := false) -> void:
 	mode = for_mode
 	alone = for_one
-	yours = your_cups
+	page = YOURS if your_cups else str(_last_page.get(mode, CLASSIC))
+	if not page in _pages():
+		page = CLASSIC
 
 
 ## Filed apart from the other cup lists in the pad's memory.
 func focus_key() -> String:
-	return "CupGrid/%s/%s/%s" % [mode, alone, yours]
+	return "CupGrid/%s/%s/%s" % [mode, alone, page]
 
 
 func _ready() -> void:
 	Game.cup_shown = ""
-	var title := "Your cups" if yours else _title()
-	_column = MenuStyle.page(self, title, go_back, _width(), true)
-	# Your cups grows down from the top as cups are added.
-	if yours:
-		_column.get_parent().size_flags_vertical = Control.SIZE_FILL
-	var column := _column
+	_column = MenuStyle.page(self, _title(), go_back, _width(), true)
 	_conditions_row = _make_conditions_row()
 	_put_in_header(_conditions_row)
 	_grid = GridContainer.new()
 	_grid.add_theme_constant_override("h_separation", GAP)
 	_grid.add_theme_constant_override("v_separation", GAP)
-	column.add_child(_grid)
+	_column.add_child(_grid)
 	var pictures := Game.trophy_pictures()
 	pictures.ready_for.connect(_on_picture)
+	# The margins grow to clear a camera hole, which changes the room.
+	var margin := MenuStyle.page_margin(_column)
+	margin.resized.connect(_fit)
+	(_column.get_parent().get_parent() as Control).resized.connect(_fit)
+	margin.theme_changed.connect(_fit)
+	_show_page(page)
+	# The cards come first, not the tabs and conditions above them.
+	PadFocus.focus_first(_grid)
+
+
+## The pages you can turn to: Your courses is another screen, so it's left out.
+func _pages() -> Array[String]:
+	if mode == Game.MODE_GRAND_PRIX:
+		return PAGES
+	return [CLASSIC, WORLD]
+
+
+## LB and RB, or Q and E, go to the page before or after, round and round.
+func next_tab(by: int) -> void:
+	var pages := _pages()
+	_turn(pages[posmod(pages.find(page) + by, pages.size())])
+
+
+## Opens another page, with a controller's focus on its first card.
+func _turn(to: String) -> void:
+	if to == page:
+		return
+	_show_page(to)
+	if PadFocus.using_pad and _grid.get_child_count() > 0:
+		(_grid.get_child(0) as Control).grab_focus()
+
+
+## Puts this page's cards in the grid.
+func _show_page(which: String) -> void:
+	page = which
+	_last_page[mode] = which
+	for key in _tab_buttons:
+		MenuStyle.snug(_tab_buttons[key], key == page, UiKit.BUTTON_HEIGHT)
+	for card in _grid.get_children():
+		_grid.remove_child(card)
+		card.queue_free()
+	_pictures.clear()
+	_trophies.clear()
+	var scroll := _column.get_parent().get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
+	# Your cups grows down from the top as cups are added.
+	_column.get_parent().size_flags_vertical = SIZE_FILL if yours else SIZE_EXPAND_FILL
 	if yours:
 		for path in CupDesign.saved():
 			var mine := CupDesign.load_file(path)
@@ -94,25 +162,52 @@ func _ready() -> void:
 		add.set_meta("add", true)
 	else:
 		var number := 0
-		for cup in GrandPrix.cups():
+		for cup in GrandPrix.cups_on(page).slice(0, MOST_ON_PAGE):
 			var card := _cup_card(cup.id, cup.name, cup.get("trophy", {}), Color(cup.get("colour", "#a3a2a4")), cup.tracks.map(func(id): return Tracks.path_of(id)))
 			number += 1
 			card.number = "%02d" % number
 			card.tapped.connect(_pick.bind(cup.id))
-		if mode == Game.MODE_GRAND_PRIX:
-			var mine := _card_with_words("Your cups", "Make your own, from any course", Game.show_your_cups)
-			mine.set_meta("yours", true)
-		else:
-			var mine := _card_with_words("Your courses", "The ones you've built or been sent", Game.show_course_grid.bind(mode, alone, CourseGrid.YOURS))
-			mine.set_meta("yours", true)
-	# The margins grow to clear a camera hole, which changes the room.
-	var margin := MenuStyle.page_margin(column)
-	margin.resized.connect(_fit)
-	(_column.get_parent().get_parent() as Control).resized.connect(_fit)
-	margin.theme_changed.connect(_fit)
 	_fit()
-	# The cards come first, not the conditions buttons above them.
-	PadFocus.focus_first(_grid)
+
+
+func _input(event: InputEvent) -> void:
+	if Game._screen != self or not is_visible_in_tree():
+		return
+	if not (event is InputEventKey or event is InputEventScreenTouch or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return
+	# Typing in a window like Add a cup goes to the window.
+	if get_viewport().gui_get_focus_owner() is LineEdit or find_children("*", "Window", true, false).any(func(w): return w.visible):
+		_swipe_from = Vector2.INF
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_Q, KEY_E]:
+		get_viewport().set_input_as_handled()
+		next_tab(-1 if event.keycode == KEY_Q else 1)
+	elif event is InputEventScreenTouch and event.index == 0:
+		if event.pressed:
+			_swipe_from = event.position
+		elif _swipe_from != Vector2.INF:
+			var moved: Vector2 = event.position - _swipe_from
+			_swipe_from = Vector2.INF
+			if absf(moved.x) > SWIPE and absf(moved.x) > absf(moved.y) * 2.0:
+				next_tab(-1 if moved.x > 0.0 else 1)
+	elif event.is_action_pressed("ui_right") or event.is_action_pressed("ui_left"):
+		_off_the_edge(event.is_action_pressed("ui_right"))
+
+
+## The d-pad off the right of the cards goes to the next page, and off the
+## left to the one before, without going round.
+func _off_the_edge(right: bool) -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or focused.get_parent() != _grid:
+		return
+	var at := focused.get_index()
+	var across := _grid.columns
+	var pages := _pages()
+	var to := pages.find(page) + (1 if right else -1)
+	var edge := (at % across == across - 1 or at == _grid.get_child_count() - 1) if right else at % across == 0
+	if edge and to >= 0 and to < pages.size():
+		get_viewport().set_input_as_handled()
+		_turn(pages[to])
 
 
 func _title() -> String:
@@ -134,30 +229,49 @@ func _width() -> float:
 	return maxf(room, CARD_WIDTH * 2.0 + GAP)
 
 
-## As many cards across as fit. The game's cups make even rows of up to five,
-## with their trophies sized so the rows fill the screen's height.
+## Your cups go as many across as fit. The game's cups go 6, 4 or 3 across,
+## whichever makes the trophies biggest, and of two about the same the one
+## with fewer gaps in its last row (2 across too on a narrow screen). The
+## trophies are sized so the rows fill the screen's height.
 func _fit() -> void:
 	var room := _width()
 	_column.custom_minimum_size.x = room
-	var across := maxi(2, floori((room + GAP) / (CARD_WIDTH + GAP)))
 	var count := _grid.get_child_count()
-	if not yours:
-		across = mini(across, maxi(2, ceili(count / ceilf(count / float(MOST_ACROSS)))))
+	var across := maxi(2, floori((room + GAP) / (CARD_WIDTH + GAP)))
+	var picture := -1.0
+	if not yours and count > 0:
+		var best := -1.0
+		var best_gaps := 0
+		for choice: int in ACROSS_CHOICES:
+			if choice == 2 and (room - GAP * 3) / 4.0 >= CARD_WIDTH:
+				continue
+			var wide := (room - GAP * (choice - 1)) / choice - MenuCard.LEFT - MenuCard.EDGE
+			var high := _picture_height(ceili(count / float(choice)))
+			var size_of := minf(wide, high) if high > 0.0 else wide
+			var gaps := (choice - count % choice) % choice
+			# Within a couple of pixels counts as the same size.
+			if size_of > best + 2.0 or (size_of > best - 2.0 and gaps < best_gaps):
+				best = size_of
+				best_gaps = gaps
+				across = choice
+				picture = high
 	_grid.columns = across
 	var width := (room - GAP * (across - 1)) / across
 	for card in _grid.get_children():
 		card.custom_minimum_size.x = width
-	if not yours:
-		_fit_height(ceili(count / float(across)))
+	if picture > 0.0:
+		for rect in _pictures:
+			rect.custom_minimum_size.y = picture
 
 
-## Sizes the trophies so this many rows of cards fill the height under the
-## title. Past SMALLEST the page scrolls instead.
-func _fit_height(rows: int) -> void:
+## How tall the trophies can be for this many rows of cards to fill the height
+## under the title, or -1 before the page has a size. Past SMALLEST the page
+## scrolls instead.
+func _picture_height(rows: int) -> float:
 	var scroll := _column.get_parent().get_parent() as Control
 	var high := scroll.size.y
 	if high <= 0.0 or rows < 1 or _pictures.is_empty():
-		return
+		return -1.0
 	# What's on a card besides its trophy, with the card's margins of 10.
 	var content := (_grid.get_child(0) as MenuCard).content
 	var rest := 20.0 + content.get_theme_constant("separation") * (content.get_child_count() - 1)
@@ -165,9 +279,7 @@ func _fit_height(rows: int) -> void:
 		if child != _pictures[0]:
 			rest += child.get_combined_minimum_size().y
 	var each := (high - GAP * (rows - 1)) / rows
-	var picture := clampf(floorf(each - rest), SMALLEST, BIGGEST)
-	for rect in _pictures:
-		rect.custom_minimum_size.y = picture
+	return clampf(floorf(each - rest), SMALLEST, BIGGEST)
 
 
 ## Your best place in a cup at any level, for its trophy, or 0. With `two`
@@ -263,7 +375,7 @@ func _your_cup(mine: CupDesign, path: String) -> void:
 		links.add_child(link)
 
 
-## A card with only words on it, for the ones at the end.
+## A card with only words on it, for Make a cup and Add a cup.
 func _card_with_words(text: String, more: String, action: Callable) -> MenuCard:
 	var card := MenuCard.new()
 	card.content.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -281,7 +393,7 @@ static func _starter(mine: CupDesign, id: String, two: bool) -> Callable:
 	return func() -> void: Game.start_grand_prix(mine.to_cup(id), two)
 
 
-## Weather, time, reverse and mirrored, in the header between the title and Back.
+## Weather, time, reverse and mirrored, in the header between the tabs and Back.
 func _make_conditions_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -345,7 +457,38 @@ func _hold_widths() -> void:
 	_fit_header()
 
 
-## Puts the conditions in the title row, in the space the red bars used.
+## Classic, World and Your cups as pills, the open one lit. Outside a Grand
+## Prix the last is Your courses, which opens them on their own screen.
+func _make_tabs() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_vertical = SIZE_SHRINK_CENTER
+	for key in PAGES:
+		var b := Button.new()
+		b.focus_mode = FOCUS_ALL
+		b.custom_minimum_size.y = UiKit.BUTTON_HEIGHT
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		b.set_meta("page", key)
+		match key:
+			CLASSIC:
+				b.text = "Classic"
+			WORLD:
+				b.text = "World"
+			YOURS:
+				b.set_meta("yours", true)
+				b.text = "Your cups" if mode == Game.MODE_GRAND_PRIX else "Your courses"
+		if key == YOURS and mode != Game.MODE_GRAND_PRIX:
+			b.pressed.connect(Game.show_course_grid.bind(mode, alone, CourseGrid.YOURS))
+		else:
+			b.pressed.connect(_turn.bind(key))
+		MenuStyle.snug(b, key == page, UiKit.BUTTON_HEIGHT)
+		row.add_child(b)
+		_tab_buttons[key] = b
+	return row
+
+
+## Puts the tabs and the conditions in the title row, in the space the red
+## bars used.
 func _put_in_header(row: HBoxContainer) -> void:
 	var outer: VBoxContainer = _column.get_parent().get_parent().get_parent()
 	var top: HBoxContainer = outer.get_child(0)
@@ -358,8 +501,11 @@ func _put_in_header(row: HBoxContainer) -> void:
 	row.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.size_flags_vertical = SIZE_SHRINK_CENTER
 	back.size_flags_horizontal = SIZE_SHRINK_END
+	_tabs = _make_tabs()
+	top.add_child(_tabs)
+	top.move_child(_tabs, 1)
 	top.add_child(row)
-	top.move_child(row, 1)
+	top.move_child(row, 2)
 	_header = top
 	_under_header = HBoxContainer.new()
 	_under_header.alignment = BoxContainer.ALIGNMENT_END
@@ -368,7 +514,7 @@ func _put_in_header(row: HBoxContainer) -> void:
 	_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	_spacer.visible = false
 	top.add_child(_spacer)
-	top.move_child(_spacer, 2)
+	top.move_child(_spacer, 3)
 	outer.add_child(_under_header)
 	outer.move_child(_under_header, 1)
 	resized.connect(_fit_header)
@@ -394,7 +540,7 @@ func _fit_header() -> void:
 	if fits and row.get_parent() != _header:
 		_under_header.remove_child(row)
 		_header.add_child(row)
-		_header.move_child(row, 1)
+		_header.move_child(row, _tabs.get_index() + 1)
 		_under_header.visible = false
 		_spacer.visible = false
 	elif not fits and row.get_parent() != _under_header:
@@ -454,9 +600,7 @@ func _on_picture(key: String, picture: Texture2D) -> void:
 
 
 func go_back() -> void:
-	if yours:
-		Game.show_cups(Game.cups_for_two)
-	elif _for_two_players():
+	if _for_two_players():
 		if Game.two_setup_end.is_valid():
 			Game.two_setup_end.call()
 		else:

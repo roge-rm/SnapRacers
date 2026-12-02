@@ -130,6 +130,18 @@ func shot(which: String) -> void:
 
 # ----------------------------------------------------------- every screen
 
+## The Grand Prix cups on one page, for one or two.
+func _cup_page(page: String, two := false) -> void:
+	Game.show_cups(two)
+	(host.get_child(-1) as CupGrid)._turn(page)
+
+
+## The cups for a single race or a race for two, on one page.
+func _course_page(page: String, alone: bool) -> void:
+	Game.show_tracks(Game.MODE_RACE, alone)
+	(host.get_child(-1) as CupGrid)._turn(page)
+
+
 ## The picker for player two with the longest name a garage kart can have.
 func _long_name_picker() -> void:
 	Game.design.name = "Wwwwwwwwwwwwwwww"
@@ -174,10 +186,13 @@ func _screens(only: Array) -> void:
 		["settings", Game.show_settings],
 		["about", Game.show_about],
 		["editors", Game.show_editors],
-		["cups", Game.show_cups],
-		["cups_two", Game.show_cups.bind(true)],
-		["single_race", Game.show_tracks.bind(Game.MODE_RACE, true)],
-		["race_two", Game.show_tracks.bind(Game.MODE_RACE, false)],
+		["cups", _cup_page.bind(CupGrid.CLASSIC)],
+		["cups_world", _cup_page.bind(CupGrid.WORLD)],
+		["cups_two", _cup_page.bind(CupGrid.CLASSIC, true)],
+		["cups_two_world", _cup_page.bind(CupGrid.WORLD, true)],
+		["single_race", _course_page.bind(CupGrid.CLASSIC, true)],
+		["single_race_world", _course_page.bind(CupGrid.WORLD, true)],
+		["race_two", _course_page.bind(CupGrid.CLASSIC, false)],
 		["your_cups", Game.show_your_cups],
 		["courses", Game.show_course_grid.bind(Game.MODE_TIME_TRIAL, true, "gearbox")],
 		["your_courses", Game.show_course_grid.bind(Game.MODE_RACE, true, CourseGrid.YOURS)],

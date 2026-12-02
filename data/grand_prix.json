@@ -1,19 +1,19 @@
 {
-	"_comment": "The Grand Prix cups, easiest first. Each is four courses from data/tracks, raced in this order, and its race tune from sound/music. Every course was traced from a real circuit (see each course's inspired_by). Each has a colour and a brick trophy (see TrophyModel).",
+	"_comment": "The Grand Prix cups, easiest first. Each is four courses from data/tracks, raced in this order, and its race tune from sound/music. Every course was traced from a real circuit (see each course's inspired_by). Each has a colour and a brick trophy (see TrophyModel), and the page of the cup screen it goes on, classic or world.",
 	"cups": [
-		{ "id": "baseplate", "name": "Baseplate Cup", "tracks": ["peach_pit", "trulli_turns", "lemon_lake", "pithead_park"], "music": "race_one", "colour": "#4b974b", "trophy": { "top": "cup" } },
-		{ "id": "axle", "name": "Axle Cup", "tracks": ["delta_dash", "bucketwheel_bend", "foundry_flats", "amber_arc"], "music": "race_two", "colour": "#c4281c", "trophy": { "top": "wheel" } },
-		{ "id": "gearbox", "name": "Gearbox Cup", "tracks": ["timberline", "frostbite_forest", "dune_drift", "whistlestop_woods"], "music": "race_three", "colour": "#0d69ab", "trophy": { "top": "gear" } },
-		{ "id": "keystone", "name": "Keystone Cup", "tracks": ["windmill_ridge", "launchpad_loop", "magma_mile", "castle_keep"], "music": "race_four", "colour": "#da8541", "trophy": { "top": "arch" } },
-		{ "id": "legends", "name": "Legends Cup", "tracks": ["royal_run", "dry_lagoon", "sakura_swirl", "rouge_ridge"], "music": "race_legends", "colour": "#6b3fa0", "trophy": { "top": "flag" } },
-		{ "id": "gravel", "name": "Gravel Cup", "tracks": ["menhir_meadow", "oast_hill", "devils_dust", "pine_hill_leap"], "music": "race_rally", "colour": "#8a5a3a", "trophy": { "top": "peak" } },
-		{ "id": "hangar", "name": "Hangar Cup", "tracks": ["neon_nights", "hairpin_hall", "bohemian_bends", "spark_deck"], "music": "race_indoor", "colour": "#e04da0", "trophy": { "top": "bolt" } },
-		{ "id": "corkscrew", "name": "Corkscrew Cup", "tracks": ["serpent_summit", "lakeshore_plunge", "red_rocket", "twister_pines"], "music": "race_coaster", "colour": "#12a5a5", "trophy": { "top": "spiral" } },
-		{ "id": "island", "name": "Island Cup", "tracks": ["windsurf_way", "coral_cove", "blue_lagoon", "penguin_point"], "music": "race_beach", "colour": "#e8a33c", "trophy": { "top": "palm" } },
-		{ "id": "alpine", "name": "Alpine Cup", "tracks": ["cowbell_meadow", "gondola_gorge", "slalom_slopes", "summit_switchback"], "music": "race_alpine", "colour": "#f2f3f2", "trophy": { "top": "cable_car" } },
-		{ "id": "canyon", "name": "Canyon Cup", "tracks": ["cactus_canyon", "rattlesnake_ridge", "mirage_mesa", "gold_rush_gulch"], "music": "race_canyon", "colour": "#a0452e", "trophy": { "top": "cactus" } },
-		{ "id": "jungle", "name": "Jungle Cup", "tracks": ["parrot_perch", "cascade_creek", "pyramid_plunge", "monsoon_mire"], "music": "race_jungle", "colour": "#a5ca18", "trophy": { "top": "temple_head" } },
-		{ "id": "city", "name": "City Cup", "tracks": ["lantern_lane", "skyline_sprint", "double_decker_dash", "tuk_tuk_turns"], "music": "race_city", "colour": "#f5cd2f", "trophy": { "top": "traffic_light" } },
-		{ "id": "sky", "name": "Sky Cup", "tracks": ["cumulus_curl", "weathervane_way", "zeppelin_zigzag", "skylark_swoop"], "music": "race_sky", "colour": "#5ab4e5", "trophy": { "top": "balloon" } }
+		{ "id": "baseplate", "page": "classic", "name": "Baseplate Cup", "tracks": ["peach_pit", "trulli_turns", "lemon_lake", "pithead_park"], "music": "race_one", "colour": "#4b974b", "trophy": { "top": "cup" } },
+		{ "id": "axle", "page": "classic", "name": "Axle Cup", "tracks": ["delta_dash", "bucketwheel_bend", "foundry_flats", "amber_arc"], "music": "race_two", "colour": "#c4281c", "trophy": { "top": "wheel" } },
+		{ "id": "gearbox", "page": "classic", "name": "Gearbox Cup", "tracks": ["timberline", "frostbite_forest", "dune_drift", "whistlestop_woods"], "music": "race_three", "colour": "#0d69ab", "trophy": { "top": "gear" } },
+		{ "id": "keystone", "page": "classic", "name": "Keystone Cup", "tracks": ["windmill_ridge", "launchpad_loop", "magma_mile", "castle_keep"], "music": "race_four", "colour": "#da8541", "trophy": { "top": "arch" } },
+		{ "id": "legends", "page": "classic", "name": "Legends Cup", "tracks": ["royal_run", "dry_lagoon", "sakura_swirl", "rouge_ridge"], "music": "race_legends", "colour": "#6b3fa0", "trophy": { "top": "flag" } },
+		{ "id": "gravel", "page": "classic", "name": "Gravel Cup", "tracks": ["menhir_meadow", "oast_hill", "devils_dust", "pine_hill_leap"], "music": "race_rally", "colour": "#8a5a3a", "trophy": { "top": "peak" } },
+		{ "id": "hangar", "page": "classic", "name": "Hangar Cup", "tracks": ["neon_nights", "hairpin_hall", "bohemian_bends", "spark_deck"], "music": "race_indoor", "colour": "#e04da0", "trophy": { "top": "bolt" } },
+		{ "id": "corkscrew", "page": "classic", "name": "Corkscrew Cup", "tracks": ["serpent_summit", "lakeshore_plunge", "red_rocket", "twister_pines"], "music": "race_coaster", "colour": "#12a5a5", "trophy": { "top": "spiral" } },
+		{ "id": "island", "page": "world", "name": "Island Cup", "tracks": ["windsurf_way", "coral_cove", "blue_lagoon", "penguin_point"], "music": "race_beach", "colour": "#e8a33c", "trophy": { "top": "palm" } },
+		{ "id": "alpine", "page": "world", "name": "Alpine Cup", "tracks": ["cowbell_meadow", "gondola_gorge", "slalom_slopes", "summit_switchback"], "music": "race_alpine", "colour": "#f2f3f2", "trophy": { "top": "cable_car" } },
+		{ "id": "canyon", "page": "world", "name": "Canyon Cup", "tracks": ["cactus_canyon", "rattlesnake_ridge", "mirage_mesa", "gold_rush_gulch"], "music": "race_canyon", "colour": "#a0452e", "trophy": { "top": "cactus" } },
+		{ "id": "jungle", "page": "world", "name": "Jungle Cup", "tracks": ["parrot_perch", "cascade_creek", "pyramid_plunge", "monsoon_mire"], "music": "race_jungle", "colour": "#a5ca18", "trophy": { "top": "temple_head" } },
+		{ "id": "city", "page": "world", "name": "City Cup", "tracks": ["lantern_lane", "skyline_sprint", "double_decker_dash", "tuk_tuk_turns"], "music": "race_city", "colour": "#f5cd2f", "trophy": { "top": "traffic_light" } },
+		{ "id": "sky", "page": "world", "name": "Sky Cup", "tracks": ["cumulus_curl", "weathervane_way", "zeppelin_zigzag", "skylark_swoop"], "music": "race_sky", "colour": "#5ab4e5", "trophy": { "top": "balloon" } }
 	]
 }

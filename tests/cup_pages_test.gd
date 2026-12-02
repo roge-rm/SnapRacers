@@ -1,0 +1,272 @@
+extends Node
+
+## The cup screen's pages: Classic and World from data/grand_prix.json, then
+## Your cups. LB/RB, Q/E, a swipe and the d-pad off the edge turn the page,
+## Back from a cup comes back to its page, and the header still fits.
+##
+##   XDG_DATA_HOME=build/creations/cup_pages tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/cup_pages_test.tscn
+
+const CLASSIC_IDS := ["baseplate", "axle", "gearbox", "keystone", "legends", "gravel", "hangar", "corkscrew"]
+const WORLD_IDS := ["island", "alpine", "canyon", "jungle", "city", "sky"]
+
+var failures := 0
+var host: Node
+
+
+func check(ok: bool, what: String) -> void:
+	print(("  ok    " if ok else "  FAIL  ") + what)
+	if not ok:
+		failures += 1
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func screen() -> Node:
+	for i in range(host.get_child_count() - 1, -1, -1):
+		var child := host.get_child(i)
+		if not child.is_queued_for_deletion():
+			return child
+	return null
+
+
+func focused() -> Control:
+	return get_viewport().gui_get_focus_owner()
+
+
+func pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.device = 0
+		event.button_index = button
+		event.pressed = down
+		Input.parse_input_event(event)
+		await frames(2)
+
+
+func key(code: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		await frames(2)
+
+
+## A finger sliding from `from` to `to`, on the screen's 1280 by 720 layout.
+func swipe(from: Vector2, to: Vector2) -> void:
+	# Touches come in window pixels, which the layout is scaled to.
+	var window := get_tree().root.get_final_transform()
+	from = window * from
+	to = window * to
+	var down := InputEventScreenTouch.new()
+	down.position = from
+	down.pressed = true
+	Input.parse_input_event(down)
+	await frames(1)
+	var drag := InputEventScreenDrag.new()
+	drag.position = to
+	drag.relative = to - from
+	Input.parse_input_event(drag)
+	await frames(1)
+	var up := InputEventScreenTouch.new()
+	up.position = to
+	up.pressed = false
+	Input.parse_input_event(up)
+	await frames(3)
+
+
+func cup_ids(grid: CupGrid) -> Array:
+	return grid._grid.get_children().filter(func(c): return c.has_meta("cup")).map(func(c): return str(c.get_meta("cup")))
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.size = Vector2i(1280, 720)
+	host = Node.new()
+	add_child(host)
+	Game.start(host, false)
+	await frames(2)
+	_split()
+	await _most_on_a_page()
+	await _turning()
+	await _back_to_the_page()
+	await _your_cups_scroll()
+	await _header_fits()
+	print("cup pages: %s" % ("passed" if failures == 0 else "%d failed" % failures))
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _split() -> void:
+	print("-- Pages from the cups file")
+	check(GrandPrix.cups_on("classic").map(func(c): return c.id) == CLASSIC_IDS, "Classic has the first eight cups in order")
+	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other six in order")
+
+
+func _most_on_a_page() -> void:
+	print("-- Twelve at most")
+	var was := GrandPrix._cups
+	var more: Array = was.duplicate(true)
+	for i in 6:
+		var extra: Dictionary = was[0].duplicate(true)
+		extra.id = "extra_%d" % i
+		more.append(extra)
+	GrandPrix._cups = more
+	var grid := CupGrid.new(Game.MODE_TIME_TRIAL, true)
+	add_child(grid)
+	await frames(3)
+	var cards := grid._grid.get_children()
+	check(cards.size() == 12, "fourteen classic cups make twelve cards (%d)" % cards.size())
+	check(cards[0].number == "01" and cards[11].number == "12", "numbered 01 to 12")
+	check(not cards.any(func(c): return c.has_meta("yours")), "with no Your courses card among them")
+	check(grid._grid.columns in [4, 6], "4 or 6 across (%d)" % grid._grid.columns)
+	grid.free()
+	GrandPrix._cups = was
+
+
+func _turning() -> void:
+	print("-- Turning the page")
+	Game.show_cups()
+	await frames(3)
+	var grid: CupGrid = screen()
+	check(grid.page == CupGrid.CLASSIC and cup_ids(grid) == CLASSIC_IDS, "the Grand Prix opens on Classic")
+	check(grid._tab_buttons.size() == 3 and grid._tab_buttons[CupGrid.YOURS].text == "Your cups", "with tabs for Classic, World and Your cups")
+	check(cup_ids(grid).size() == grid._grid.get_child_count(), "and no Your cups card among the cups")
+	check(grid._grid.get_child(0).number == "01", "numbered from 01")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	check(grid.page == CupGrid.WORLD and cup_ids(grid) == WORLD_IDS, "RB goes to World")
+	check(focused() != null and focused().get_meta("cup", "") == "island", "with its first cup picked out")
+	check(grid._grid.get_child(0).number == "01", "numbered from 01 again")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	check(grid.page == CupGrid.YOURS, "RB again goes to Your cups")
+	check(grid._grid.get_children().any(func(c): return c.has_meta("make")), "which has Make a cup")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	check(grid.page == CupGrid.CLASSIC, "and round to Classic")
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	check(grid.page == CupGrid.YOURS, "LB goes back round to Your cups")
+	await key(KEY_E)
+	check(grid.page == CupGrid.CLASSIC, "E goes to the next page")
+	await key(KEY_Q)
+	check(grid.page == CupGrid.YOURS, "Q to the one before")
+	grid._tab_buttons[CupGrid.WORLD].pressed.emit()
+	await frames(2)
+	check(grid.page == CupGrid.WORLD, "tapping a tab opens its page")
+	var middle := grid.size * 0.5
+	await swipe(middle, middle + Vector2(300.0, 0.0))
+	check(grid.page == CupGrid.CLASSIC, "a swipe to the right goes to the page before")
+	await swipe(middle, middle - Vector2(300.0, 0.0))
+	check(grid.page == CupGrid.WORLD, "and to the left the next")
+	await swipe(middle, middle - Vector2(60.0, 0.0))
+	check(grid.page == CupGrid.WORLD, "a short slide doesn't (%s, %s)" % [grid.page, screen()])
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	check(grid.page == CupGrid.YOURS, "back on Your cups")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	# The d-pad off the right of the top row.
+	var across := grid._grid.columns
+	for i in across - 1:
+		await pad(JOY_BUTTON_DPAD_RIGHT)
+	check(focused() == grid._grid.get_child(across - 1), "along to the end of the top row (%s, %d across)" % [focused(), across])
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	check(grid.page == CupGrid.WORLD and focused() != null and focused().get_meta("cup", "") == "island", "the d-pad off the right goes to World's first cup (%s, %s)" % [grid.page, focused()])
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	check(grid.page == CupGrid.CLASSIC, "and off the left back to Classic")
+
+	# Outside a Grand Prix the third tab opens your courses.
+	Game.show_tracks(Game.MODE_TIME_TRIAL, true)
+	await frames(3)
+	grid = screen()
+	check(grid._tab_buttons[CupGrid.YOURS].text == "Your courses", "a time trial has Your courses for the third tab")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	check(screen() == grid and grid.page == CupGrid.CLASSIC, "RB only goes round Classic and World")
+	grid._tab_buttons[CupGrid.YOURS].pressed.emit()
+	await frames(3)
+	check(screen() is CourseGrid and screen().cup == CourseGrid.YOURS, "and tapping it opens your courses")
+	Game.show_menu()
+	await frames(2)
+
+
+func _back_to_the_page() -> void:
+	print("-- Back to the page")
+	Game.show_cups()
+	await frames(3)
+	var grid: CupGrid = screen()
+	if grid.page != CupGrid.WORLD:
+		grid._turn(CupGrid.WORLD)
+	await frames(2)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	var picked: String = focused().get_meta("cup", "") if focused() != null else ""
+	check(picked == "canyon", "on World's third cup (%s)" % picked)
+	await pad(JOY_BUTTON_A)
+	await frames(3)
+	check(not screen() is CupGrid, "opening it leaves the cups")
+	await pad(JOY_BUTTON_B)
+	await frames(3)
+	grid = screen() as CupGrid
+	check(grid != null and grid.page == CupGrid.WORLD, "Back comes back to World")
+	check(focused() != null and focused().get_meta("cup", "") == "canyon", "with that cup picked out")
+	Game.show_your_cups()
+	await frames(3)
+	check((screen() as CupGrid).page == CupGrid.YOURS, "show_your_cups opens on Your cups")
+	Game.show_menu()
+	await frames(2)
+
+
+func _your_cups_scroll() -> void:
+	print("-- Thirteen cups of your own")
+	var paths: Array[String] = []
+	for i in 13:
+		var mine := CupDesign.new()
+		mine.name = "Pages test cup %02d" % i
+		mine.add(Tracks.path_of("peach_pit"))
+		mine.add(Tracks.path_of("lemon_lake"))
+		paths.append(mine.save())
+	Game.show_your_cups()
+	await frames(4)
+	var grid: CupGrid = screen()
+	var mine_cards := grid._grid.get_children().filter(func(c): return str(c.get_meta("cup", "")).begins_with("mine_"))
+	check(mine_cards.size() >= 13, "all thirteen are there (%d)" % mine_cards.size())
+	check(grid._grid.get_child_count() == mine_cards.size() + 2, "with Make a cup and Add a cup after them")
+	var scroll := grid._column.get_parent().get_parent() as ScrollContainer
+	var bar := scroll.get_v_scroll_bar()
+	check(bar.max_value > bar.page + 1.0, "and the page scrolls (%d of %d, screen %s, %d across)" % [bar.page, bar.max_value, grid.size, grid._grid.columns])
+	for path in paths:
+		DirAccess.remove_absolute(path)
+	Game.show_menu()
+	await frames(2)
+
+
+func _header_fits() -> void:
+	print("-- Header fits")
+	var was_versus := Game.versus
+	Game.versus = false
+	for screen_size in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		get_tree().root.size = screen_size
+		for two in [false, true]:
+			var cups := CupGrid.new(Game.MODE_RACE, not two)
+			add_child(cups)
+			await frames(4)
+			var room := Rect2(Vector2.ZERO, cups.size)
+			var outside := []
+			var back: Control = cups._header.get_child(cups._header.get_child_count() - 1)
+			var watch: Array = [back, cups._weather, cups._time, cups._reversed, cups._mirrored, cups._difficulty]
+			watch.append_array(cups._tab_buttons.values())
+			for c in watch:
+				if c != null and not room.encloses(c.get_global_rect().grow(-1.0)):
+					outside.append(c.text)
+			if cups._grid.get_global_rect().end.x > cups.size.x + 1.0:
+				outside.append("the cups")
+			var tabs: Rect2 = cups._tabs.get_global_rect()
+			var row: Rect2 = cups._conditions_row.get_global_rect()
+			if tabs.intersects(row.grow(-1.0)):
+				outside.append("tabs over the conditions")
+			var label := "%s at %s" % ["two players" if two else "one player", screen_size]
+			check(outside.is_empty(), "%s: everything's on screen (%s)" % [label, ", ".join(outside)])
+			check(cups._tabs.get_parent() == cups._header, "%s: the tabs sit in the title row" % label)
+			cups.free()
+	Game.versus = was_versus

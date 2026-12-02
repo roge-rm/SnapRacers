@@ -65,6 +65,12 @@ static func cups() -> Array:
 	return _cups
 
 
+## The game's cups on one page of the cup screen, "classic" or "world", in
+## their order in the file. A cup with no page is a classic one.
+static func cups_on(page: String) -> Array:
+	return cups().filter(func(c): return str(c.get("page", "classic")) == page)
+
+
 ## One of the game's cups, with its courses' files.
 static func cup_by_id(id: String) -> Dictionary:
 	for c in cups():
