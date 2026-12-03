@@ -22,7 +22,7 @@ You can race the AI, play with a friend on a split screen or race online. There 
     <td align="center"><img src="screenshots/snow.png" width="400" height="185" alt="Snow at Frostbite Forest"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/cups.png" width="400" height="185" alt="All fourteen Grand Prix cups"></td>
+    <td align="center"><img src="screenshots/cups.png" width="400" height="185" alt="The Classic cups page"></td>
     <td align="center"><img src="screenshots/editor.png" width="400" height="185" alt="The track editor"></td>
   </tr>
 </table>
