@@ -5,8 +5,8 @@ extends RefCounted
 ## black brick with a plate in the cup's colour and a round stem, and has its
 ## own top: a two handled cup, a wheel, a gear, an arch, a chequered flag,
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
-## cactus, a stone head from a jungle temple, a traffic light or a hot air
-## balloon. The extra tops, which only the cup editor offers, are a steering
+## cactus, a stone head from a jungle temple, a traffic light, a hot air
+## balloon or a sprocket with its chain. The extra tops, which only the cup editor offers, are a steering
 ## wheel, a tire, a star, a crown, a rocket, a snowflake, a summit with a
 ## flag, a wrench, a lidded cup with tall handles, a racing helmet, a little
 ## kart, an anchor, a lighthouse, a sailboat, a penguin, a dinosaur, a pine
@@ -20,7 +20,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -127,6 +127,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_traffic_light(add, metal)
 		"balloon":
 			_balloon(add, metal)
+		"sprocket":
+			_sprocket(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1107,3 +1109,40 @@ static func _bell(add: Callable, metal: Material) -> void:
 	add.call(MeshKit.rounded_cylinder(0.03, top - low - 0.5, 0.01, 10), _up((low + 0.5 + top) * 0.5), metal)
 	add.call(MeshKit.rounded_cylinder(0.015, 0.2, 0.005, 8), _up(low + 0.12), metal)
 	add.call(_ball(0.06, 14), _up(low - 0.03), metal)
+
+
+## A bike sprocket standing up: a ring of pointed teeth on five arms round a
+## hub, with a length of chain over its top.
+static func _sprocket(add: Callable, metal: Material) -> void:
+	var middle := Vector2(0.0, 0.47)
+	var teeth := 20
+	var pitch := TAU / teeth
+	# The ring in two halves, each its teeth along the outside and back round
+	# the inside.
+	for half in 2:
+		var outline := PackedVector2Array()
+		for k in teeth / 2:
+			var a := (k + half * teeth / 2) * pitch
+			for step in [[0.0, 0.4], [0.25, 0.405], [0.45, 0.465], [0.55, 0.465], [0.75, 0.405]]:
+				outline.append(Vector2(cos(a + step[0] * pitch), sin(a + step[0] * pitch)) * step[1] + middle)
+		var end := (half + 1) * PI
+		outline.append(Vector2(cos(end), sin(end)) * 0.4 + middle)
+		for i in 13:
+			var a := end - PI * i / 12.0
+			outline.append(Vector2(cos(a), sin(a)) * 0.28 + middle)
+		add.call(BrickShapes.extrude(outline, 0.14), _facing(TOP_AT), metal)
+	for k in 5:
+		var a := TAU * k / 5.0 + PI * 0.5
+		var along := Vector2(cos(a), sin(a))
+		var side := Vector2(-along.y, along.x) * 0.04
+		var arm := PackedVector2Array([middle + along * 0.06 - side, middle + along * 0.3 - side, middle + along * 0.3 + side, middle + along * 0.06 + side])
+		add.call(BrickShapes.extrude(arm, 0.1), _facing(TOP_AT), metal)
+	var hub := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, TOP_AT + middle.y, 0.0))
+	add.call(MeshKit.rounded_cylinder(0.1, 0.2, 0.02, 20), hub, metal)
+	add.call(_brick(Vector3(0.2, 0.08, 0.14)), _up(TOP_AT + 0.02), metal)
+	# The chain, links round the top just clear of the teeth.
+	for k in 15:
+		var a := PI * (0.08 + 0.84 * k / 14.0)
+		var at := Vector3(cos(a) * 0.5, TOP_AT + middle.y + sin(a) * 0.5, 0.0)
+		var size := Vector3(0.06, 0.11, 0.1 if k % 2 == 0 else 0.16)
+		add.call(_small(size), Transform3D(Basis(Vector3.BACK, a), at), metal)

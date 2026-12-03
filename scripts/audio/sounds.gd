@@ -72,7 +72,7 @@ const ALL := [
 	"engine/jet",
 	"loop/skid", "loop/drift_tarmac_soft", "loop/drift_tarmac_hard", "loop/drift_dirt_soft", "loop/drift_dirt_hard", "loop/drift_snow_soft", "loop/drift_snow_hard", "loop/drift_water_soft", "loop/drift_water_hard", "fx/boost_air_1_1", "fx/boost_air_1_2", "fx/boost_air_1_3", "fx/boost_air_2_1", "fx/boost_air_2_2", "fx/boost_air_2_3", "fx/boost_air_3_1", "fx/boost_air_3_2", "fx/boost_air_3_3", "fx/boost_roar_1", "fx/boost_roar_2", "fx/boost_roar_3", "fx/boost_thump_1", "fx/boost_thump_2", "loop/rumble", "loop/wind", "loop/wind_low", "loop/rain", "loop/storm", "loop/gale",
 ]
-const TUNES := ["menu", "race_one", "race_two", "race_three", "race_four", "race_indoor", "race_rally", "race_coaster", "race_legends", "race_beach", "race_alpine", "race_canyon", "race_jungle", "race_city", "race_sky"]
+const TUNES := ["menu", "race_one", "race_two", "race_three", "race_four", "race_indoor", "race_rally", "race_coaster", "race_legends", "race_beach", "race_alpine", "race_canyon", "race_jungle", "race_city", "race_sky", "race_sprocket"]
 
 static var _music: AudioStreamPlayer
 static var _music_fade: Tween

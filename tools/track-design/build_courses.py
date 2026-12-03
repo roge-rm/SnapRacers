@@ -68,6 +68,10 @@ INFO = {
  "lakeshore_plunge": "Out along the lake shore and back, over an airtime hill and upside down through the corkscrew.",
  "red_rocket": "A figure eight out of the desert, up over the top hat and down under the big red roof.",
  "twister_pines": "Twisting around and around itself in the pines, upside down on the way.",
+ "condor_coast": ("Kartódromo La Chutana, San Bartolo, Lima, Peru", "Wide and fast on the dry coast, with one long sweep back to the start."),
+ "cranberry_corners": ("New Jersey Motorsports Park kart track, Millville, New Jersey, USA", "Flowing bends through the pines and past the bogs."),
+ "strawberry_straight": ("Mobility Resort Motegi, North Short Course, Motegi, Tochigi, Japan", "A long straight down one side, then back up through the twisty middle."),
+ "wombat_wiggle": ("Eastern Creek International Karting Raceway, Sydney, New South Wales, Australia", "Two long straights joined by little wiggles past the quarry."),
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

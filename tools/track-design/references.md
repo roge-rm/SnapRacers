@@ -27,7 +27,7 @@ Which real circuit each course was traced from, and what's known about its hills
 | launchpad_loop | Orlando Kart Center | no figure; under 1 m in USGS NED (my reading, flat) | no data | a pond 50 m west, a long pond 155 m north, a canal 190 m north west |
 | magma_mile | Circuito Internazionale Napoli, Sarno | no figure; about 2 m in EU-DEM (my reading, flat), north east corner highest | no data | only a ditch 250 m south |
 | castle_keep | New Castle Motorsports Park | "a little bit of undulation" (review); about 2 m in USGS NED (my reading), north part highest | no data for the road course | a pond 20 m north west, more ponds and a basin 160 m away |
-| the other 35 | not researched | | | |
+| the other 39 | not researched | | | |
 
 ## All 56 courses, in cup order
 
@@ -589,3 +589,19 @@ No course came out as "unknown". picks.json has a way for every course.
 - Elevation: no published figure. SRTM 30 m samples read 38 to 44 m: the north end highest (about 44 m), falling along the west side to the south part (about 38 m). ASTER reads 25 to 33 m and also puts the north end highest. About 6 m, north to south (my reading). https://api.opentopodata.org/v1/srtm30m
 - Banking: no data.
 - Water: OSM, within 600 m: ponds or basins about 355 m east (way 1243432044, about 100 by 65 m), 400 m east (way 1243426230, about 125 m across), 530 m north east and 545 m south east. Query as for lantern_lane.
+
+### condor_coast: Kartódromo La Chutana, San Bartolo, Lima, Peru (OSM way 1315973079)
+- Way: a closed loop of about 810 m in a box about 240 by 205 m, no tags kept. Not researched further.
+- Elevation: the real ground under the road rises and falls about 8 m in GLO-30 (my reading through dem.py).
+
+### cranberry_corners: New Jersey Motorsports Park kart track, Millville, New Jersey (OSM way 97518958)
+- Way: a closed loop of about 765 m in a box about 220 by 165 m. A second, longer kart way (97518961) isn't closed on the map, so I used this one. Not researched further.
+- Elevation: the real ground under the road rises and falls about 2 m in GLO-30 (my reading through dem.py).
+
+### strawberry_straight: Mobility Resort Motegi, North Short Course, Motegi, Tochigi, Japan (OSM way 229988980)
+- Way: a closed loop of about 965 m in a box about 185 by 225 m. Not researched further. The traced straight came out with a kink, straightened by hand.
+- Elevation: the real ground under the road rises and falls about 4 m in GLO-30 (my reading through dem.py).
+
+### wombat_wiggle: Eastern Creek International Karting Raceway, Sydney, New South Wales (OSM way 174297545)
+- Way: a closed loop of about 1030 m in a box about 325 by 220 m. There's a shorter second loop (174297549), not used. Not researched further.
+- Elevation: the real ground under the road rises and falls about 8 m in GLO-30 (my reading through dem.py).

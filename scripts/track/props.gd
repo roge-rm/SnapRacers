@@ -70,6 +70,7 @@ const ROOM := {
 	"tunnel_mouth": 13.0, "spire_tower": 10.5, "clock_tower": 5.0, "overpass": 19.0, "chedi": 7.5,
 	"hot_air_balloon": 5.0, "airship": 14.0, "falls_isle": 16.0, "rainbow": 17.0, "weather_vane": 7.0,
 	"windmill_isle": 9.0, "sky_lighthouse": 8.0, "sky_dock": 14.0, "sky_isle": 6.0, "cloud_puff": 6.0,
+	"condors": 6.0, "cranberry_bog": 12.0, "wombats": 2.4,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -331,6 +332,9 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"sky_dock": sky_dock(kit, at_grid, facing, rng)
 		"sky_isle": sky_isle(kit, at_grid, rng)
 		"cloud_puff": cloud_puff(kit, at_grid, rng)
+		"condors": condors(kit, at_grid, rng)
+		"cranberry_bog": cranberry_bog(kit, at_grid, facing, rng)
+		"wombats": wombats(kit, at_grid, rng)
 		"grandstand": grandstand(kit, at_grid, 24.0, facing, rng)
 		"pit_building": pit_building(kit, at_grid, 24.0, facing)
 		"billboard": billboard(kit, at_grid, facing, [RED, BLUE, YELLOW, GREEN, WHITE][rng.randi() % 5])
@@ -2794,3 +2798,138 @@ static func sky_isle(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -
 ## A small cloud drifting a little below the road.
 static func cloud_puff(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
 	cloud(kit, at + Vector3.DOWN * rng.randf_range(5.0, 14.0), rng.randf_range(7.0, 12.0), rng)
+
+
+# The Sprocket Cup.
+
+const CONDOR := Color("#22252b")
+const CONDOR_HEAD := Color("#b8796a")
+const WOMBAT := Color("#7c6a56")
+const CRANBERRY := Color("#b3122e")
+
+
+## A rocky crag with a condor perched on top, wings folded, and two more
+## circling slowly high above it.
+static func condors(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var crag := [[Vector3(0.0, 0.0, 0.0), Vector3(3.6, 1.6, 3.0)], [Vector3(-0.6, 1.6, 0.2), Vector3(2.6, 1.4, 2.2)], [Vector3(-0.4, 3.0, 0.0), Vector3(1.6, 1.0, 1.4)]]
+	for k in crag.size():
+		var part: Array = crag[k]
+		kit.box(at + part[0], part[1], [DARK_GREY, Color("#7a6a5a"), DARK_GREY][k], SceneryKit.BRICK, k == 0)
+	kit.box(at + Vector3(1.6, 0.0, -1.2), Vector3(1.4, 0.8, 1.2), LIGHT_GREY)
+	_condor_sitting(kit, at + Vector3(-0.4, 4.0, 0.0), Basis(Vector3.UP, own.randf() * TAU))
+	if kit.far:
+		return
+	var lift := own.randf_range(14.0, 18.0)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * lift), { "spin": Vector3.UP, "speed": -0.25 })
+	for k in 2:
+		var a := own.randf() * 0.5 + k * PI
+		var out := Vector3(cos(a), 0.0, sin(a)) * (5.0 + k * 1.2)
+		# Flying round anticlockwise seen from above, so each faces along the
+		# circle, banked into it.
+		var heading := Basis(Vector3.UP, atan2(-out.z, out.x))
+		var bank := heading * Basis(Vector3.BACK, 0.25)
+		_condor_flying(kit, at + Vector3.UP * (lift + k * 1.5) + out, bank)
+	kit.end_mover()
+
+
+## A condor sitting with its wings folded, facing +Z in `face`: a black body,
+## a white ruff round its neck and a bare pinkish head with a hooked beak.
+static func _condor_sitting(kit: SceneryKit, spot: Vector3, face: Basis) -> void:
+	kit.turned_box(spot + face * Vector3(0.0, 0.55, -0.1), Vector3(0.7, 0.9, 1.0), face * Basis(Vector3.RIGHT, -0.35), CONDOR)
+	kit.turned_box(spot + face * Vector3(0.0, 0.2, -0.75), Vector3(0.5, 0.12, 0.6), face * Basis(Vector3.RIGHT, 0.3), CONDOR)
+	for x in [-0.38, 0.38]:
+		kit.turned_box(spot + face * Vector3(x, 0.6, -0.15), Vector3(0.1, 0.7, 0.9), face * Basis(Vector3.RIGHT, -0.35), WHITE.darkened(0.15))
+	kit.turned_cylinder(spot + face * Vector3(0.0, 1.05, 0.3), 0.28, 0.2, face, WHITE)
+	var head := spot + face * Vector3(0.0, 1.3, 0.42)
+	kit.turned_box(head, Vector3(0.3, 0.3, 0.36), face, CONDOR_HEAD)
+	kit.turned_box(head + face * Vector3(0.0, -0.04, 0.25), Vector3(0.12, 0.14, 0.18), face, TAN)
+	for x in [-0.155, 0.155]:
+		kit.turned_box(head + face * Vector3(x, 0.06, 0.06), Vector3(0.02, 0.06, 0.06), face, BLACK)
+	for x in [-0.15, 0.15]:
+		kit.turned_box(spot + face * Vector3(x, 0.05, 0.1), Vector3(0.14, 0.1, 0.24), face, DARK_GREY)
+
+
+## A condor soaring with its wings spread, facing +Z in `face`: long black
+## wings with white bands and fingered tips, a short fanned tail, and the
+## white ruff and bare head.
+static func _condor_flying(kit: SceneryKit, spot: Vector3, face: Basis) -> void:
+	kit.turned_box(spot, Vector3(0.6, 0.45, 1.5), face, CONDOR)
+	kit.turned_box(spot + face * Vector3(0.0, 0.0, -1.0), Vector3(0.8, 0.1, 0.6), face, CONDOR)
+	for side in [-1.0, 1.0]:
+		# Each wing tips up a little, with a white band along its back edge
+		# and three fingers at the end.
+		var wing := face * Basis(Vector3.BACK, side * -0.08)
+		kit.turned_box(spot + face * Vector3(side * 1.45, 0.08, 0.05), Vector3(2.4, 0.1, 0.95), wing, CONDOR)
+		kit.turned_box(spot + face * Vector3(side * 1.3, 0.1, -0.3), Vector3(1.9, 0.11, 0.3), wing, WHITE)
+		for f in 3:
+			kit.turned_box(spot + face * Vector3(side * (2.85 + f * 0.05), 0.2, 0.3 - f * 0.25), Vector3(0.6, 0.08, 0.14), wing, CONDOR)
+	kit.turned_cylinder(spot + face * Vector3(0.0, 0.05, 0.72), 0.24, 0.16, face * Basis(Vector3.RIGHT, PI * 0.5), WHITE)
+	kit.turned_box(spot + face * Vector3(0.0, 0.1, 0.98), Vector3(0.26, 0.26, 0.34), face, CONDOR_HEAD)
+	kit.turned_box(spot + face * Vector3(0.0, 0.04, 1.2), Vector3(0.1, 0.12, 0.16), face, TAN)
+
+
+## A flooded cranberry bog at harvest: a low dyke of earth round a square of
+## water covered in floating red berries, with a yellow boom gathering them
+## into one corner and a little wooden hut on the bank.
+static func cranberry_bog(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var w := 20.0
+	var d := 14.0
+	var dyke := Color("#6b5a3e")
+	for z in [-d * 0.5, d * 0.5]:
+		_box(kit, at, Vector3(0.0, -0.4, z), Vector3(w + 1.6, 0.9, 1.6), facing, dyke, SceneryKit.BRICK, false)
+	for x in [-w * 0.5, w * 0.5]:
+		_box(kit, at, Vector3(x, -0.4, 0.0), Vector3(1.6, 0.9, d), facing, dyke, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, -0.4, 0.0), Vector3(w, 0.6, d), facing, WATER, SceneryKit.WATER, false)
+	# The berries float in rafts, thickest towards the boom's corner.
+	var reds := [CRANBERRY, DARK_RED, RED, Color("#8e1730")]
+	for k in 46:
+		var x := own.randf_range(-w * 0.5 + 1.0, w * 0.5 - 1.0)
+		var z := own.randf_range(-d * 0.5 + 1.0, d * 0.5 - 1.0)
+		if own.randf() < 0.4:
+			x = lerpf(x, w * 0.5 - 1.0, 0.5)
+			z = lerpf(z, d * 0.5 - 1.0, 0.5)
+		var s := own.randf_range(1.2, 2.4)
+		_box(kit, at, Vector3(x, 0.18, z), Vector3(s, 0.08, s * own.randf_range(0.7, 1.3)), facing, reds[k % reds.size()], SceneryKit.BRICK, false)
+	# The boom, a line of yellow floats across the corner.
+	for k in 9:
+		var t := k / 8.0
+		_box(kit, at, Vector3(lerpf(w * 0.5 - 8.0, w * 0.5 - 0.8, t), 0.2, lerpf(d * 0.5 - 0.8, d * 0.5 - 6.0, t)), Vector3(0.7, 0.22, 0.7), facing, YELLOW, SceneryKit.SMOOTH, false)
+	var hut := Vector3(-w * 0.5 - 2.6, 0.0, -d * 0.5 + 2.0)
+	_box(kit, at, hut, Vector3(3.0, 2.4, 2.6), facing, Color("#8a5a3a"))
+	_roof(kit, at + _turn(hut, facing) + Vector3.UP * 2.4, 3.0, 2.6, deg_to_rad(30.0), facing, DARK_GREY)
+	_box(kit, at, hut + Vector3(1.51, 0.0, 0.0), Vector3(0.1, 1.9, 0.9), facing, BROWN, SceneryKit.SMOOTH, false)
+
+
+## Two or three wombats by their burrow: round brown bodies on stubby legs,
+## broad flat heads with little round ears, and a mound of dug earth with a
+## dark hole in it.
+static func wombats(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var earth := Color("#9a7a52")
+	kit.box(at + Vector3(0.0, 0.0, -0.9), Vector3(2.2, 0.5, 1.4), earth, SceneryKit.BRICK, false)
+	kit.box(at + Vector3(0.0, 0.5, -1.0), Vector3(1.4, 0.3, 1.0), earth.darkened(0.1), SceneryKit.BRICK, false)
+	kit.box(at + Vector3(0.0, 0.08, -0.18), Vector3(0.7, 0.42, 0.1), BLACK, SceneryKit.SMOOTH, false)
+	var count := 2 + own.randi() % 2
+	for k in count:
+		var spot := at + Vector3(own.randf_range(-1.6, 1.6), 0.0, own.randf_range(0.4, 2.0))
+		_wombat(kit, spot, Basis(Vector3.UP, own.randf() * TAU), own)
+
+
+## One wombat facing +Z in `face`.
+static func _wombat(kit: SceneryKit, spot: Vector3, face: Basis, rng: RandomNumberGenerator) -> void:
+	var coat: Color = [WOMBAT, WOMBAT.darkened(0.15), Color("#8f7f6a")][rng.randi() % 3]
+	for x in [-0.2, 0.2]:
+		for z in [-0.25, 0.25]:
+			kit.turned_box(spot + face * Vector3(x, 0.08, z), Vector3(0.16, 0.16, 0.18), face, coat.darkened(0.2))
+	kit.ball(spot + face * Vector3(0.0, 0.36, 0.0), Vector3(0.66, 0.5, 0.9), face, coat)
+	var head := spot + face * Vector3(0.0, 0.36, 0.5)
+	kit.ball(head, Vector3(0.5, 0.36, 0.4), face, coat)
+	kit.turned_box(head + face * Vector3(0.0, -0.02, 0.2), Vector3(0.24, 0.14, 0.08), face, BLACK)
+	for x in [-0.14, 0.14]:
+		kit.turned_box(head + face * Vector3(x, 0.08, 0.17), Vector3(0.04, 0.04, 0.03), face, BLACK)
+		kit.turned_cylinder(head + face * Vector3(x * 1.2, 0.2, -0.02), 0.07, 0.04, face * Basis(Vector3.RIGHT, PI * 0.5), coat.darkened(0.1))
