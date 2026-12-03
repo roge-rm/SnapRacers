@@ -1,0 +1,10 @@
+{
+	"landmarks": [
+		{"prop": "lighthouse", "at": [-169.0, -445.0], "facing": 2, "angle": 180},
+		{"prop": "harbour_fort", "at": [-110.0, -14.0], "facing": 1, "angle": 90},
+		{"prop": "tanks", "at": [-80.0, 36.0], "facing": 2, "angle": 180},
+		{"prop": "crane", "at": [200.0, -14.0], "facing": 1, "angle": 90},
+		{"prop": "containers", "at": [230.0, 36.0], "facing": 2, "angle": 180},
+		{"prop": "containers", "at": [230.0, 71.0], "facing": 2, "angle": 180}
+	]
+}

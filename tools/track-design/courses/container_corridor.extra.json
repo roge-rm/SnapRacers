@@ -1,0 +1,16 @@
+{
+	"landmarks": [
+		{"prop": "container_ship", "at": [-50.0, 19.0], "facing": 2, "angle": 180},
+		{"prop": "container_ship", "at": [-50.0, -236.0], "facing": 2, "angle": 180},
+		{"prop": "containers", "at": [100.0, -136.0], "facing": 2, "angle": 180},
+		{"prop": "containers", "at": [150.0, -146.0], "facing": 1, "angle": 90},
+		{"prop": "containers", "at": [179.0, -111.5], "facing": 2, "angle": 180},
+		{"prop": "containers", "at": [130.0, -16.0], "facing": 1, "angle": 90},
+		{"prop": "containers", "at": [180.0, -26.0], "facing": 2, "angle": 180},
+		{"prop": "gantry_crane", "at": [278.0, -8.0], "facing": 2, "angle": 180},
+		{"prop": "gantry_crane", "at": [278.0, 42.0], "facing": 2, "angle": 180},
+		{"prop": "tanks", "at": [335.0, 4.0], "facing": 2, "angle": 180},
+		{"prop": "tanks", "at": [335.0, -186.0], "facing": 2, "angle": 180},
+		{"prop": "factory", "at": [360.0, -86.0], "facing": 1, "angle": 90}
+	]
+}

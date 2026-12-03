@@ -89,7 +89,8 @@ const LANDMARKS := [
 	["Rheas", "rheas"], ["Kiwis", "kiwis"], ["Snowmobiles", "snowmobiles"],
 	["Capybaras", "capybaras"], ["Turret", "turret"], ["Smokestacks", "smokestacks"], ["Dragon boat", "dragon_boat"],
 	["Egg tart stall", "egg_tart_stall"], ["Mine dump", "tailings_dump"], ["Mango tree", "mango_tree"], ["Oryx", "oryx"],
-	["Drive through barn", "drive_through_barn"], ["Corn", "corn"], ["Scarecrow", "scarecrow"], ["Hay bales", "bales"],
+	["Drive through barn", "drive_through_barn"], ["Corn", "corn"], ["Scarecrow", "scarecrow"], ["Hay bales", "bales"], ["Tractor", "tractor"],
+	["Market stalls", "market_stalls"], ["Container ship", "container_ship"], ["Drawbridge towers", "drawbridge_towers"], ["Gantry crane", "gantry_crane"],
 	["Tree", "broadleaf"], ["Maple", "maple"], ["Cherry blossom", "sakura"], ["Gum tree", "gum_tree"],
 	["Peach tree", "peach"], ["Lemon tree", "lemon"], ["Cobnut tree", "cobnut_tree"], ["Birch", "birch"], ["Pine", "pine"], ["Snowy pine", "snowy_pine"],
 	["Cypress", "cypress"], ["Palm", "palm"], ["Olive tree", "olive"], ["Stone pine", "stone_pine"],
@@ -103,9 +104,9 @@ const LANDMARKS := [
 	["Flag", "flag"], ["Lamp post", "lamp_post"], ["Fans", "fans"], ["Tire stack", "tire_stack"], ["Barrier stack", "barrier_stack"],
 ]
 const LANDMARK_GROUPS := [
-	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales"]],
+	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales", "tractor"]],
 	["Castles", ["castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
-	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump"]],
+	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump", "market_stalls", "container_ship", "drawbridge_towers", "gantry_crane"]],
 	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras", "oryx"]],
 	["Trees & plants", ["broadleaf", "maple", "sakura", "gum_tree", "peach", "lemon", "cobnut_tree", "birch", "pine", "snowy_pine", "cypress", "palm", "olive", "stone_pine", "jungle_tree", "jungle_sapling", "cactus", "jungle_bush", "fern", "reeds", "bush", "tree_clump", "hedge_row", "mango_tree"]],
 	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles", "dragon_boat", "egg_tart_stall"]],
@@ -141,6 +142,7 @@ const THEME_NAMES := {
 	"city_tokyo": "Neon city", "city_dubai": "City of towers", "city_london": "Old city", "city_bangkok": "Busy city",
 	"sky": "Sky", "sky_falls": "Sky waterfalls", "sky_isles": "Sky islands", "sky_port": "Airship port", "sky_balloons": "Balloon festival",
 	"farm_fields": "Farm fields", "farm_corn": "Cornfield",
+	"harbour_docks": "Fishing docks", "harbour_yard": "Container yard", "harbour_quay": "Harbour quay", "harbour_breakwater": "Breakwater",
 }
 const DANGER := BuilderStyle.DANGER
 ## How far the race buttons sit up from the bottom of the screen.

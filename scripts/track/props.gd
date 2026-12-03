@@ -75,6 +75,7 @@ const ROOM := {
 	"capybaras": 1.4, "turret": 4.2, "smokestacks": 3.4, "dragon_boat": 7.0,
 	"egg_tart_stall": 3.0, "tailings_dump": 12.0, "mango_tree": 3.0, "oryx": 2.4,
 	"drive_through_barn": 16.0, "corn": 2.0, "scarecrow": 1.2, "bales": 2.4, "tractor": 2.6,
+	"market_stalls": 6.0, "container_ship": 30.0, "drawbridge_towers": 4.0, "gantry_crane": 16.0,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -91,7 +92,7 @@ const DEPTH := {"falls_isle": 38.0}
 ## their solid parts is near the road: the cable car, rope bridge, lantern
 ## gate and overpass put across the road, and the canopy walk at 1.5 times its
 ## size or more.
-const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn"]
+const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane"]
 ## How far past the wall a placed landmark keeps from the road.
 const LANDMARK_GAP := 3.0
 ## Landmarks turn in steps of this many degrees, and come in these sizes.
@@ -219,6 +220,10 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"tree_clump": tree_clump(kit, at_grid)
 		"hedge_row": hedge_row(kit, at_grid, facing, rng)
 		"tractor": tractor(kit, at_grid, facing)
+		"market_stalls": market_stalls(kit, at_grid, facing)
+		"container_ship": container_ship(kit, at_grid, facing, rng)
+		"drawbridge_towers": drawbridge_towers(kit, at_grid, facing)
+		"gantry_crane": gantry_crane(kit, at_grid, facing)
 		"fence": fence(kit, at_grid, facing)
 		"house": house(kit, at_grid, facing, [WHITE, TAN, YELLOW, NOUGAT][rng.randi() % 4], [RED, DARK_GREY, BLUE, BROWN][rng.randi() % 4])
 		"cottage": house(kit, at_grid, facing, DARK_RED, DARK_GREY, true)
@@ -3334,3 +3339,127 @@ static func bales(kit: SceneryKit, at: Vector3, facing: int) -> void:
 		for k in 3 - row:
 			var x := (k - (2 - row) * 0.5) * 1.3
 			kit.turned_cylinder(at + _turn(Vector3(x, 0.6 + row * 1.05, 0.0), facing), 0.6, 1.2, along, HAY.darkened(0.04 * k), SceneryKit.BRICK)
+
+
+# The Harbour Cup.
+
+const DOCK_NAVY := Color("#23405f")
+const DOCK_RUST := Color("#a4472a")
+const DOCK_STONE := Color("#9a948a")
+const DOCK_STEEL := Color("#4a4f55")
+const CRANE_ORANGE := Color("#e0762a")
+
+
+## A tall dark post with an arm and a hooded lamp, for docks. Returns where the
+## light is.
+static func dock_lamp(kit: SceneryKit, at: Vector3, facing: int) -> Vector3:
+	kit.cylinder(at, 0.16, 6.5, DOCK_NAVY, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 6.3, LAMP_REACH * 0.5), Vector3(0.16, 0.16, LAMP_REACH), facing, DOCK_NAVY, SceneryKit.SMOOTH, false)
+	var head := at + _turn(Vector3(0.0, 5.8, LAMP_REACH), facing)
+	_box(kit, head, Vector3.ZERO, Vector3(0.6, 0.4, 1.0), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
+	_box(kit, head, Vector3(0.0, 0.4, 0.0), Vector3(0.9, 0.12, 1.3), facing, DOCK_NAVY, SceneryKit.SMOOTH, false)
+	return head
+
+
+## Three fish market stalls side by side along the way it faces, each with a
+## striped awning, a counter and a few crates. Only the counters are solid.
+static func market_stalls(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var stripes := [[RED, WHITE], [BLUE, WHITE], [GREEN, WHITE]]
+	var goods := [Color("#b8c4cc"), Color("#e08a2e"), Color("#7aa0b8")]
+	var tilt := atan(0.5 / 1.8)
+	var turn := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.RIGHT, tilt)
+	for k in 3:
+		var x := (k - 1) * 3.6
+		_box(kit, at, Vector3(x, 0.0, 0.3), Vector3(3.0, 0.9, 1.2), facing, BROWN)
+		_box(kit, at, Vector3(x, 0.9, 0.3), Vector3(3.2, 0.1, 1.4), facing, DARK_TAN, SceneryKit.SMOOTH, false)
+		for post in [-1.5, 1.5]:
+			_box(kit, at, Vector3(x + post, 0.0, -0.6), Vector3(0.12, 2.8, 0.12), facing, BROWN, SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(x + post, 0.0, 1.2), Vector3(0.12, 2.3, 0.12), facing, BROWN, SceneryKit.SMOOTH, false)
+		for strip in 6:
+			var stripe: Color = stripes[k][strip % 2]
+			kit.turned_box(at + _turn(Vector3(x - 1.3 + strip * 0.52, 2.6, 0.3), facing), Vector3(0.52, 0.08, 2.3), turn, stripe, SceneryKit.SMOOTH)
+		for crate in 3:
+			_box(kit, at, Vector3(x - 0.9 + crate * 0.9, 1.0, 0.3), Vector3(0.7, 0.3, 0.6), facing, goods[(k + crate) % 3], SceneryKit.BRICK, false)
+
+
+## A big container ship moored with its length along the way it faces: a red
+## and navy hull half under the water, a stepped bow, the deckhouse and funnel
+## at the stern and four columns of containers in bays along the deck. It
+## stands on the water's surface.
+static func container_ship(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var length := 56.0
+	var beam := 12.0
+	_box(kit, at, Vector3(0.0, -3.0, 0.0), Vector3(beam, 3.6, length), facing, DOCK_RUST)
+	_box(kit, at, Vector3(0.0, 0.6, 0.0), Vector3(beam, 3.0, length), facing, DOCK_NAVY)
+	for step in 3:
+		var w := beam * (0.8 - step * 0.25)
+		_box(kit, at, Vector3(0.0, -3.0, length * 0.5 + 1.5 + step * 3.0), Vector3(w, 6.6, 3.0), facing, DOCK_NAVY, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, 3.6, 0.0), Vector3(beam - 0.6, 0.3, length - 1.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	var stern := -length * 0.5 + 5.0
+	_box(kit, at, Vector3(0.0, 3.9, stern), Vector3(beam - 2.0, 7.0, 8.0), facing, WHITE)
+	_box(kit, at, Vector3(0.0, 10.9, stern), Vector3(beam - 1.0, 2.0, 6.0), facing, GLASS, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 12.9, stern), Vector3(beam - 1.0, 0.3, 6.6), facing, WHITE, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + _turn(Vector3(0.0, 10.9, stern - 2.0), facing), 1.3, 4.0, DOCK_RUST, SceneryKit.BRICK)
+	kit.cylinder(at + _turn(Vector3(0.0, 13.0, stern - 2.0), facing), 1.35, 1.2, BLACK, SceneryKit.SMOOTH)
+	var colours := [RED, BLUE, ORANGE, GREEN, DARK_BLUE, YELLOW, Color("#8a8f94")]
+	for bay in 6:
+		var z := stern + 8.0 + bay * 6.4
+		for column in 4:
+			var high := 1 + rng.randi() % 3
+			var colour: Color = colours[rng.randi() % colours.size()]
+			_box(kit, at, Vector3(-4.5 + column * 3.0, 3.9, z), Vector3(2.7, high * 2.6, 6.0), facing, colour, SceneryKit.BRICK, false)
+
+
+## A pair of tall stone towers either side of the road with a counterweight
+## hanging beside each and chains slanting down towards the way the road
+## goes, like the lift gear of a drawbridge. Only the towers are solid, so the
+## road runs between them (see SPANNING). The chains slant towards where it
+## faces.
+static func drawbridge_towers(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var half := 15.0
+	var top := 20.0
+	for side in [-1.0, 1.0]:
+		var x: float = side * half
+		_box(kit, at, Vector3(x, 0.0, 0.0), Vector3(5.0, top, 5.0), facing, DOCK_STONE)
+		_box(kit, at, Vector3(x, top, 0.0), Vector3(6.2, 1.0, 6.2), facing, DARK_GREY, SceneryKit.BRICK, false)
+		for cx in [-2.6, 2.6]:
+			for cz in [-2.6, 2.6]:
+				_box(kit, at, Vector3(x + cx, top + 1.0, cz), Vector3(1.0, 1.0, 1.0), facing, DARK_GREY, SceneryKit.BRICK, false)
+		for level in [6.0, 12.0, 16.0]:
+			_box(kit, at, Vector3(x - side * 2.5, level, 0.0), Vector3(0.12, 1.6, 0.9), facing, BLACK, SceneryKit.SMOOTH, false)
+		# The counterweight hangs on the outside of the tower.
+		_box(kit, at, Vector3(x + side * 3.6, 6.0, 0.0), Vector3(2.8, 4.0, 2.8), facing, DOCK_STEEL, SceneryKit.BRICK, false)
+		_box(kit, at, Vector3(x + side * 3.6, 10.0, 0.0), Vector3(0.15, 10.0, 0.15), facing, BLACK, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x + side * 1.8, top - 0.6, 0.0), Vector3(3.8, 0.4, 0.5), facing, DOCK_STEEL, SceneryKit.SMOOTH, false)
+		# Two chains slanting down towards the leaf.
+		var from := Vector3(x - side * 1.0, top - 1.0, 0.0)
+		var to := Vector3(side * (half - 5.0), 5.0, 12.0)
+		var away := _turn(to - from, facing)
+		var chain := Basis.looking_at(away, Vector3.UP)
+		kit.turned_box(at + _turn(from, facing) + away * 0.5, Vector3(0.18, 0.18, away.length()), chain, BLACK, SceneryKit.SMOOTH)
+
+
+## A gantry crane with its legs either side of the road and a beam across high
+## above it, a trolley and a cab on the beam, and a boom stretching out over
+## the water on one side. Only the legs are solid (see SPANNING).
+static func gantry_crane(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var half := 14.0
+	var top := 18.0
+	for side in [-1.0, 1.0]:
+		for z in [-3.5, 3.5]:
+			_box(kit, at, Vector3(side * half, 0.0, z), Vector3(1.6, top, 1.4), facing, CRANE_ORANGE)
+		_box(kit, at, Vector3(side * half, 9.0, 0.0), Vector3(0.4, 0.4, 7.4), facing, CRANE_ORANGE, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(side * half, 4.0, 0.0), Vector3(0.4, 0.4, 7.4), facing, CRANE_ORANGE, SceneryKit.SMOOTH, false)
+	for z in [-3.5, 3.5]:
+		_box(kit, at, Vector3(0.0, top, z), Vector3(half * 2.0 + 3.0, 1.4, 1.4), facing, CRANE_ORANGE, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, top + 1.4, 0.0), Vector3(half * 2.0 + 3.0, 0.4, 8.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	# The boom reaches out over the water, tipped up a little.
+	var tilt := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.BACK, 0.2)
+	for z in [-3.5, 3.5]:
+		kit.turned_box(at + _turn(Vector3(half + 12.5, top + 2.4, z), facing), Vector3(24.0, 0.9, 0.9), tilt, CRANE_ORANGE, SceneryKit.SMOOTH)
+	_box(kit, at, Vector3(0.0, top + 1.8, -2.0), Vector3(4.0, 2.6, 3.0), facing, YELLOW, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, top + 2.3, -0.4), Vector3(3.4, 1.2, 0.1), facing, GLASS, SceneryKit.SMOOTH, false)
+	# A container hanging on cables from the trolley, well above the karts.
+	for x in [-1.0, 1.0]:
+		_box(kit, at, Vector3(x, top - 5.0, 0.0), Vector3(0.1, 5.0, 0.1), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, top - 8.0, 0.0), Vector3(2.5, 2.6, 6.0), facing, RED, SceneryKit.BRICK, false)

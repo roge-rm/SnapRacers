@@ -88,6 +88,10 @@ INFO = {
  "muddy_meadow": "Quick tarmac round the mill pond, a muddy lane round the duck pond, a splash through the ford and a long straight with a dirt way through the mud.",
  "cornfield_curl": "Round the outside of the corn, then in between the tall stalks on blind bends that curl tighter and tighter, out over a bridge and down the long sweeper home.",
  "barnyard_bounce": "Up and down the hills in tight hairpins, off the hay bale ramp and straight through the big barn.",
+ "tugboat_turns": "A figure eight round the fishing docks, past the fish market and over the canal on the swing bridge, with tugboats in the basin.",
+ "container_corridor": "Between the walls of the container stacks, up on the flyover and back along the quay, under the gantry cranes with the big ships moored alongside.",
+ "drawbridge_dash": "Flat out along the quay and back, with the half raised drawbridge as a jump over the canal mouth, and a hairpin out on the old pier.",
+ "breakwater_blast": "Up onto the breakwater with open edges and sea both sides, round the lighthouse at the tip and back in past the moored ships.",
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

@@ -7,7 +7,7 @@ extends Node
 ##   XDG_DATA_HOME=build/creations/cup_pages tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/cup_pages_test.tscn
 
 const CLASSIC_IDS := ["baseplate", "axle", "gearbox", "keystone", "legends", "gravel", "hangar", "corkscrew", "sprocket", "flywheel", "chicane", "turbo"]
-const WORLD_IDS := ["farm", "island", "alpine", "canyon", "jungle", "city", "sky"]
+const WORLD_IDS := ["farm", "island", "alpine", "harbour", "canyon", "jungle", "city", "sky"]
 
 var failures := 0
 var host: Node
@@ -117,7 +117,7 @@ func _ready() -> void:
 func _split() -> void:
 	print("-- Pages from the cups file")
 	check(GrandPrix.cups_on("classic").map(func(c): return c.id) == CLASSIC_IDS, "Classic has the first twelve cups in order")
-	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other seven in order")
+	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other eight in order")
 
 
 func _most_on_a_page() -> void:

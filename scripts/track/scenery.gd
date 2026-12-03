@@ -62,7 +62,7 @@ const SKY_ISLANDS := 40
 const SKY_CLOUDS := 40
 ## How far the shore is past the furthest road on the sea's side, how wide
 ## the beach is, and how far out the sea goes.
-const SHORE := 55.0
+const SHORE_GAP := 55.0
 const BEACH := 16.0
 const SEA_OUT := 900.0
 ## On an island the sea comes in ISLAND_SHORE past the kerbs, past the
@@ -138,6 +138,10 @@ const PAINT_GRAIN := {
 ## for plants that aren't solid, like corn (the runoff if it's left out).
 ## "lantern_posts" swaps the lamp posts for wooden ones with lanterns, and
 ## "lamp_every" sets how far apart they stand.
+## "sea_side" (0 south, 1 north, 2 east, 3 west) and "shore" (metres past the
+## road, SHORE_GAP if it's left out) say where a sea theme's sea is, instead of
+## picking a side from the course's name. "beach_colour" is the colour of the
+## strip along it. "dock_lamps" swaps the lamp posts for dark dock ones.
 ## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
 ## "litter" draws the ground as a jungle floor with fallen leaves and bare
 ## dirt. It's only a look, the grip stays the floor's.
@@ -524,6 +528,34 @@ const THEMES := {
 		"fillers": {"corn": 5, "broadleaf": 1, "hay": 2, "fence": 3, "bush": 1, "scarecrow": 1, "tractor": 1},
 		"filler_reach": 50.0, "jump_hay": true, "lantern_posts": true, "lamp_every": 32.0,
 		"undergrowth": {"corn": 1}, "undergrowth_from": 3.0, "undergrowth_max": 500,
+	},
+	"harbour_docks": {
+		"ground": "#8c8a84", "curbs": ["#d8261c", "#f2f3f2"], "wall": "#23405f",
+		"sky": ["#4f9ad8", "#eef0ec"], "sea": true, "sea_side": 3, "beach_colour": "#a9a7a0",
+		"landmarks": ["crane", "market_stalls", "containers", "tanks"],
+		"fillers": {"containers": 3, "pallets": 2, "market_stalls": 1, "tanks": 1, "beach_hut": 1, "rocks": 1},
+		"dock_lamps": true, "lamp_every": 28.0,
+	},
+	"harbour_yard": {
+		"ground": "#9a9894", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#4a4f55",
+		"sky": ["#5a9ad2", "#e8ecee"], "sea": true, "sea_side": 3, "shore": 24.0, "beach_colour": "#a9a7a0",
+		"landmarks": ["container_ship", "containers", "tanks", "factory"],
+		"fillers": {"containers": 6, "pallets": 2, "tanks": 1, "factory": 1, "rocks": 1},
+		"dock_lamps": true, "lamp_every": 28.0,
+	},
+	"harbour_quay": {
+		"ground": "#8a8680", "curbs": ["#0d69ab", "#f2f3f2"], "wall": "#0d69ab",
+		"sky": ["#4f9ad8", "#f0eee8"], "sea": true, "sea_side": 1, "shore": 26.0, "beach_colour": "#a9a7a0",
+		"landmarks": ["clock_tower", "factory", "crane", "tanks"],
+		"fillers": {"containers": 3, "pallets": 2, "factory": 1, "tanks": 1, "rocks": 1},
+		"dock_lamps": true, "lamp_every": 28.0,
+	},
+	"harbour_breakwater": {
+		"ground": "#8f8b82", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#7f7b76",
+		"sky": ["#4a92d4", "#e8eef0"], "island": true, "beach_colour": "#8f8b82",
+		"landmarks": ["lighthouse", "harbour_fort", "tanks", "crane"],
+		"fillers": {"containers": 2, "pallets": 1, "tanks": 1, "rocks": 3},
+		"dock_lamps": true, "lamp_every": 28.0,
 	},
 }
 
@@ -1061,7 +1093,12 @@ func _lamp_posts() -> void:
 		if _free(post, 1.0) and not _near_other_road(post, edge - 1.0, k, 30.0):
 			_kit.begin("lamp_post", true)
 			var face := _facing_for(p - post)
-			lamps.append(Props.lantern_post(_kit, post, face) if theme.get("lantern_posts", false) else Props.lamp_post(_kit, post, face))
+			if theme.get("lantern_posts", false):
+				lamps.append(Props.lantern_post(_kit, post, face))
+			elif theme.get("dock_lamps", false):
+				lamps.append(Props.dock_lamp(_kit, post, face))
+			else:
+				lamps.append(Props.lamp_post(_kit, post, face))
 			_kit.done()
 			_pad(post, 3.5)
 			_placed.append([post, 1.0])
@@ -1186,18 +1223,20 @@ static func sea_side(path: TrackPath) -> Array:
 	for p in path.points:
 		low = low.min(Vector2(p.x, p.z))
 		high = high.max(Vector2(p.x, p.z))
-	var side := absi(hash(path.name + " sea")) % 4
+	var look := theme_named(path.theme)
+	var side: int = look.get("sea_side", absi(hash(path.name + " sea")) % 4)
+	var gap: float = look.get("shore", SHORE_GAP)
 	var wide := SEA_OUT * 2.0 + (high - low).length()
 	var middle := (low + high) * 0.5
 	match side:
 		0:
-			return [Rect2(Vector2(middle.x - wide * 0.5, high.y + SHORE), Vector2(wide, SEA_OUT)), Vector2(0, 1)]
+			return [Rect2(Vector2(middle.x - wide * 0.5, high.y + gap), Vector2(wide, SEA_OUT)), Vector2(0, 1)]
 		1:
-			return [Rect2(Vector2(middle.x - wide * 0.5, low.y - SHORE - SEA_OUT), Vector2(wide, SEA_OUT)), Vector2(0, -1)]
+			return [Rect2(Vector2(middle.x - wide * 0.5, low.y - gap - SEA_OUT), Vector2(wide, SEA_OUT)), Vector2(0, -1)]
 		2:
-			return [Rect2(Vector2(high.x + SHORE, middle.y - wide * 0.5), Vector2(SEA_OUT, wide)), Vector2(1, 0)]
+			return [Rect2(Vector2(high.x + gap, middle.y - wide * 0.5), Vector2(SEA_OUT, wide)), Vector2(1, 0)]
 		_:
-			return [Rect2(Vector2(low.x - SHORE - SEA_OUT, middle.y - wide * 0.5), Vector2(SEA_OUT, wide)), Vector2(-1, 0)]
+			return [Rect2(Vector2(low.x - gap - SEA_OUT, middle.y - wide * 0.5), Vector2(SEA_OUT, wide)), Vector2(-1, 0)]
 
 
 ## How far a spot (x, z) is inland from the shore of a sea_side(), in metres.
@@ -1256,7 +1295,8 @@ func _build_sea() -> void:
 		BEACH if _out.x > 0.0 else 0.0, BEACH if _out.y > 0.0 else 0.0,
 		BEACH if _out.x < 0.0 else 0.0, BEACH if _out.y < 0.0 else 0.0)
 	var beach_centre := beach.get_center()
-	_kit.box(Vector3(beach_centre.x, level - 0.08, beach_centre.y), Vector3(beach.size.x, 0.2, beach.size.y), Props.TAN, SceneryKit.SMOOTH, false)
+	var sand := Color(theme.get("beach_colour", Props.TAN.to_html()))
+	_kit.box(Vector3(beach_centre.x, level - 0.08, beach_centre.y), Vector3(beach.size.x, 0.2, beach.size.y), sand, SceneryKit.SMOOTH, false)
 	# Waves breaking just off the sand.
 	for k in range(-24, 25):
 		var spot: Vector2 = shore_mid + along * (k * 18.0 + _rng.randf_range(-5.0, 5.0)) + _out * _rng.randf_range(2.0, 9.0)
@@ -1599,7 +1639,7 @@ func _build_island() -> void:
 	_flat_draw(_flat_mesh(_ring_triangles(sea_outline, _shore, centre), level + 0.05), Color("#1e6fb5"), SceneryKit.WATER)
 	var inland := largest(Geometry2D.offset_polygon(_shore, -ISLAND_BEACH, Geometry2D.JOIN_ROUND))
 	if not inland.is_empty():
-		_flat_draw(_flat_mesh(_ring_triangles(_shore, inland, centre), level + 0.04), Props.TAN, SceneryKit.SMOOTH)
+		_flat_draw(_flat_mesh(_ring_triangles(_shore, inland, centre), level + 0.04), Color(theme.get("beach_colour", Props.TAN.to_html())), SceneryKit.SMOOTH)
 	# Waves breaking just off the sand, one every so often round the shore.
 	# Clipper turns the shore the same way every time, so which side is out
 	# comes from which way round it goes.

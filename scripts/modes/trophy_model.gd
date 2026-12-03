@@ -7,7 +7,8 @@ extends RefCounted
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
 ## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
-## with its posts, a turbocharger or a round hay bale with a pitchfork. The extra
+## with its posts, a turbocharger, a round hay bale with a pitchfork or a dockside crane with
+## a container on its hook. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -22,7 +23,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -139,6 +140,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_turbo(add, metal)
 		"hay":
 			_hay(add, metal)
+		"crane":
+			_crane(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1231,3 +1234,22 @@ static func _hay(add: Callable, metal: Material) -> void:
 	add.call(_small(Vector3(0.22, 0.04, 0.04)), _up(TOP_AT + 0.08 + 0.93, 0.36), metal)
 	for x in [-0.09, 0.0, 0.09]:
 		add.call(_small(Vector3(0.03, 0.2, 0.03)), _up(TOP_AT + 0.08 + 1.04, 0.36 + x), metal)
+
+
+## A dockside gantry crane facing the front: four legs and a beam across the
+## top, a boom reaching out to one side, a cab on the beam and a container
+## hanging under it on cables, on a base.
+static func _crane(add: Callable, metal: Material) -> void:
+	var floor_y := TOP_AT + 0.08
+	add.call(_brick(Vector3(0.96, 0.08, 0.5)), _up(TOP_AT + 0.04), metal)
+	for x in [-0.4, 0.4]:
+		for z in [-0.14, 0.14]:
+			add.call(_small(Vector3(0.07, 1.0, 0.07)), _up(floor_y + 0.5, x, z), metal)
+		add.call(_small(Vector3(0.05, 0.05, 0.28)), _up(floor_y + 0.4, x, 0.0), metal)
+	add.call(_brick(Vector3(1.0, 0.09, 0.34)), _up(floor_y + 1.0), metal)
+	for z in [-0.1, 0.1]:
+		add.call(_small(Vector3(0.34, 0.05, 0.05)), Transform3D(Basis(Vector3.BACK, 0.18), Vector3(0.62, floor_y + 1.1, z)), metal)
+	add.call(_brick(Vector3(0.22, 0.14, 0.18)), _up(floor_y + 1.09, -0.25, 0.0), metal)
+	for x in [-0.08, 0.08]:
+		add.call(_small(Vector3(0.012, 0.54, 0.012)), _up(floor_y + 0.72, x, 0.0), metal)
+	add.call(_brick(Vector3(0.3, 0.15, 0.14)), _up(floor_y + 0.49), metal)

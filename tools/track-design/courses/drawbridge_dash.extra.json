@@ -1,0 +1,16 @@
+{
+	"landmarks": [
+		{"prop": "drawbridge_towers", "at": [73.0, -14.0], "facing": 2, "angle": 180},
+		{"prop": "gantry_crane", "at": [0.0, 199.0], "facing": 2, "angle": 180},
+		{"prop": "gantry_crane", "at": [362.0, 124.0], "facing": 2, "angle": 159, "scale": 1.5},
+		{"prop": "container_ship", "at": [200.0, -201.0], "facing": 1, "angle": 90},
+		{"prop": "container_ship", "at": [360.0, -216.0], "facing": 1, "angle": 90},
+		{"prop": "boats", "at": [36.0, 89.0], "facing": 2, "angle": 180},
+		{"prop": "clock_tower", "at": [42.0, -76.0], "facing": 2, "angle": 180},
+		{"prop": "factory", "at": [175.0, 264.0], "facing": 2, "angle": 180},
+		{"prop": "tanks", "at": [215.0, 294.0], "facing": 2, "angle": 180},
+		{"prop": "factory", "at": [190.0, 104.0], "facing": 1, "angle": 90},
+		{"prop": "crane", "at": [-60.0, 104.0], "facing": 1, "angle": 90}
+	],
+	"paint": {"cell": 8.0, "runs": [[-18, 17, 3, "water"], [-17, 17, 3, "water"], [-16, 17, 3, "water"], [-15, 17, 3, "water"], [-14, 17, 3, "water"], [-13, 17, 3, "water"], [-12, 17, 3, "water"], [-11, 17, 3, "water"], [-10, 17, 3, "water"], [-9, 17, 3, "water"], [-8, 17, 3, "water"], [-7, 17, 3, "water"], [-6, 17, 3, "water"], [-5, 17, 3, "water"], [-4, 17, 3, "water"], [-3, 17, 3, "water"], [-2, 17, 3, "water"], [-1, 17, 3, "water"], [0, 4, 3, "water"], [0, 11, 9, "water"], [1, 4, 3, "water"], [1, 11, 9, "water"], [2, 3, 4, "water"], [2, 11, 8, "water"], [3, 3, 3, "water"], [4, 3, 3, "water"], [5, 2, 5, "water"], [6, 3, 4, "water"], [7, 3, 4, "water"], [8, 3, 4, "water"], [9, 4, 1, "water"]]}
+}
