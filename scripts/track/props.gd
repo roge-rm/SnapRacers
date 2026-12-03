@@ -71,6 +71,7 @@ const ROOM := {
 	"hot_air_balloon": 5.0, "airship": 14.0, "falls_isle": 16.0, "rainbow": 17.0, "weather_vane": 7.0,
 	"windmill_isle": 9.0, "sky_lighthouse": 8.0, "sky_dock": 14.0, "sky_isle": 6.0, "cloud_puff": 6.0,
 	"condors": 6.0, "cranberry_bog": 12.0, "wombats": 2.4,
+	"rheas": 2.6, "kiwis": 2.0, "cobnut_tree": 2.6, "snowmobiles": 3.2,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -335,6 +336,10 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"condors": condors(kit, at_grid, rng)
 		"cranberry_bog": cranberry_bog(kit, at_grid, facing, rng)
 		"wombats": wombats(kit, at_grid, rng)
+		"rheas": rheas(kit, at_grid, rng)
+		"kiwis": kiwis(kit, at_grid, rng)
+		"cobnut_tree": cobnut_tree(kit, at_grid, rng)
+		"snowmobiles": snowmobiles(kit, at_grid, facing, rng)
 		"grandstand": grandstand(kit, at_grid, 24.0, facing, rng)
 		"pit_building": pit_building(kit, at_grid, 24.0, facing)
 		"billboard": billboard(kit, at_grid, facing, [RED, BLUE, YELLOW, GREEN, WHITE][rng.randi() % 5])
@@ -2933,3 +2938,129 @@ static func _wombat(kit: SceneryKit, spot: Vector3, face: Basis, rng: RandomNumb
 	for x in [-0.14, 0.14]:
 		kit.turned_box(head + face * Vector3(x, 0.08, 0.17), Vector3(0.04, 0.04, 0.03), face, BLACK)
 		kit.turned_cylinder(head + face * Vector3(x * 1.2, 0.2, -0.02), 0.07, 0.04, face * Basis(Vector3.RIGHT, PI * 0.5), coat.darkened(0.1))
+
+
+# The Flywheel Cup.
+
+const RHEA := Color("#8c8478")
+const KIWI := Color("#6e5438")
+const HAZEL := Color("#5c8a3a")
+const COBNUT := Color("#b0864f")
+
+
+## Two or three rheas out on the pampas: big grey brown flightless birds on
+## long legs, with a long neck, a small head and a shaggy round body.
+static func rheas(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var count := 2 + own.randi() % 2
+	var turn := own.randf() * TAU
+	for k in count:
+		var a := turn + TAU * (k + own.randf_range(-0.15, 0.15)) / count
+		var spot := at + Vector3(cos(a), 0.0, sin(a)) * own.randf_range(1.0, 1.8)
+		_rhea(kit, spot, Basis(Vector3.UP, own.randf() * TAU), own)
+
+
+## One rhea facing +Z in `face`, standing up or pecking at the grass.
+static func _rhea(kit: SceneryKit, spot: Vector3, face: Basis, rng: RandomNumberGenerator) -> void:
+	var coat: Color = [RHEA, RHEA.darkened(0.12), Color("#a39a8a")][rng.randi() % 3]
+	var pecking := rng.randf() < 0.35
+	for x in [-0.12, 0.12]:
+		kit.turned_box(spot + face * Vector3(x, 0.45, 0.0), Vector3(0.08, 0.9, 0.08), face, DARK_TAN)
+		kit.turned_box(spot + face * Vector3(x, 0.03, 0.08), Vector3(0.12, 0.06, 0.24), face, DARK_TAN)
+	var body := spot + face * Vector3(0.0, 1.15, -0.05)
+	kit.ball(body, Vector3(0.7, 0.6, 0.95), face, coat)
+	# Shaggy wing feathers hanging down each side and over the tail.
+	for x in [-0.3, 0.3]:
+		kit.turned_box(body + face * Vector3(x, -0.12, -0.1), Vector3(0.1, 0.4, 0.6), face * Basis(Vector3.RIGHT, -0.2), coat.lightened(0.1))
+	kit.turned_box(body + face * Vector3(0.0, -0.05, -0.45), Vector3(0.4, 0.35, 0.16), face, coat.lightened(0.1))
+	# The neck goes up from the front of the body, or down to the grass.
+	var tilt := 2.2 if pecking else 0.3
+	var neck := face * Basis(Vector3.RIGHT, tilt)
+	var base := body + face * Vector3(0.0, 0.15, 0.35)
+	var top := base + neck * Vector3(0.0, 0.7, 0.0)
+	kit.turned_box(base + neck * Vector3(0.0, 0.35, 0.0), Vector3(0.14, 0.7, 0.14), neck, coat.darkened(0.15))
+	kit.turned_box(top, Vector3(0.18, 0.16, 0.24), face, coat.darkened(0.25))
+	kit.turned_box(top + face * Vector3(0.0, -0.02, 0.17), Vector3(0.08, 0.06, 0.14), face, DARK_TAN)
+	for x in [-0.09, 0.09]:
+		kit.turned_box(top + face * Vector3(x, 0.03, 0.05), Vector3(0.02, 0.04, 0.04), face, BLACK)
+
+
+## Two or three kiwis poking about under a fern: round brown birds with no
+## wings to see, short legs and a long thin beak.
+static func kiwis(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	fern(kit, at + Vector3(0.0, 0.0, -0.9), own)
+	var count := 2 + own.randi() % 2
+	for k in count:
+		var spot := at + Vector3(own.randf_range(-1.0, 1.0), 0.0, own.randf_range(0.0, 1.2))
+		_kiwi(kit, spot, Basis(Vector3.UP, own.randf() * TAU), own)
+
+
+## One kiwi facing +Z in `turn`.
+static func _kiwi(kit: SceneryKit, spot: Vector3, turn: Basis, rng: RandomNumberGenerator) -> void:
+	# Bigger than life, like the karts, so it shows from the road.
+	var face := turn.scaled(Vector3.ONE * 1.6)
+	var coat: Color = [KIWI, KIWI.darkened(0.1), Color("#7d6448")][rng.randi() % 3]
+	for x in [-0.08, 0.08]:
+		kit.turned_box(spot + face * Vector3(x, 0.07, 0.02), Vector3(0.05, 0.14, 0.05), face, DARK_TAN)
+		kit.turned_box(spot + face * Vector3(x, 0.015, 0.06), Vector3(0.08, 0.03, 0.12), face, DARK_TAN)
+	kit.ball(spot + face * Vector3(0.0, 0.3, 0.0), Vector3(0.42, 0.36, 0.5), face, coat)
+	var head := spot + face * Vector3(0.0, 0.38, 0.24)
+	kit.ball(head, Vector3(0.18, 0.16, 0.18), face, coat.darkened(0.1))
+	var beak := face * Basis(Vector3.RIGHT, 0.5)
+	kit.turned_box(head + beak * Vector3(0.0, -0.02, 0.2), Vector3(0.03, 0.03, 0.3), beak, TAN)
+	for x in [-0.08, 0.08]:
+		kit.turned_box(head + face * Vector3(x, 0.03, 0.04), Vector3(0.02, 0.03, 0.03), face, BLACK)
+
+
+## A cobnut tree: a hazel grown as a few thin trunks from one root, with a
+## round bushy crown and clusters of nuts in their frilly green husks.
+static func cobnut_tree(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	kit.box(at, Vector3(0.6, 0.6, 0.6), BROWN, SceneryKit.BRICK, true)
+	var turn := rng.randf() * TAU
+	for k in 3:
+		var a := turn + TAU * k / 3.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var lean := Basis(out.cross(Vector3.UP).normalized(), -0.3)
+		kit.turned_cylinder(at + Vector3.UP * 1.4 + out * 0.3, 0.13, 2.2, lean, BROWN, SceneryKit.BRICK)
+	var size := 3.2 + rng.randf() * 0.8
+	kit.box(at + Vector3.UP * 2.3, Vector3(size * 0.85, 0.9, size * 0.85), HAZEL.darkened(0.1), SceneryKit.BRICK, false)
+	kit.box(at + Vector3.UP * 3.2, Vector3(size, 1.1, size), HAZEL, SceneryKit.BRICK, false)
+	kit.box(at + Vector3.UP * 4.3, Vector3(size * 0.6, 0.8, size * 0.6), HAZEL.lightened(0.1), SceneryKit.BRICK, false)
+	# Bunches of nuts hang round the sides, each a frilly green husk over
+	# three brown nuts.
+	for k in 10:
+		var side := rng.randi() % 4
+		var across := rng.randf_range(-0.4, 0.4) * size
+		var low := k % 2 == 0
+		var reach := (size * (0.425 if low else 0.5)) + 0.15
+		var flat := Vector3(reach, 0.0, across) if side % 2 == 0 else Vector3(across, 0.0, reach)
+		if side >= 2:
+			flat = -flat
+		var spot := at + flat + Vector3.UP * (2.5 if low else 3.4)
+		kit.box(spot, Vector3(0.45, 0.25, 0.45), LIME, SceneryKit.SMOOTH, false)
+		for n in 3:
+			var a := TAU * n / 3.0
+			kit.box(spot + Vector3(cos(a) * 0.12, -0.22, sin(a) * 0.12), Vector3(0.18, 0.22, 0.18), COBNUT, SceneryKit.SMOOTH, false)
+
+
+## Two snowmobiles parked on a square of packed snow: a bright body with a
+## windscreen, a black seat, two skis out front and the track underneath.
+static func snowmobiles(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	_box(kit, at, Vector3(0.0, -0.1, 0.0), Vector3(4.6, 0.2, 4.0), facing, WHITE, SceneryKit.SMOOTH)
+	var colours := [RED, YELLOW, BLUE, Color("#2a8a3a"), ORANGE]
+	var first := rng.randi() % colours.size()
+	for k in 2:
+		var x := -1.1 + k * 2.2
+		var body: Color = colours[(first + k * 2) % colours.size()]
+		_box(kit, at, Vector3(x, 0.05, -0.4), Vector3(0.8, 0.35, 2.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.4, -0.1), Vector3(1.0, 0.45, 2.2), facing, body, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.85, 0.65), Vector3(0.9, 0.15, 0.7), facing, body.darkened(0.15), SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 1.0, 0.35), Vector3(0.8, 0.4, 0.08), facing, GLASS, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.85, -0.55), Vector3(0.6, 0.2, 1.0), facing, BLACK, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 1.05, 0.25), Vector3(0.9, 0.06, 0.06), facing, BLACK, SceneryKit.SMOOTH, false)
+		for side in [-0.4, 0.4]:
+			_box(kit, at, Vector3(x + side, 0.0, 1.2), Vector3(0.14, 0.06, 1.0), facing, BLACK, SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(x + side, 0.1, 1.2), Vector3(0.06, 0.3, 0.06), facing, DARK_GREY, SceneryKit.SMOOTH, false)

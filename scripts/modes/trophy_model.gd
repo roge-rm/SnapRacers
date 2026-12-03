@@ -6,12 +6,13 @@ extends RefCounted
 ## own top: a two handled cup, a wheel, a gear, an arch, a chequered flag,
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
-## balloon or a sprocket with its chain. The extra tops, which only the cup editor offers, are a steering
-## wheel, a tire, a star, a crown, a rocket, a snowflake, a summit with a
-## flag, a wrench, a lidded cup with tall handles, a racing helmet, a little
-## kart, an anchor, a lighthouse, a sailboat, a penguin, a dinosaur, a pine
-## tree, a mushroom, a heart, a sun, a crescent moon with a star, a rainbow, a
-## traffic cone, a stopwatch, a gem and a bell.
+## balloon, a sprocket with its chain or a flywheel on its shaft. The extra
+## tops, which only the cup editor offers, are a steering wheel, a tire, a
+## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
+## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
+## lighthouse, a sailboat, a penguin, a dinosaur, a pine tree, a mushroom, a
+## heart, a sun, a crescent moon with a star, a rainbow, a traffic cone, a
+## stopwatch, a gem and a bell.
 ##
 ## It comes in plain light grey, for a cup you haven't won yet, or in gold,
 ## silver or bronze for your best finish. The plinth keeps its colours either
@@ -20,7 +21,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -129,6 +130,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_balloon(add, metal)
 		"sprocket":
 			_sprocket(add, metal)
+		"flywheel":
+			_flywheel(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1146,3 +1149,27 @@ static func _sprocket(add: Callable, metal: Material) -> void:
 		var at := Vector3(cos(a) * 0.5, TOP_AT + middle.y + sin(a) * 0.5, 0.0)
 		var size := Vector3(0.06, 0.11, 0.1 if k % 2 == 0 else 0.16)
 		add.call(_small(size), Transform3D(Basis(Vector3.BACK, a), at), metal)
+
+
+## A flywheel standing up facing the front: a heavy rim on six spokes round
+## a hub, its shaft through the middle, sitting in a cradle on a base.
+static func _flywheel(add: Callable, metal: Material) -> void:
+	var middle := TOP_AT + 0.6
+	var turned := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, middle, 0.0))
+	var rim := PackedVector2Array([
+		Vector2(0.37, -0.1), Vector2(0.48, -0.1), Vector2(0.5, -0.08), Vector2(0.5, 0.08),
+		Vector2(0.48, 0.1), Vector2(0.37, 0.1),
+	])
+	add.call(MeshKit.lathe(rim, 40), turned, metal)
+	for k in 6:
+		var a := TAU * k / 6.0
+		var at := Vector3(sin(a) * 0.245, middle + cos(a) * 0.245, 0.0)
+		add.call(_small(Vector3(0.07, 0.29, 0.07)), Transform3D(Basis(Vector3.BACK, -a), at), metal)
+	add.call(MeshKit.rounded_cylinder(0.12, 0.26, 0.02, 24), turned, metal)
+	add.call(MeshKit.rounded_cylinder(0.05, 0.5, 0.01, 12), turned, metal)
+	for z in [-0.25, 0.25]:
+		add.call(MeshKit.rounded_cylinder(0.07, 0.05, 0.01, 16), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, middle, z)), metal)
+	# The cradle: a base with a block each side of the rim's bottom.
+	add.call(_brick(Vector3(0.6, 0.08, 0.36)), _up(TOP_AT + 0.04), metal)
+	for x in [-0.2, 0.2]:
+		add.call(_brick(Vector3(0.14, 0.16, 0.3)), _up(TOP_AT + 0.16, x), metal)

@@ -72,6 +72,10 @@ INFO = {
  "cranberry_corners": ("New Jersey Motorsports Park kart track, Millville, New Jersey, USA", "Flowing bends through the pines and past the bogs."),
  "strawberry_straight": ("Mobility Resort Motegi, North Short Course, Motegi, Tochigi, Japan", "A long straight down one side, then back up through the twisty middle."),
  "wombat_wiggle": ("Eastern Creek International Karting Raceway, Sydney, New South Wales, Australia", "Two long straights joined by little wiggles past the quarry."),
+ "gaucho_gallop": ("Kartódromo de Tarumã, Viamão, Rio Grande do Sul, Brazil", "A big fast loop round the outside, with a V of bends tucked in the middle."),
+ "kiwi_climb": ("Kartsport Wellington, Kaitoke, Upper Hutt, New Zealand", "Up and down the hills, with a quick zigzag in the middle."),
+ "cobnut_copse": ("Buckmore Park Kart Circuit, Chatham, Kent, UK", "Through the orchards and down to the hairpin at the bottom."),
+ "snowshoe_sweep": ("Mosport Karting Centre, Bowmanville, Ontario, Canada", "A long lap in the snow, out along the hill and back down the straights."),
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

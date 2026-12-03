@@ -10,6 +10,7 @@
 		{ "id": "hangar", "page": "classic", "name": "Hangar Cup", "tracks": ["neon_nights", "hairpin_hall", "bohemian_bends", "spark_deck"], "music": "race_indoor", "colour": "#e04da0", "trophy": { "top": "bolt" } },
 		{ "id": "corkscrew", "page": "classic", "name": "Corkscrew Cup", "tracks": ["serpent_summit", "lakeshore_plunge", "red_rocket", "twister_pines"], "music": "race_coaster", "colour": "#12a5a5", "trophy": { "top": "spiral" } },
 		{ "id": "sprocket", "page": "classic", "name": "Sprocket Cup", "tracks": ["condor_coast", "cranberry_corners", "strawberry_straight", "wombat_wiggle"], "music": "race_sprocket", "colour": "#a58ce8", "trophy": { "top": "sprocket" } },
+		{ "id": "flywheel", "page": "classic", "name": "Flywheel Cup", "tracks": ["gaucho_gallop", "kiwi_climb", "cobnut_copse", "snowshoe_sweep"], "music": "race_flywheel", "colour": "#4f6d8f", "trophy": { "top": "flywheel" } },
 		{ "id": "island", "page": "world", "name": "Island Cup", "tracks": ["windsurf_way", "coral_cove", "blue_lagoon", "penguin_point"], "music": "race_beach", "colour": "#e8a33c", "trophy": { "top": "palm" } },
 		{ "id": "alpine", "page": "world", "name": "Alpine Cup", "tracks": ["cowbell_meadow", "gondola_gorge", "slalom_slopes", "summit_switchback"], "music": "race_alpine", "colour": "#f2f3f2", "trophy": { "top": "cable_car" } },
 		{ "id": "canyon", "page": "world", "name": "Canyon Cup", "tracks": ["cactus_canyon", "rattlesnake_ridge", "mirage_mesa", "gold_rush_gulch"], "music": "race_canyon", "colour": "#a0452e", "trophy": { "top": "cactus" } },

@@ -27,7 +27,7 @@ Which real circuit each course was traced from, and what's known about its hills
 | launchpad_loop | Orlando Kart Center | no figure; under 1 m in USGS NED (my reading, flat) | no data | a pond 50 m west, a long pond 155 m north, a canal 190 m north west |
 | magma_mile | Circuito Internazionale Napoli, Sarno | no figure; about 2 m in EU-DEM (my reading, flat), north east corner highest | no data | only a ditch 250 m south |
 | castle_keep | New Castle Motorsports Park | "a little bit of undulation" (review); about 2 m in USGS NED (my reading), north part highest | no data for the road course | a pond 20 m north west, more ponds and a basin 160 m away |
-| the other 39 | not researched | | | |
+| the other 43 | not researched | | | |
 
 ## All 56 courses, in cup order
 
@@ -605,3 +605,19 @@ No course came out as "unknown". picks.json has a way for every course.
 ### wombat_wiggle: Eastern Creek International Karting Raceway, Sydney, New South Wales (OSM way 174297545)
 - Way: a closed loop of about 1030 m in a box about 325 by 220 m. There's a shorter second loop (174297549), not used. Not researched further.
 - Elevation: the real ground under the road rises and falls about 8 m in GLO-30 (my reading through dem.py).
+
+### gaucho_gallop: Kartódromo de Tarumã, Viamão, Rio Grande do Sul, Brazil (OSM way 260695371)
+- Way: a closed loop of about 1000 m in a box about 235 by 120 m. Not researched further.
+- Elevation: the real ground under the road rises and falls about 3 m in GLO-30 (my reading through dem.py).
+
+### kiwi_climb: Kartsport Wellington, Kaitoke, Upper Hutt, New Zealand (OSM way 101181837)
+- Way: a closed loop of about 795 m in a box about 130 by 250 m. Not researched further.
+- Elevation: the real ground under the road rises and falls about 14 m in GLO-30 (my reading through dem.py).
+
+### cobnut_copse: Buckmore Park Kart Circuit, Chatham, Kent, UK (OSM way 92128535)
+- Way: a closed loop of about 855 m in a box about 230 by 180 m. The map also has short link ways for the club's shorter layouts, left out. Not researched further.
+- Elevation: the real ground under the road rises and falls about 18 m in GLO-30 (my reading through dem.py).
+
+### snowshoe_sweep: Mosport Karting Centre, Bowmanville, Ontario, Canada (OSM way 366375913)
+- Way: a closed loop of about 1390 m in a box about 270 by 245 m. Its legs run closer than the tracer keeps road apart, so spread.py pushed them apart to 38 m before tracing, and the small kinks at the north east end are smoothed out (28 m off the real line at worst). Not researched further.
+- Elevation: the real ground under the road rises and falls about 8.5 m in GLO-30 (my reading through dem.py). dem.py asks for a ramp at 1172 to 1200 m, where the road sits up to 1.7 m above the real ground through the hairpin. That's the road's smoothed bed across the hairpin, so the road's level is left as it is.
