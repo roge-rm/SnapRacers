@@ -2323,8 +2323,12 @@ func _lava_pits() -> void:
 		var pit: Array = terrain.pits[n]
 		var basis := Basis.looking_at(pit[1], Vector3.UP)
 		var at: Vector3 = pit[0] + Vector3.UP * 0.1
-		_kit.turned_box(at, Vector3(pit[2] + 2.0, 0.08, 1.4), basis, Props.BLACK, SceneryKit.SMOOTH)
-		_kit.turned_box(at + Vector3.UP * 0.02, Vector3(pit[2], 0.08, 1.4), basis, Props.LAVA, SceneryKit.GLOW)
+		_kit.turned_box(at, Vector3(pit[2] + 5.0, 0.08, 1.4), basis, Props.BLACK, SceneryKit.SMOOTH)
+		_kit.turned_box(at + Vector3.UP * 0.02, Vector3(pit[2] + 3.0, 0.08, 1.4), basis, Props.LAVA, SceneryKit.GLOW)
+		# A jet of lava at one edge, to be seen from the road.
+		if n % 3 == 0:
+			var edge: Vector3 = basis.x * (pit[2] * 0.5 + 1.5) * (1.0 if n % 6 == 0 else -1.0)
+			_kit.box(pit[0] + edge, Vector3(0.8, 12.0, 0.8), Props.LAVA, SceneryKit.GLOW, false)
 		if n % 4 == 0:
 			lamp_colours[lamps.size()] = GLOW_LIGHT.lava
 			lamps.append(at + Vector3.UP * PAINT_LAMP_HEIGHT)

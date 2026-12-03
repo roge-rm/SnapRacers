@@ -3937,11 +3937,17 @@ static func fair_lamp(kit: SceneryKit, at: Vector3, facing: int) -> Vector3:
 ## Smoke over `at`: `count` grey puffs, each rising and sinking on its own,
 ## one above the other. Nothing here is solid.
 static func _smoke(kit: SceneryKit, at: Vector3, size: float, count: int) -> void:
+	var rise := 0.0
+	var last := 0.0
 	for k in count:
-		var up := size * (0.5 + k * 0.5)
-		var puff := size * (0.7 + k * 0.2)
-		kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * up), {"bob": size * 0.3, "rate": 0.5 + k * 0.1})
-		kit.ball(at + Vector3(k * 0.2 * size, up, 0.0), Vector3(puff, puff * 0.8, puff), Basis.IDENTITY, Color("#8f8c89").lightened(0.06 * k), SceneryKit.PLAIN)
+		var puff := size * (0.55 + k * 0.3)
+		# The first sits on `at` and each overlaps the one below.
+		rise += puff * 0.5 if k == 0 else (last + puff) * 0.4
+		last = puff
+		var grey := 0.4 + 0.1 * k / maxf(count - 1.0, 1.0)
+		var centre := at + Vector3(k * 0.1 * size, rise, 0.0)
+		kit.begin_mover(Transform3D(Basis.IDENTITY, centre), {"bob": size * 0.06, "rate": 0.5 + k * 0.1})
+		kit.ball(centre, Vector3(puff, puff * 0.85, puff), Basis.IDENTITY, Color(grey, grey, grey * 1.02), SceneryKit.GLOW)
 		kit.end_mover()
 
 
@@ -3959,7 +3965,7 @@ static func _column(kit: SceneryKit, at: Vector3, radius: float, height: float, 
 static func basalt_columns(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
 	var own := RandomNumberGenerator.new()
 	own.seed = rng.randi()
-	var greys := [Color("#555961"), Color("#656a73"), Color("#4a4e56"), Color("#737882")]
+	var greys := [Color("#656971"), Color("#757a83"), Color("#5a5e66"), Color("#838892")]
 	for k in 7:
 		var out := Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 6.0), 0.0, sin(TAU * k / 6.0)) * 1.55
 		var h := own.randf_range(4.0, 5.5) if k == 0 else own.randf_range(1.2, 4.2)
@@ -3983,9 +3989,9 @@ static func smoking_vent(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerato
 static func obsidian(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
 	var own := RandomNumberGenerator.new()
 	own.seed = rng.randi()
-	kit.box(at, Vector3(2.4, 0.7, 2.0), Color("#22252f"), SceneryKit.SMOOTH, true)
+	kit.box(at, Vector3(2.4, 0.7, 2.0), Color("#333745"), SceneryKit.SMOOTH, true)
 	for k in 5:
 		var a := TAU * k / 5.0 + own.randf()
 		var h := own.randf_range(1.2, 2.6)
 		var lean := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, own.randf_range(-0.3, 0.3))
-		kit.turned_cone(at + Vector3(cos(a), 0.0, sin(a)) * 0.7 + Vector3.UP * (0.5 + h * 0.5), own.randf_range(0.5, 0.9), h, lean, Color("#1b1e2a").lightened(0.06 * (k % 3)), SceneryKit.SMOOTH)
+		kit.turned_cone(at + Vector3(cos(a), 0.0, sin(a)) * 0.7 + Vector3.UP * (0.5 + h * 0.5), own.randf_range(0.5, 0.9), h, lean, Color("#2b2f40").lightened(0.06 * (k % 3)), SceneryKit.SMOOTH)

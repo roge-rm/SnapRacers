@@ -1,6 +1,6 @@
 extends Node3D
 
-## Close-ups of the Volcano Cup's props on ash at dusk, then the vent and the lava again at night. It needs a
+## Close-ups of the Volcano Cup's props on ash by day, then the vent and the lava again at night. It needs a
 ## screen, and saves in the folder after `--` (build/shots if left out).
 ##   DISPLAY=:0 tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . res://tools/shots/fair_shots.tscn -- /srv/downloads/temp/debug/snapracers/cups-2/volcano
 
@@ -16,7 +16,7 @@ func _ready() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(Vector2i(1280, 720))
 	var dusk := Conditions.clear_day()
-	dusk.time = "dusk"
+	dusk.time = "day"
 	var lights := SkyAndSun.add_to(self, 120.0, Color.TRANSPARENT, ["#3f78cc", "#f6dfc4"], Color.TRANSPARENT, dusk)
 	lights.sun.shadow_enabled = true
 	var floor_mesh := MeshInstance3D.new()

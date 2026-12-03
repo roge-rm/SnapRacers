@@ -172,6 +172,8 @@ func at_spot(offset: float) -> void:
 	# Kept above the ground there, so a cutting or a hillside doesn't hide the road.
 	side.y = maxf(side.y, t.ground_height(side.x, side.z) + 4.0)
 	await with_camera(Transform3D(Basis.IDENTITY, side).looking_at(t.point_at(offset), Vector3.UP), "at_%d_side" % roundi(offset))
+	var high := t.point_at(offset - 10.0) + t.right_at(offset) * 24.0 + Vector3.UP * 16.0
+	await with_camera(Transform3D(Basis.IDENTITY, high).looking_at(t.point_at(offset + 6.0), Vector3.UP), "at_%d_high" % roundi(offset))
 
 
 func with_camera(where: Transform3D, name: String) -> void:
@@ -193,6 +195,14 @@ func overhead() -> void:
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.far = 3000.0
+	# Seen through no fog or haze.
+	var clear := Environment.new()
+	clear.background_mode = Environment.BG_COLOR
+	clear.background_color = Color("#8aa0b8")
+	clear.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	clear.ambient_light_color = Color.WHITE
+	clear.ambient_light_energy = 0.5
+	camera.environment = clear
 	# Turned so the course's long side runs across the picture.
 	var across := bounds.size.x >= bounds.size.z
 	camera.size = (maxf(bounds.size.x, bounds.size.z) if not across else bounds.size.x * 9.0 / 16.0) + 60.0

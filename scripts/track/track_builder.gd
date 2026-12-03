@@ -263,8 +263,9 @@ func _add_grass() -> void:
 	# A sky course floats, with nothing under it.
 	if _theme.get("void", false):
 		return
-	# A banked bend needs the ground shaped beside it, even on a flat course.
-	if track.has_relief() or track.has_banks():
+	# A banked bend needs the ground shaped beside it, even on a flat course, and
+	# so does a jump over a pit.
+	if track.has_relief() or track.has_banks() or (track.has_splits and _theme.get("pit", 0.0) > 0.0):
 		terrain = Terrain.new(track, Scenery.REACH + 45.0)
 		add_child(terrain)
 		return
