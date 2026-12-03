@@ -18,11 +18,18 @@ func _ready() -> void:
 	column.custom_minimum_size = Vector2(WIDTH, 0.0)
 	column.add_theme_constant_override("separation", 14)
 	add_child(column)
-	column.add_child(MenuStyle.heading("Welcome to SnapRacers"))
+	var heading := MenuStyle.heading("Welcome to SnapRacers")
+	(heading.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	# Broken by hand so the lines come out about the same length.
 	var text := Label.new()
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.text = "Build karts from bricks in the garage, then race the AI in the Grand Prix cups.\nRace a friend on the same screen or online, or make your own courses."
-	text.custom_minimum_size.x = WIDTH
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.text = "\n".join([
+		"Build karts from bricks in the garage",
+		"and race the AI in the Grand Prix cups.",
+		"Race a friend on one screen or online,",
+		"or make courses of your own to race on.",
+	])
 	column.add_child(text)
 	button = MenuStyle.button("Let's race", hide)
 	column.add_child(button)

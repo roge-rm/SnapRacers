@@ -3,7 +3,7 @@ extends Node
 ## The welcome shows the first time the main menu opens, and not again, and
 ## not when there are saves from an older version.
 ##
-##   XDG_DATA_HOME=build/creations/welcome tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/welcome_test.tscn
+##   XDG_DATA_HOME=$PWD/build/creations/welcome tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/welcome_test.tscn
 
 var failures := 0
 var host: Node
