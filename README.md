@@ -199,12 +199,12 @@ The 96 courses are mostly based on real circuits, with laps of 1.6 to 2.1 km. Th
 
 | Cup | Courses |
 |---|---|
+| Baseplate | Peach Pit, Trulli Turns, Lemon Lake, Pithead Park |
 | Sprocket | Condor Coast, Cranberry Corners, Strawberry Straight, Wombat Wiggle |
 | Gravel | Menhir Meadow, Oast Hill, Devil's Dust, Pine Hill Leap |
 | Flywheel | Gaucho Gallop, Kiwi Climb, Cobnut Copse, Snowshoe Sweep |
 | Legends | Royal Run, Dry Lagoon, Sakura Swirl, Rouge Ridge |
 | Corkscrew | Serpent Summit, Lakeshore Plunge, Red Rocket, Twister Pines |
-| Baseplate | Peach Pit, Trulli Turns, Lemon Lake, Pithead Park |
 | Axle | Delta Dash, Bucketwheel Bend, Foundry Flats, Amber Arc |
 | Chicane | Turret Twirl, Capybara Curves, Smokestack Swerve, Dumpling Dodge |
 | Turbo | Egg Tart Esses, Headframe Hustle, Mango Moonshot, Oryx Oasis |

@@ -140,6 +140,10 @@ def main():
             ids = [c["id"] for c in cups if c["page"] == page]
             slots = sorted(idx[i] for i in ids)
             order = [c["id"] for c in sorted((c for c in cups if c["page"] == page), key=lambda c: c["score"])]
+            # Baseplate starts the Classic page, whatever its score.
+            if "baseplate" in order:
+                order.remove("baseplate")
+                order.insert(0, "baseplate")
             # The Moon is the World page's finale, whatever its score.
             if "moon" in order:
                 order.remove("moon")
