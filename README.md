@@ -10,20 +10,20 @@ You can race the AI, play with a friend on a split screen or race online. There 
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/race.png" width="400" height="185" alt="Racing at Cactus Canyon in the Canyon Cup"></td>
-    <td align="center"><img src="screenshots/sky.png" width="400" height="185" alt="Weathervane Way in the Sky Cup"></td>
+    <td align="center"><img src="screenshots/race.png" width="400" height="185" alt="A bike in the pack at Drawbridge Dash in the Harbour Cup"></td>
+    <td align="center"><img src="screenshots/moon.png" width="400" height="185" alt="Bricks floating in low gravity at Rocket Rim in the Moon Cup"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/garage.png" width="400" height="185" alt="Building a kart in the garage"></td>
-    <td align="center"><img src="screenshots/driver.png" width="400" height="185" alt="Picking hair in the driver editor"></td>
+    <td align="center"><img src="screenshots/coaster.png" width="400" height="185" alt="Coming up to the loop at Rollercoaster Rush at dusk"></td>
+    <td align="center"><img src="screenshots/volcano.png" width="400" height="185" alt="Lava by the road at Basalt Bluffs in the Volcano Cup"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/night.png" width="400" height="185" alt="Lantern Lane after dark"></td>
-    <td align="center"><img src="screenshots/snow.png" width="400" height="185" alt="Snow at Frostbite Forest"></td>
+    <td align="center"><img src="screenshots/split.png" width="400" height="185" alt="Two players on a split screen under the aurora at Aurora Avenue"></td>
+    <td align="center"><img src="screenshots/garage.png" width="400" height="185" alt="A fire truck in the garage"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/cups.png" width="400" height="185" alt="The Classic cups page"></td>
-    <td align="center"><img src="screenshots/editor.png" width="400" height="185" alt="The track editor"></td>
+    <td align="center"><img src="screenshots/cups.png" width="400" height="185" alt="The World cups page"></td>
+    <td align="center"><img src="screenshots/editor.png" width="400" height="185" alt="Haybale Hustle in the track editor, with a river and hills"></td>
   </tr>
 </table>
 

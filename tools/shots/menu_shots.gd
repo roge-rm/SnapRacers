@@ -40,6 +40,9 @@ func _ready() -> void:
 	await ready_pictures()
 	await shot("menu")
 
+	# GARAGE_KART=fire_chief puts that stock kart in the garage.
+	if OS.has_environment("GARAGE_KART"):
+		Game.design = Game.stock_kart(OS.get_environment("GARAGE_KART")).duplicate_design()
 	Game.show_garage()
 	var garage: Garage = await screen_of(Garage)
 	garage.ui._show_category(2)
@@ -68,10 +71,19 @@ func _ready() -> void:
 
 	Game.show_track_editor()
 	var editor: TrackEditor = await screen_of(TrackEditor)
-	editor.load_course(Tracks.path_of("pithead_park"))
+	# EDITOR_COURSE=cascade_creek opens that course instead.
+	editor.load_course(Tracks.path_of(OS.get_environment("EDITOR_COURSE") if OS.has_environment("EDITOR_COURSE") else "pithead_park"))
 	# Wait for the editor's full course build after loading.
 	for i in 60:
 		await get_tree().process_frame
+	# EDITOR_VIEW=0.6,-35,20 moves the view closer and tips it: distance
+	# times, pitch and yaw in degrees.
+	if OS.has_environment("EDITOR_VIEW"):
+		var v := OS.get_environment("EDITOR_VIEW").split(",")
+		editor._distance *= float(v[0])
+		editor._pitch = deg_to_rad(float(v[1]))
+		editor._yaw = deg_to_rad(float(v[2]))
+		editor._place_camera()
 	await ready_pictures()
 	await shot("editor")
 	host.queue_free()
@@ -344,6 +356,9 @@ func frames(n: int) -> void:
 ## The garage idle, with its stats card open, holding a part, with a part
 ## picked out, painting, and with a controller's focus on a rail tab.
 func _garage_shots() -> void:
+	# GARAGE_KART=fire_chief puts that stock kart in the garage.
+	if OS.has_environment("GARAGE_KART"):
+		Game.design = Game.stock_kart(OS.get_environment("GARAGE_KART")).duplicate_design()
 	Game.show_garage()
 	var garage: Garage = await screen_of(Garage)
 	garage.ui._show_category(2)
