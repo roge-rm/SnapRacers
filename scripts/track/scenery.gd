@@ -106,7 +106,7 @@ const PAINT_STEP := 2.0
 ## 7 slime. Water has the sea's own surface.
 const PAINT_GRAIN := {
 	"water": [0, 3], "lava": [6, 5], "slime": [7, 5],
-	"mud": [1, 1], "gravel": [2, 2], "sand": [3, 3], "ice": [4, 4],
+	"mud": [1, 1], "gravel": [2, 2], "ash": [2, 2], "sand": [3, 3], "ice": [4, 4],
 }
 
 ## Each theme: ground colour, curb and wall colours, the sky, its landmarks
@@ -147,6 +147,9 @@ const PAINT_GRAIN := {
 ## "coaster" gives raised road rails and a chain (see TrackBuilder).
 ## "aurora" fills the night sky with slow green and violet bands (see
 ## SkyAndSun).
+## "pit" digs the ground that many metres down under the gap of a jump split's
+## jump, with lava on the floor, and a kart that falls in is reset (see
+## Terrain._dig_pits()).
 ## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
 ## "litter" draws the ground as a jungle floor with fallen leaves and bare
 ## dirt. It's only a look, the grip stays the floor's.
@@ -238,6 +241,37 @@ const THEMES := {
 		"floor": "dirt",
 		"landmarks": ["volcano", "ruins", "ruins", "lava_pool", "lava_pool"],
 		"fillers": {"rocks": 4, "lava_pool": 1, "cypress": 2, "ruins": 1},
+	},
+	"volcano_ash": {
+		"ground": "#5e5750", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#3a3634",
+		"sky": ["#5f6b82", "#e0a070"], "floor": "ash",
+		"landmarks": ["volcano", "smoking_vent", "basalt_columns", "lava_pool", "smoking_vent"],
+		"fillers": {"rocks": 3, "obsidian": 2, "basalt_columns": 2, "smoking_vent": 1, "lava_pool": 1, "ruins": 1},
+		"undergrowth": {"rocks": 2, "obsidian": 1}, "undergrowth_max": 160,
+	},
+	"volcano_bluffs": {
+		"ground": "#6a6058", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#3a3634",
+		"sky": ["#66728c", "#e8b080"], "floor": "ash", "drop": 24.0,
+		"supports": "rock", "supports_colour": "#3a3d42",
+		"landmarks": ["volcano", "basalt_columns", "smoking_vent", "lava_pool", "basalt_columns"],
+		"fillers": {"basalt_columns": 3, "rocks": 3, "obsidian": 1, "smoking_vent": 1, "lava_pool": 1},
+		"undergrowth": {"rocks": 2, "basalt_columns": 1}, "undergrowth_max": 160,
+	},
+	"volcano_caldera": {
+		"ground": "#544d48", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#3a3634",
+		"sky": ["#2a2630", "#7a4a3a"], "floor": "ash",
+		"supports": "rock", "supports_colour": "#2f3237",
+		"landmarks": ["lava_pool", "ruins", "basalt_columns", "lava_pool", "volcano"],
+		"fillers": {"rocks": 3, "obsidian": 2, "basalt_columns": 2, "lava_pool": 2, "ruins": 1, "smoking_vent": 1},
+		"undergrowth": {"rocks": 2, "obsidian": 1}, "undergrowth_max": 160,
+	},
+	"volcano_night": {
+		"ground": "#665c54", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#3a3634",
+		"sky": ["#3a3446", "#e0885a"], "floor": "ash", "drop": 20.0, "pit": 9.0,
+		"supports": "rock", "supports_colour": "#3a3d42",
+		"landmarks": ["volcano", "smoking_vent", "obsidian", "basalt_columns", "lava_pool"],
+		"fillers": {"obsidian": 3, "rocks": 3, "smoking_vent": 2, "basalt_columns": 1, "lava_pool": 1},
+		"undergrowth": {"rocks": 2, "obsidian": 1}, "undergrowth_max": 160,
 	},
 	"castle": {
 		"ground": "#4b9f4a", "curbs": ["#d8261c", "#f2cd37"], "wall": "#635f61",
@@ -2254,7 +2288,7 @@ func _sky_islands() -> void:
 ## Something nasty in the gap of every jump: lava by the volcano, and water
 ## everywhere else.
 func _under_jumps() -> void:
-	var lava := track.theme == "volcano"
+	var lava := track.theme.begins_with("volcano")
 	# In the snowy mountains it's a ski jump, over snow and ice.
 	var ice: bool = theme.get("peaks", false) and theme.get("floor", "") == "snow"
 	var hay: bool = theme.get("jump_hay", false)
@@ -2276,8 +2310,24 @@ func _under_jumps() -> void:
 			_kit.turned_box(at, size + Vector3(1.0, 0.0, 0.0), basis, Props.BLACK if lava else Props.TAN, SceneryKit.SMOOTH)
 			_kit.turned_box(at + Vector3.UP * 0.02, size, basis, Props.LAVA if lava else Props.WATER, SceneryKit.GLOW if lava else SceneryKit.WATER)
 		_placed.append([at, 3.0])
+	if terrain != null:
+		_lava_pits()
 	if hay:
 		_hay_jump()
+
+
+## Lava on the floor of each pit under a jump split's gap (see
+## Terrain._dig_pits()), with a glow every few metres for the night.
+func _lava_pits() -> void:
+	for n in terrain.pits.size():
+		var pit: Array = terrain.pits[n]
+		var basis := Basis.looking_at(pit[1], Vector3.UP)
+		var at: Vector3 = pit[0] + Vector3.UP * 0.1
+		_kit.turned_box(at, Vector3(pit[2] + 2.0, 0.08, 1.4), basis, Props.BLACK, SceneryKit.SMOOTH)
+		_kit.turned_box(at + Vector3.UP * 0.02, Vector3(pit[2], 0.08, 1.4), basis, Props.LAVA, SceneryKit.GLOW)
+		if n % 4 == 0:
+			lamp_colours[lamps.size()] = GLOW_LIGHT.lava
+			lamps.append(at + Vector3.UP * PAINT_LAMP_HEIGHT)
 
 
 ## A hay bale ramp: a row of round bales, two high at the lip, along each side

@@ -1,0 +1,27 @@
+{
+	"landmarks": [
+		{"prop": "volcano", "at": [79.5, 46.0], "facing": 2, "angle": 195},
+		{"prop": "grandstand", "at": [30.0, -17.5], "facing": 1, "angle": 90},
+		{"prop": "pit_building", "at": [61.0, -23.5], "facing": 3, "angle": 225},
+		{"prop": "basalt_columns", "at": [-81.5, -104.0], "facing": 3, "angle": 300},
+		{"prop": "smoking_vent", "at": [-90.0, -25.5], "facing": 3, "angle": 270},
+		{"prop": "basalt_columns", "at": [-87.5, 51.5], "facing": 2, "angle": 150},
+		{"prop": "basalt_columns", "at": [-124.0, -1.5], "facing": 1, "angle": 90},
+		{"prop": "obsidian", "at": [-161.0, -88.0], "facing": 3, "angle": 270},
+		{"prop": "basalt_columns", "at": [-103.5, -158.0], "facing": 1, "angle": 120},
+		{"prop": "basalt_columns", "at": [-83.5, -215.5], "facing": 0, "angle": 345},
+		{"prop": "smoking_vent", "at": [8.5, -193.0], "facing": 2, "angle": 180},
+		{"prop": "lava_pool", "at": [108.0, -179.5], "facing": 2, "angle": 195},
+		{"prop": "obsidian", "at": [187.0, -180.0], "facing": 1, "angle": 60},
+		{"prop": "basalt_columns", "at": [172.0, -78.5], "facing": 2, "angle": 135},
+		{"prop": "smoking_vent", "at": [85.0, -128.5], "facing": 3, "angle": 225},
+		{"prop": "rocks", "at": [55.0, -127.5], "facing": 1, "angle": 90},
+		{"prop": "basalt_columns", "at": [84.0, -64.5], "facing": 1, "angle": 45},
+		{"prop": "obsidian", "at": [155.0, -33.0], "facing": 0, "angle": 15},
+		{"prop": "smoking_vent", "at": [181.5, 46.5], "facing": 3, "angle": 270},
+		{"prop": "rocks", "at": [149.5, 143.5], "facing": 2, "angle": 150},
+		{"prop": "basalt_columns", "at": [44.5, 106.5], "facing": 0, "angle": 15},
+		{"prop": "lamp_post", "at": [-14.0, -53.5], "facing": 3, "angle": 270}
+	],
+	"paint": {"cell": 8.0, "runs": [[-20, 16, 4, "lava"], [-19, 15, 5, "lava"], [-18, 15, 6, "lava"], [-17, 15, 5, "lava"], [-16, 15, 5, "lava"], [-15, 17, 1, "lava"], [-13, -5, 1, "lava"], [-12, -5, 2, "lava"], [-11, -5, 2, "lava"], [-10, -5, 2, "lava"], [-9, -5, 2, "lava"], [-8, -5, 2, "lava"], [-7, -6, 3, "lava"], [-6, -6, 3, "lava"], [-5, -6, 2, "lava"], [-4, -6, 2, "lava"], [-3, -6, 2, "lava"], [-2, -6, 2, "lava"], [-1, -6, 2, "lava"], [0, -6, 2, "lava"], [1, -6, 2, "lava"], [2, -6, 2, "lava"], [3, -6, 2, "lava"], [4, -6, 2, "lava"], [5, -7, 3, "lava"], [6, -7, 3, "lava"], [7, -7, 2, "lava"], [8, -7, 2, "lava"], [9, -7, 2, "lava"], [10, -7, 2, "lava"], [11, -7, 2, "lava"], [12, -7, 2, "lava"], [13, -8, 3, "lava"], [14, -8, 2, "lava"], [15, -8, 2, "lava"], [16, -8, 2, "lava"], [17, -8, 2, "lava"], [18, -8, 2, "lava"], [19, -8, 2, "lava"], [20, -8, 2, "lava"]]}
+}

@@ -44,7 +44,7 @@ const CLIMATE_OF := {
 	"golden_hills": "dry", "mine": "dry",
 	"gran_canaria": "beach", "sardinia": "beach", "malta": "beach", "trulli": "beach", "island": "beach",
 	"brittany": "coastal", "phillip_island": "coastal", "delta": "coastal", "kent_downs": "coastal",
-	"volcano": "volcanic",
+	"volcano": "volcanic", "volcano_ash": "volcanic", "volcano_bluffs": "volcanic", "volcano_caldera": "volcanic", "volcano_night": "volcanic",
 	"space": "space",
 	"hall_red": "indoor", "hall_green": "indoor", "hall_blue": "indoor", "hall_neon": "indoor",
 }

@@ -50,13 +50,14 @@ const LEVEL_COLOURS := [Color(0.35, 0.65, 1.0), Color(1.0, 0.55, 0.12), Color(0.
 const SMOKE := {
 	"grey": Color(0.8, 0.8, 0.78, 0.6),
 	"brown": Color(0.52, 0.4, 0.26, 0.65),
+	"ash": Color(0.3, 0.29, 0.29, 0.7),
 	"sand": Color(0.86, 0.77, 0.56, 0.6),
 	"white": Color(0.97, 0.98, 1.0, 0.8),
 	"spray": SPRAY,
 }
 const SURFACE_SMOKE := {
 	"dirt": "brown", "gravel": "brown", "mud": "brown", "grass": "brown",
-	"sand": "sand", "snow": "white", "ice": "white", "shallows": "spray",
+	"ash": "ash", "sand": "sand", "snow": "white", "ice": "white", "shallows": "spray",
 }
 
 ## One shader for every kind, so there's only the one to compile. Smoke has

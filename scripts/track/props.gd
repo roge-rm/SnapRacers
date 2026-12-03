@@ -79,6 +79,7 @@ const ROOM := {
 	"igloo": 4.0, "iceberg": 6.0, "icebreaker": 20.0, "ice_cave": 14.0,
 	"waltzer": 10.0, "teacups": 11.0, "helter_skelter": 5.0, "big_top": 12.0, "dodgems": 10.0,
 	"hoopla": 2.4, "coconut_shy": 2.4, "candyfloss_stall": 2.4, "coaster_station": 9.0, "bulb_arch": 12.0,
+	"basalt_columns": 3.0, "smoking_vent": 3.0, "obsidian": 2.4,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -241,6 +242,9 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"candyfloss_stall": candyfloss_stall(kit, at_grid, facing)
 		"coaster_station": coaster_station(kit, at_grid, facing)
 		"bulb_arch": bulb_arch(kit, at_grid, facing)
+		"basalt_columns": basalt_columns(kit, at_grid, rng)
+		"smoking_vent": smoking_vent(kit, at_grid, rng)
+		"obsidian": obsidian(kit, at_grid, rng)
 		"fence": fence(kit, at_grid, facing)
 		"house": house(kit, at_grid, facing, [WHITE, TAN, YELLOW, NOUGAT][rng.randi() % 4], [RED, DARK_GREY, BLUE, BROWN][rng.randi() % 4])
 		"cottage": house(kit, at_grid, facing, DARK_RED, DARK_GREY, true)
@@ -915,6 +919,7 @@ static func volcano(kit: SceneryKit, at: Vector3) -> void:
 		for k in 8:
 			var r := 6.0 + k * 3.8
 			kit.box(at + dir * r + Vector3.UP * (y - 3.0 - k * 3.0 + 0.1), Vector3(2.4, 3.1, 2.4), LAVA, SceneryKit.GLOW, false)
+	_smoke(kit, at + Vector3.UP * y, 6.0, 4)
 
 
 static func mountain(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
@@ -3927,3 +3932,60 @@ static func fair_lamp(kit: SceneryKit, at: Vector3, facing: int) -> Vector3:
 	_bulb_ring(kit, at, 0.45, 6.6, 6)
 	_bulb_line(kit, at + Vector3.UP * 7.6, head + Vector3.UP * 0.2, 4, 0.6)
 	return head
+
+
+## Smoke over `at`: `count` grey puffs, each rising and sinking on its own,
+## one above the other. Nothing here is solid.
+static func _smoke(kit: SceneryKit, at: Vector3, size: float, count: int) -> void:
+	for k in count:
+		var up := size * (0.5 + k * 0.5)
+		var puff := size * (0.7 + k * 0.2)
+		kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * up), {"bob": size * 0.3, "rate": 0.5 + k * 0.1})
+		kit.ball(at + Vector3(k * 0.2 * size, up, 0.0), Vector3(puff, puff * 0.8, puff), Basis.IDENTITY, Color("#8f8c89").lightened(0.06 * k), SceneryKit.PLAIN)
+		kit.end_mover()
+
+
+## A hexagonal prism of basalt, as three boxes turned 60 degrees apart. The
+## first is solid.
+static func _column(kit: SceneryKit, at: Vector3, radius: float, height: float, colour: Color, solid: bool) -> void:
+	var across := radius * sqrt(3.0)
+	kit.box(at, Vector3(radius, height, across), colour, SceneryKit.SMOOTH, solid)
+	for turn in [PI / 3.0, 2.0 * PI / 3.0]:
+		kit.turned_box(at + Vector3.UP * height * 0.5, Vector3(radius, height, across), Basis(Vector3.UP, turn), colour, SceneryKit.SMOOTH)
+
+
+## A cluster of basalt columns, one tall in the middle and six round it, each
+## a different height.
+static func basalt_columns(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var greys := [Color("#555961"), Color("#656a73"), Color("#4a4e56"), Color("#737882")]
+	for k in 7:
+		var out := Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 6.0), 0.0, sin(TAU * k / 6.0)) * 1.55
+		var h := own.randf_range(4.0, 5.5) if k == 0 else own.randf_range(1.2, 4.2)
+		_column(kit, at + out, 1.0, h, greys[own.randi() % 4], k < 3)
+
+
+## A mound of dark rock with a glowing mouth and steam rising from it.
+static func smoking_vent(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.cylinder(at, 2.4, 0.8, Color("#5a5450"), SceneryKit.BRICK, true)
+	kit.cylinder(at + Vector3.UP * 0.8, 1.6, 0.7, Color("#4a4543"), SceneryKit.BRICK)
+	kit.cylinder(at + Vector3.UP * 1.5, 0.9, 0.12, LAVA, SceneryKit.GLOW)
+	for k in 5:
+		var a := TAU * k / 5.0 + own.randf()
+		kit.box(at + Vector3(cos(a), 0.0, sin(a)) * 2.0, Vector3(0.9, own.randf_range(0.8, 1.4), 0.9), Color("#6a635f"), SceneryKit.BRICK, false)
+	_smoke(kit, at + Vector3.UP * 1.6, 1.4, 3)
+
+
+## Shiny black rocks: a few glassy shards leaning out of a low lump.
+static func obsidian(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.box(at, Vector3(2.4, 0.7, 2.0), Color("#22252f"), SceneryKit.SMOOTH, true)
+	for k in 5:
+		var a := TAU * k / 5.0 + own.randf()
+		var h := own.randf_range(1.2, 2.6)
+		var lean := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, own.randf_range(-0.3, 0.3))
+		kit.turned_cone(at + Vector3(cos(a), 0.0, sin(a)) * 0.7 + Vector3.UP * (0.5 + h * 0.5), own.randf_range(0.5, 0.9), h, lean, Color("#1b1e2a").lightened(0.06 * (k % 3)), SceneryKit.SMOOTH)

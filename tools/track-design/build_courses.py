@@ -100,6 +100,10 @@ INFO = {
  "waltzer_whirl": "Three cups like the teacups on a ride, with a wall ride round the Waltzer, a raised banked cup round the giant teacups and one long split straight to pass on.",
  "helter_skelter": "Round the outside of the helter skelter and up the spiral to the top, over the bridge across your own road and down the long drop into the hairpin.",
  "rollercoaster_rush": "Up the lift hill and round the wall ride at the top at night, then the first drop, a loop, a corkscrew and three crossings on the coaster track.",
+ "ember_esses": "A fast lap across the ash plain under the volcano, with esses along a basalt ridge, a jump over the lava river and a split where the straight way is loose ash.",
+ "basalt_bluffs": "Up the flank of the volcano on climbing hairpins, between the basalt columns and round the crater rim with nothing at the edges, then down the long open sweeper.",
+ "caldera_corkscrew": "A figure eight at night inside the caldera, lit by the lava lake, over the basalt bridge and through the corkscrew above the glow.",
+ "pumice_plunge": "Up past the pumice slopes to the summit hairpin under the smoking crater, then the big drop with a jump split over a gap in the causeway.",
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

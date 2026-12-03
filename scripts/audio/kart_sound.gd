@@ -40,7 +40,7 @@ const DRIFT_IN := 0.15
 const DRIFT_OUT := 0.3
 const WHOOSH_LEVEL := -13.0
 const DRIFT_SURFACE := {
-	"dirt": "dirt", "gravel": "dirt", "mud": "dirt", "grass": "dirt", "shallows": "water",
+	"dirt": "dirt", "gravel": "dirt", "ash": "dirt", "mud": "dirt", "grass": "dirt", "shallows": "water",
 	"snow": "snow", "ice": "snow",
 }
 

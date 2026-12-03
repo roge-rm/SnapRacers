@@ -705,6 +705,9 @@ func _physics_process(delta: float) -> void:
 		# so there it's only fallen once it's under the ground itself.
 		if fallen and builder.terrain != null and track.grounded_at(racer.offset, TrackBuilder.RAISED):
 			fallen = pos.y < builder.ground_at(pos.x, pos.z) - UNDERGROUND
+		# Down in a jump's pit it's fallen, though it's on the ground there.
+		if not fallen and below < -FALLEN and builder.terrain != null and builder.terrain.in_pit(pos.x, pos.z):
+			fallen = true
 		# Over deep water or lava however far down, it falls in and sinks or
 		# burns there instead, unless it has landed on something solid.
 		if fallen:

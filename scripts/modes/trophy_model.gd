@@ -8,7 +8,7 @@ extends RefCounted
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
 ## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
 ## with its posts, a turbocharger, a round hay bale with a pitchfork, a dockside crane with
-## a container on its hook, an igloo or a ferris wheel. The extra
+## a container on its hook, an igloo, a ferris wheel or a smoking volcano. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -23,7 +23,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo", "ferris_wheel"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo", "ferris_wheel", "volcano"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -146,6 +146,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_igloo(add, metal)
 		"ferris_wheel":
 			_ferris_wheel(add, metal)
+		"volcano":
+			_volcano(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1297,3 +1299,18 @@ static func _ferris_wheel(add: Callable, metal: Material) -> void:
 	for z in [-0.1, 0.1]:
 		for side in [-1.0, 1.0]:
 			add.call(_small(Vector3(0.04, 0.7, 0.04)), Transform3D(Basis(Vector3.BACK, side * 0.44), Vector3(side * 0.15, TOP_AT + 0.33, z)), metal)
+
+
+## A volcano: a steep cone with a crater in its top, a lava flow down the
+## front, a little smoke over it and a rim of rocks round the foot, on a base.
+static func _volcano(add: Callable, metal: Material) -> void:
+	var floor_y := TOP_AT + 0.08
+	add.call(_brick(Vector3(0.96, 0.08, 0.8)), _up(TOP_AT + 0.04), metal)
+	var cone := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.46, 0.0), Vector2(0.4, 0.14), Vector2(0.3, 0.34), Vector2(0.2, 0.56), Vector2(0.14, 0.6), Vector2(0.1, 0.52), Vector2(0.0, 0.5)])
+	add.call(MeshKit.lathe(cone, 20), _up(floor_y), metal)
+	for k in 4:
+		add.call(_small(Vector3(0.09 + k * 0.01, 0.16, 0.05)), Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(0.0, floor_y + 0.5 - k * 0.14, -0.16 - k * 0.07)), metal)
+	for k in 3:
+		add.call(MeshKit.rounded_cylinder(0.07 + k * 0.025, 0.12, 0.02, 12), _up(floor_y + 0.56 + k * 0.1, 0.03 * k, 0.0), metal)
+	for x in [-0.4, 0.34, 0.42]:
+		add.call(_small(Vector3(0.1, 0.08, 0.09)), Transform3D(Basis(Vector3.UP, x * 4.0), Vector3(x, floor_y + 0.04, 0.2 - absf(x) * 0.3)), metal)

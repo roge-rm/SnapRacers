@@ -1,0 +1,29 @@
+{
+	"time": "night",
+	"fixed_time": true,
+	"landmarks": [
+		{"prop": "volcano", "at": [105.5, 31.5], "facing": 0, "angle": 315},
+		{"prop": "grandstand", "at": [30.0, -17.0], "facing": 1, "angle": 90},
+		{"prop": "pit_building", "at": [-30.0, -35.0], "facing": 3, "angle": 270},
+		{"prop": "ruins", "at": [110.5, -112.0], "facing": 2, "angle": 195},
+		{"prop": "ruins", "at": [153.5, -138.5], "facing": 0, "angle": 15},
+		{"prop": "lava_pool", "at": [193.0, -36.0], "facing": 3, "angle": 240},
+		{"prop": "obsidian", "at": [259.5, 24.0], "facing": 1, "angle": 60},
+		{"prop": "basalt_columns", "at": [279.5, 118.0], "facing": 3, "angle": 225},
+		{"prop": "smoking_vent", "at": [368.5, 113.5], "facing": 0, "angle": 345},
+		{"prop": "lava_pool", "at": [455.0, 81.0], "facing": 1, "angle": 105},
+		{"prop": "basalt_columns", "at": [412.5, 2.0], "facing": 3, "angle": 225},
+		{"prop": "obsidian", "at": [356.0, -65.0], "facing": 0, "angle": 0},
+		{"prop": "smoking_vent", "at": [251.5, -27.5], "facing": 0, "angle": 330},
+		{"prop": "rocks", "at": [219.0, 42.5], "facing": 2, "angle": 135},
+		{"prop": "basalt_columns", "at": [119.0, 92.0], "facing": 3, "angle": 300},
+		{"prop": "lava_pool", "at": [119.5, 167.0], "facing": 1, "angle": 105},
+		{"prop": "obsidian", "at": [30.0, 220.5], "facing": 3, "angle": 300},
+		{"prop": "smoking_vent", "at": [-15.0, 292.0], "facing": 2, "angle": 165},
+		{"prop": "basalt_columns", "at": [-48.5, 230.5], "facing": 1, "angle": 120},
+		{"prop": "rocks", "at": [-28.0, 163.0], "facing": 3, "angle": 300},
+		{"prop": "lamp_post", "at": [-10.0, -74.0], "facing": 3, "angle": 285},
+		{"prop": "lamp_post", "at": [17.0, 55.5], "facing": 1, "angle": 90}
+	],
+	"paint": {"cell": 8.0, "runs": [[-12, 18, 2, "ash"], [-11, 17, 3, "ash"], [-10, 16, 4, "ash"], [-9, 14, 7, "ash"], [-8, 13, 8, "ash"], [-7, 12, 10, "ash"], [-6, 10, 13, "ash"], [-5, 10, 13, "ash"], [-4, 11, 12, "ash"], [-3, 12, 12, "ash"], [-2, 13, 10, "ash"], [-1, 13, 9, "ash"], [0, 13, 8, "ash"], [1, 14, 6, "ash"], [1, 45, 4, "lava"], [2, 15, 4, "ash"], [2, 43, 8, "lava"], [3, 16, 2, "ash"], [3, 43, 8, "lava"], [4, 42, 10, "lava"], [5, 42, 10, "lava"], [6, 42, 10, "lava"], [7, 42, 10, "lava"], [8, 43, 8, "lava"], [9, 43, 8, "lava"], [10, 45, 4, "lava"], [24, 7, 2, "lava"], [25, 8, 2, "lava"], [26, 8, 3, "lava"]]}
+}

@@ -40,6 +40,8 @@ const LEDGE := 7.0
 ## How far the ground dips under the middle of painted water or lava, below
 ## its surface.
 const BASIN := 1.2
+## How far past a pit's width its sides slope up to the ground.
+const PIT_RAMP := 5.0
 ## How far in from the grid's edge the ground of a map eases down to `rim`.
 ## The grid reaches 125 m past the road, so this leaves 45 m for the road's
 ## cut and fill, and a map 25 m top to bottom comes down at most about 45%.
@@ -54,6 +56,11 @@ var heights := PackedFloat32Array()
 ## How high each painted pool of water or lava sits, as square -> height (see
 ## PaintedAreas.surface_levels()).
 var paint_levels := {}
+## Where a theme with "pit" has dug the ground out under a jump split's gap:
+## each is [the middle of the floor, which way the road runs, the width], and
+## `dug` is how far each grid point is dug down. See _dig_pits().
+var pits: Array = []
+var dug := PackedFloat32Array()
 ## How high the edge of the grid is on a course with a map: the lowest the map
 ## gets along it. Scenery's far floor sits just under it.
 var rim := 0.0
@@ -203,11 +210,60 @@ func _work_out_heights() -> void:
 					inside += 1
 				h = lerpf(sea, h, smoothstep(0.0, float(rings.size()), float(inside)))
 			heights[i] = h
+	_dig_pits()
 	# Rivers carve their channels and lakes fill their hollows on the ground
 	# as built (see Waters).
 	if track.waters.has_real():
 		heights = track.waters.settle(origin, cols, rows, heights, Waters.blocked_grid(track, origin, cols, rows), eased_by)
 	_basins(gap, edge)
+
+
+## On a theme with "pit" (see Scenery.THEMES) the ground under the gap of a
+## jump split's jump branch is dug that many metres down, with sloping sides,
+## so a kart that doesn't make the jump falls in (see in_pit()).
+func _dig_pits() -> void:
+	var depth: float = Scenery.theme_named(track.theme).get("pit", 0.0)
+	if depth <= 0.0 or not track.has_splits:
+		return
+	var spots := []
+	for k in track.points.size():
+		var piece: TrackPiece = track.pieces[track.piece_of[k]]
+		if piece.type != "jump_split":
+			continue
+		for side in 2:
+			if not piece.jump_branch(side) or track.branch_solid(k, side):
+				continue
+			var lane := track.branch_lefts[k] if side == 0 else track.branch_rights[k]
+			var flat := Vector3(track.rights[k].x, 0.0, track.rights[k].z).normalized()
+			var forward := Vector3(track.forwards[k].x, 0.0, track.forwards[k].z).normalized()
+			var at := track.points[k] + flat * lane.x
+			spots.append([Vector2(at.x, at.z), lane.y * 0.5 + 1.0, forward, at.y])
+	if spots.is_empty():
+		return
+	dug.resize(cols * rows)
+	for spot in spots:
+		var reach: float = spot[1] + PIT_RAMP
+		var cx := int(roundf((spot[0].x - origin.x) / CELL))
+		var cz := int(roundf((spot[0].y - origin.y) / CELL))
+		var span := int(ceilf(reach / CELL))
+		for x in range(maxi(cx - span, 0), mini(cx + span + 1, cols)):
+			for z in range(maxi(cz - span, 0), mini(cz + span + 1, rows)):
+				var i := z * cols + x
+				var away := smoothstep(spot[1], reach, _point(x, z).distance_to(spot[0]))
+				dug[i] = maxf(dug[i], depth * (1.0 - away))
+	for i in dug.size():
+		heights[i] -= dug[i]
+	for spot in spots:
+		pits.append([Vector3(spot[0].x, height_at(spot[0].x, spot[0].y), spot[0].y), spot[2], spot[1] * 2.0 - 2.0])
+
+
+## Whether the ground here is dug out as a pit, most of the way down.
+func in_pit(x: float, z: float) -> bool:
+	if dug.is_empty():
+		return false
+	var cx := clampi(int(roundf((x - origin.x) / CELL)), 0, cols - 1)
+	var cz := clampi(int(roundf((z - origin.y) / CELL)), 0, rows - 1)
+	return dug[cz * cols + cx] > Scenery.theme_named(track.theme).get("pit", 0.0) * 0.5
 
 
 ## The lowest the ground gets along the grid's edge, read every CELL.
