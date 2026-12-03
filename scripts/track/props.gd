@@ -76,6 +76,7 @@ const ROOM := {
 	"egg_tart_stall": 3.0, "tailings_dump": 12.0, "mango_tree": 3.0, "oryx": 2.4,
 	"drive_through_barn": 16.0, "corn": 2.0, "scarecrow": 1.2, "bales": 2.4, "tractor": 2.6,
 	"market_stalls": 6.0, "container_ship": 30.0, "drawbridge_towers": 4.0, "gantry_crane": 16.0,
+	"igloo": 4.0, "iceberg": 6.0, "icebreaker": 20.0, "ice_cave": 14.0,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -92,7 +93,7 @@ const DEPTH := {"falls_isle": 38.0}
 ## their solid parts is near the road: the cable car, rope bridge, lantern
 ## gate and overpass put across the road, and the canopy walk at 1.5 times its
 ## size or more.
-const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane"]
+const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave"]
 ## How far past the wall a placed landmark keeps from the road.
 const LANDMARK_GAP := 3.0
 ## Landmarks turn in steps of this many degrees, and come in these sizes.
@@ -224,6 +225,10 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"container_ship": container_ship(kit, at_grid, facing, rng)
 		"drawbridge_towers": drawbridge_towers(kit, at_grid, facing)
 		"gantry_crane": gantry_crane(kit, at_grid, facing)
+		"igloo": igloo(kit, at_grid, facing)
+		"iceberg": iceberg(kit, at_grid, rng)
+		"icebreaker": icebreaker(kit, at_grid, facing)
+		"ice_cave": ice_cave(kit, at_grid, facing)
 		"fence": fence(kit, at_grid, facing)
 		"house": house(kit, at_grid, facing, [WHITE, TAN, YELLOW, NOUGAT][rng.randi() % 4], [RED, DARK_GREY, BLUE, BROWN][rng.randi() % 4])
 		"cottage": house(kit, at_grid, facing, DARK_RED, DARK_GREY, true)
@@ -3463,3 +3468,129 @@ static func gantry_crane(kit: SceneryKit, at: Vector3, facing: int) -> void:
 	for x in [-1.0, 1.0]:
 		_box(kit, at, Vector3(x, top - 5.0, 0.0), Vector3(0.1, 5.0, 0.1), facing, BLACK, SceneryKit.SMOOTH, false)
 	_box(kit, at, Vector3(0.0, top - 8.0, 0.0), Vector3(2.5, 2.6, 6.0), facing, RED, SceneryKit.BRICK, false)
+
+
+# The Polar Cup.
+
+const ICE_WHITE := Color("#e2eef4")
+const ICE_PALE := Color("#a7cadb")
+const ICE_BLUE := Color("#6aa6c9")
+const ICE_DEEP := Color("#3a78ab")
+const ICE_GLOW := Color("#6fd8ff")
+
+
+## An igloo: a snow dome with a lower tunnel porch out of its front, a dark
+## doorway and rings of blocks round the dome. The dome is solid.
+static func igloo(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var flat := Basis.IDENTITY
+	kit.ball(at, Vector3(5.6, 5.2, 5.6), flat, ICE_WHITE, SceneryKit.PLAIN)
+	kit.box(at, Vector3(2.6, 1.8, 2.6), ICE_WHITE, SceneryKit.SMOOTH, true)
+	# Courses of blocks, darker lines round the dome.
+	for ring in 3:
+		var r := 2.84 - ring * 0.5
+		kit.cylinder(at + Vector3.UP * (0.5 + ring * 0.8), r, 0.06, ICE_PALE, SceneryKit.SMOOTH)
+	# The porch, with its roof a little lower than the dome.
+	_box(kit, at, Vector3(0.0, 0.0, 2.7), Vector3(2.2, 1.6, 2.4), facing, ICE_WHITE, SceneryKit.SMOOTH, false)
+	kit.ball(at + _turn(Vector3(0.0, 1.5, 2.7), facing), Vector3(2.4, 1.3, 2.6) if posmod(facing, 2) == 0 else Vector3(2.6, 1.3, 2.4), flat, ICE_WHITE, SceneryKit.PLAIN)
+	_box(kit, at, Vector3(0.0, 0.0, 3.9), Vector3(1.2, 1.3, 0.1), facing, DARK_BLUE, SceneryKit.SMOOTH, false)
+
+
+## A chunk of blue ice standing out of the snow: a wide low block with
+## steep spires of ice rising out of it and a few broken lumps lying about.
+## Used as seracs on a glacier too, bigger.
+static func iceberg(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var tones := [ICE_PALE, ICE_BLUE, ICE_DEEP]
+	var wide := own.randf_range(4.4, 5.6)
+	kit.box(at, Vector3(wide, 1.8, wide * own.randf_range(0.8, 1.0)), tones[own.randi() % 3], SceneryKit.PLAIN, true)
+	kit.turned_box(at + Vector3.UP * 2.2, Vector3(wide * 0.7, 1.6, wide * 0.6), Basis(Vector3.UP, own.randf() * TAU) * Basis(Vector3.RIGHT, own.randf_range(-0.1, 0.1)), tones[own.randi() % 3], SceneryKit.PLAIN)
+	# Spires, the tallest in the middle.
+	var count := 3 + own.randi() % 2
+	var turn := own.randf() * TAU
+	for k in count:
+		var a := turn + TAU * k / count
+		var out := Vector3(cos(a), 0.0, sin(a)) * (0.0 if k == 0 else wide * 0.28)
+		var h := own.randf_range(5.5, 7.5) if k == 0 else own.randf_range(3.0, 5.0)
+		var lean := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, own.randf_range(-0.12, 0.12))
+		kit.turned_cone(at + out + Vector3.UP * (1.6 + h * 0.5), own.randf_range(1.0, 1.4), h, lean, tones[(k + 1) % 3], SceneryKit.PLAIN)
+		kit.turned_cone(at + out + Vector3.UP * (1.6 + h * 0.84), 0.45, h * 0.32, lean, ICE_WHITE, SceneryKit.PLAIN)
+	# Broken lumps lying about.
+	for k in 3:
+		var a := own.randf() * TAU
+		var out := Vector3(cos(a), 0.0, sin(a)) * wide * own.randf_range(0.9, 1.4)
+		kit.turned_box(at + out + Vector3.UP * 0.3, Vector3(own.randf_range(0.8, 1.4), 0.7, own.randf_range(0.8, 1.4)), Basis(Vector3.UP, own.randf() * TAU), ICE_WHITE, SceneryKit.PLAIN)
+
+
+## An icebreaker frozen into the ice, its length along the way it faces: a red
+## hull tipped bow up with a white deckhouse and bridge, an orange funnel,
+## a mast, two lifeboats and broken ice heaped round the bow. The hull is
+## solid.
+static func icebreaker(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var length := 34.0
+	var beam := 9.0
+	var navy := Color("#23405f")
+	var tilt := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.RIGHT, -0.06)
+	var turn := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5)
+	# Hull, with a black waterline stripe, and a raked bow built from a tilted block.
+	kit.turned_box(at + _turn(Vector3(0.0, 0.2, 0.0), facing), Vector3(beam, 3.4, length), tilt, DOCK_RUST, SceneryKit.BRICK)
+	kit.turned_box(at + _turn(Vector3(0.0, 2.0, 0.0), facing), Vector3(beam + 0.1, 1.2, length + 0.1), tilt, navy, SceneryKit.BRICK)
+	kit.turned_box(at + _turn(Vector3(0.0, 1.6, length * 0.5 + 1.4), facing), Vector3(beam * 0.8, 3.6, 5.0), turn * Basis(Vector3.RIGHT, 0.55), DOCK_RUST, SceneryKit.BRICK)
+	_box(kit, at, Vector3(0.0, -1.5, 0.0), Vector3(beam - 1.0, 1.6, length - 2.0), facing, DOCK_RUST, SceneryKit.BRICK, true)
+	_box(kit, at, Vector3(0.0, 1.9, 0.0), Vector3(beam - 0.8, 0.3, length - 2.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	# Deckhouse, bridge and funnel towards the stern.
+	var house := -4.0
+	_box(kit, at, Vector3(0.0, 2.2, house), Vector3(beam - 2.0, 3.2, 10.0), facing, WHITE, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, 5.4, house + 1.5), Vector3(beam - 2.6, 2.4, 6.0), facing, WHITE, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, 6.2, house + 4.6), Vector3(beam - 2.8, 1.0, 0.2), facing, GLASS, SceneryKit.LAMP, false)
+	_box(kit, at, Vector3(0.0, 7.8, house + 1.5), Vector3(beam - 2.2, 0.3, 6.6), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	for z in [-3.0, 0.0, 3.0]:
+		for x in [-1.0, 1.0]:
+			_box(kit, at, Vector3(x * (beam * 0.5 - 1.0) + x * 0.05, 3.4, house + z), Vector3(0.1, 0.9, 1.0), facing, GLASS, SceneryKit.LAMP, false)
+	kit.cylinder(at + _turn(Vector3(0.0, 7.8, house - 2.4), facing), 1.2, 3.2, CRANE_ORANGE, SceneryKit.BRICK)
+	kit.cylinder(at + _turn(Vector3(0.0, 11.0, house - 2.4), facing), 1.25, 0.8, BLACK, SceneryKit.SMOOTH)
+	kit.cylinder(at + _turn(Vector3(0.0, 7.8, house + 3.0), facing), 0.12, 5.0, DARK_GREY, SceneryKit.SMOOTH)
+	# A crane and two lifeboats on the deck.
+	_box(kit, at, Vector3(0.0, 2.2, length * 0.5 - 7.0), Vector3(0.8, 3.0, 0.8), facing, CRANE_ORANGE, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, 5.0, length * 0.5 - 4.5), Vector3(0.5, 0.5, 5.4), facing, CRANE_ORANGE, SceneryKit.SMOOTH, false)
+	for side in [-1.0, 1.0]:
+		kit.turned_box(at + _turn(Vector3(side * 3.2, 4.5, house - 5.0), facing), Vector3(1.6, 1.0, 5.0), turn, CRANE_ORANGE, SceneryKit.SMOOTH)
+	# Broken ice heaped against the hull and bow.
+	var ice := [ICE_WHITE, ICE_PALE, ICE_BLUE]
+	for k in 14:
+		var side := -1.0 if k % 2 == 0 else 1.0
+		var z := -length * 0.5 + 2.0 + (k / 2) * (length / 7.0)
+		var spin := Basis(Vector3.UP, k * 1.7) * Basis(Vector3.RIGHT, 0.2 * side)
+		kit.turned_box(at + _turn(Vector3(side * (beam * 0.5 + 0.7), 0.4, z), facing), Vector3(1.8 + (k % 3) * 0.6, 1.0, 1.6 + (k % 4) * 0.5), spin, ice[k % 3], SceneryKit.PLAIN)
+	for k in 4:
+		var spin := Basis(Vector3.UP, k * 2.3) * Basis(Vector3.RIGHT, 0.3)
+		kit.turned_box(at + _turn(Vector3((k - 1.5) * 1.8, 0.5, length * 0.5 + 5.0 + (k % 2) * 1.5), facing), Vector3(2.2, 1.2, 2.0), spin, ice[k % 3], SceneryKit.PLAIN)
+
+
+## An ice cave in a mound of blue ice, its length along the way it faces: a
+## stepped mound with a glowing arch round a dark opening at each end and
+## glowing crystals along the top. It's built to stand on a split's island
+## with nothing solid, so the lanes either side stay clear.
+static func ice_cave(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var length := 26.0
+	var dark := Color("#0b2a5a")
+	_box(kit, at, Vector3(0.0, 0.0, 0.0), Vector3(9.0, 2.4, length), facing, ICE_PALE, SceneryKit.PLAIN, false)
+	_box(kit, at, Vector3(0.0, 2.4, 0.0), Vector3(7.6, 2.2, length - 4.0), facing, ICE_BLUE, SceneryKit.PLAIN, false)
+	_box(kit, at, Vector3(0.0, 4.6, 0.0), Vector3(5.6, 1.8, length - 9.0), facing, ICE_PALE, SceneryKit.PLAIN, false)
+	_box(kit, at, Vector3(0.0, 6.4, 0.0), Vector3(3.6, 1.2, length - 15.0), facing, ICE_WHITE, SceneryKit.PLAIN, false)
+	for end in [-1.0, 1.0]:
+		var z: float = end * (length * 0.5)
+		# The arch, two posts and a lintel round a dark opening with a glowing floor.
+		for x in [-3.0, 3.0]:
+			_box(kit, at, Vector3(x, 0.0, z), Vector3(1.4, 5.2, 1.4), facing, ICE_GLOW, SceneryKit.GLOW, false)
+		_box(kit, at, Vector3(0.0, 5.2, z), Vector3(7.4, 1.4, 1.4), facing, ICE_GLOW, SceneryKit.GLOW, false)
+		_box(kit, at, Vector3(0.0, 0.0, z - end * 0.1), Vector3(4.6, 5.2, 0.6), facing, dark, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(0.0, 0.0, z + end * 1.2), Vector3(4.6, 0.12, 2.0), facing, ICE_GLOW, SceneryKit.GLOW, false)
+		for x in [-2.0, -0.7, 0.7, 2.0]:
+			kit.turned_cone(at + _turn(Vector3(x, 4.4, z + end * 0.9), facing), 0.2, 1.1, Basis(Vector3.RIGHT, PI), ICE_WHITE, SceneryKit.SMOOTH)
+	# Crystals along the top.
+	for k in 6:
+		var spot := -9.0 + k * 3.6
+		var lean := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.BACK, 0.2 * (1.0 if k % 2 == 0 else -1.0))
+		var h := 2.6 + (k % 3) * 0.8
+		kit.turned_cone(at + _turn(Vector3((k % 2) * 1.4 - 0.7, 7.6 + h * 0.5 - 0.2, spot), facing), 0.55, h, lean, ICE_GLOW, SceneryKit.GLOW)

@@ -7,8 +7,8 @@ extends RefCounted
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
 ## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
-## with its posts, a turbocharger, a round hay bale with a pitchfork or a dockside crane with
-## a container on its hook. The extra
+## with its posts, a turbocharger, a round hay bale with a pitchfork, a dockside crane with
+## a container on its hook or an igloo. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -23,7 +23,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -142,6 +142,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_hay(add, metal)
 		"crane":
 			_crane(add, metal)
+		"igloo":
+			_igloo(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1253,3 +1255,25 @@ static func _crane(add: Callable, metal: Material) -> void:
 	for x in [-0.08, 0.08]:
 		add.call(_small(Vector3(0.012, 0.54, 0.012)), _up(floor_y + 0.72, x, 0.0), metal)
 	add.call(_brick(Vector3(0.3, 0.15, 0.14)), _up(floor_y + 0.49), metal)
+
+
+## An igloo facing the front: a dome with rings of blocks round it, a low
+## tunnel porch with a dark doorway and a few pieces of ice at its foot, on a
+## base.
+static func _igloo(add: Callable, metal: Material) -> void:
+	var floor_y := TOP_AT + 0.08
+	add.call(_brick(Vector3(0.96, 0.08, 0.8)), _up(TOP_AT + 0.04), metal)
+	var dome := PackedVector2Array()
+	for i in 9:
+		var a := PI * 0.5 * i / 8.0
+		dome.append(Vector2(cos(a) * 0.46, sin(a) * 0.42))
+	dome[8].x = 0.0
+	add.call(MeshKit.lathe(dome, 16), _up(floor_y), metal)
+	for ring in 3:
+		var a := PI * 0.5 * (ring + 1) / 4.0
+		add.call(MeshKit.rounded_cylinder(cos(a) * 0.475, 0.012, 0.004, 24), _up(floor_y + sin(a) * 0.42 - 0.03), metal)
+	add.call(_brick(Vector3(0.3, 0.22, 0.34)), _up(floor_y + 0.11, 0.0, -0.5), metal)
+	add.call(MeshKit.rounded_cylinder(0.15, 0.34, 0.03, 16), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, floor_y + 0.22, -0.5)), metal)
+	add.call(_brick(Vector3(0.14, 0.14, 0.02)), _up(floor_y + 0.07, 0.0, -0.68), metal)
+	for x in [-0.34, 0.3, 0.38]:
+		add.call(_small(Vector3(0.1, 0.07, 0.09)), Transform3D(Basis(Vector3.UP, x * 4.0), Vector3(x, floor_y + 0.035, -0.4 - absf(x) * 0.3)), metal)

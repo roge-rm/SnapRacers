@@ -47,8 +47,9 @@ const CHEAP_REACH := 30.0
 ## lights things, but you see the plain colour behind them. A track's theme
 ## can pass its own sky colours, top and horizon, as colour strings. Indoors,
 ## pass the colour of the lights, so the soft light everywhere is that and not
-## the blue of the sky. A race passes its conditions too.
-static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRANSPARENT, sky_colours: Array = [], lights := Color.TRANSPARENT, conditions: Conditions = null) -> Lights:
+## the blue of the sky. A race passes its conditions too. With `aurora`, a
+## clear night sky has slow green and violet bands across it (see AURORA).
+static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRANSPARENT, sky_colours: Array = [], lights := Color.TRANSPARENT, conditions: Conditions = null, aurora := false) -> Lights:
 	var top := Color(sky_colours[0]) if sky_colours.size() > 0 else Color("#3d7fd6")
 	var horizon := Color(sky_colours[1]) if sky_colours.size() > 1 else Color("#b9d6f2")
 	var look: Dictionary = TIMES.day
@@ -82,6 +83,11 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 		sky_material.ground_bottom_color = below.lerp(horizon, cloudy)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	if aurora and conditions != null and conditions.time == "night" and not conditions.indoor:
+		sky.sky_material = _aurora_sky(top, horizon, sky_material.ground_bottom_color, 1.0 - cloudy)
+		# The bands move, but the light from the sky doesn't need to.
+		sky.process_mode = Sky.PROCESS_MODE_QUALITY
+		sky.radiance_size = Sky.RADIANCE_SIZE_32
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -151,6 +157,50 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	made.sun_energy = sun.light_energy
 	made.ambient_energy = env.ambient_light_energy
 	return made
+
+
+## A night sky in the same colours as the plain one, with two curtains of
+## northern lights across it, green and violet, drifting slowly. `show` is
+## how much of them there is, less under cloud.
+const AURORA := """
+shader_type sky;
+uniform vec4 top : source_color;
+uniform vec4 horizon : source_color;
+uniform vec4 below : source_color;
+uniform float show;
+void sky() {
+	float h = EYEDIR.y;
+	vec3 col = mix(horizon.rgb, top.rgb, pow(clamp(h, 0.0, 1.0), 0.5));
+	col = mix(col, below.rgb, clamp(-h * 3.0, 0.0, 1.0));
+	if (h > 0.0 && show > 0.0) {
+		vec2 p = EYEDIR.xz / (h + 0.4);
+		float t = TIME * 0.03;
+		float w = p.y * 1.5 + sin(p.x * 0.7 + t * 2.0) * 0.55 + sin(p.x * 2.3 - t * 3.0) * 0.12;
+		float green = exp(-pow((w - 0.1) * 3.0, 2.0));
+		float violet = exp(-pow((w - 1.5) * 2.2, 2.0));
+		float rays = 0.55 + 0.45 * sin(p.x * 14.0 + sin(p.x * 3.0 + t * 5.0) * 2.0 + t * 4.0);
+		float fade = smoothstep(0.03, 0.25, h) * (1.0 - smoothstep(0.7, 1.0, h));
+		vec3 glow = vec3(0.15, 1.0, 0.5) * green + vec3(0.6, 0.3, 1.0) * violet * 0.8;
+		glow += vec3(0.5, 0.2, 0.9) * green * smoothstep(0.5, 1.5, w + 0.8) * 0.4;
+		col += glow * rays * fade * 0.85 * show;
+	}
+	COLOR = col;
+}
+"""
+static var _aurora_shader: Shader
+
+
+static func _aurora_sky(top: Color, horizon: Color, below: Color, show: float) -> ShaderMaterial:
+	if _aurora_shader == null:
+		_aurora_shader = Shader.new()
+		_aurora_shader.code = AURORA
+	var material := ShaderMaterial.new()
+	material.shader = _aurora_shader
+	material.set_shader_parameter("top", top)
+	material.set_shader_parameter("horizon", horizon)
+	material.set_shader_parameter("below", below)
+	material.set_shader_parameter("show", show)
+	return material
 
 
 ## Draws this sun's shadows the cheap way (see Graphics.cheap_shadows()):

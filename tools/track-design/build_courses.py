@@ -92,6 +92,10 @@ INFO = {
  "container_corridor": "Between the walls of the container stacks, up on the flyover and back along the quay, under the gantry cranes with the big ships moored alongside.",
  "drawbridge_dash": "Flat out along the quay and back, with the half raised drawbridge as a jump over the canal mouth, and a hairpin out on the old pier.",
  "breakwater_blast": "Up onto the breakwater with open edges and sea both sides, round the lighthouse at the tip and back in past the moored ships.",
+ "penguin_parade": "Easy wide bends round the snow plain past the igloos and the frozen pond, with a little slide on the long sweeper by the penguin colony.",
+ "glacier_glide": "Up the snout of the glacier on long icy sweepers, then back down through the S bends and over the crevasse on a jump.",
+ "frozen_fjord": "Out on the frozen fjord with a jump over a crack in the ice, an open hairpin out on the ice, then over the headland and home along the shore.",
+ "aurora_avenue": "A figure eight at night under the northern lights, round the ice cave, across the frozen lake and over the ice bridge.",
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

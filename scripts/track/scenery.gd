@@ -41,7 +41,7 @@ var lamps: Array[Vector3] = []
 ## in `lamps`, like the glow round lava (see CourseLamps.light_map()).
 var lamp_colours := {}
 const UNBREAKABLE := ["mountain", "snowy_peak", "mesa", "butte", "karst", "waterfall", "volcano", "slag_heap", "dune", "lake", "pond", "lava_pool", "old_banking", "red_roof", "bridge",
-	"hot_air_balloon", "airship", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_dock", "sky_isle", "cloud_puff"]
+	"icebreaker", "ice_cave", "hot_air_balloon", "airship", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_dock", "sky_isle", "cloud_puff"]
 ## Two stretches of road closer than this (middle to middle) get a line of
 ## tire stacks between them.
 const BARRIER_REACH := 2.0 * TrackPiece.TILE
@@ -142,6 +142,8 @@ const PAINT_GRAIN := {
 ## road, SHORE_GAP if it's left out) say where a sea theme's sea is, instead of
 ## picking a side from the course's name. "beach_colour" is the colour of the
 ## strip along it. "dock_lamps" swaps the lamp posts for dark dock ones.
+## "aurora" fills the night sky with slow green and violet bands (see
+## SkyAndSun).
 ## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
 ## "litter" draws the ground as a jungle floor with fallen leaves and bare
 ## dirt. It's only a look, the grip stays the floor's.
@@ -556,6 +558,38 @@ const THEMES := {
 		"landmarks": ["lighthouse", "harbour_fort", "tanks", "crane"],
 		"fillers": {"containers": 2, "pallets": 1, "tanks": 1, "rocks": 3},
 		"dock_lamps": true, "lamp_every": 28.0,
+	},
+	"polar_plain": {
+		"ground": "#eef3f7", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#0d69ab",
+		"sky": ["#6f9ed4", "#e6f0f8"], "peaks": true, "floor": "snow",
+		"landmarks": ["igloo", "igloo", "igloo", "radar", "snowy_peak"],
+		"fillers": {"snowy_pine": 8, "igloo": 1, "penguins": 3, "snowman": 2, "iceberg": 2, "rocks": 2, "tent": 1},
+		"filler_reach": 60.0, "filler_max": 520,
+		"undergrowth": {"snowy_pine": 3, "rocks": 1, "penguins": 1}, "undergrowth_max": 260,
+	},
+	"polar_glacier": {
+		"ground": "#e4ecf2", "curbs": ["#0d69ab", "#f2f2f2"], "wall": "#0d69ab",
+		"sky": ["#6a9ad2", "#e2eef7"], "peaks": true, "floor": "snow",
+		"landmarks": ["iceberg", "iceberg", "tent", "snowy_peak", "iceberg"],
+		"fillers": {"iceberg": 5, "snowy_pine": 5, "rocks": 4, "tent": 1, "snowmobiles": 1, "snowman": 1},
+		"filler_reach": 60.0, "filler_max": 520,
+		"undergrowth": {"iceberg": 1, "snowy_pine": 2, "rocks": 2}, "undergrowth_max": 240,
+	},
+	"polar_fjord": {
+		"ground": "#e8eef3", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#7f7b76",
+		"sky": ["#5f94cf", "#e4eef6"], "peaks": true, "floor": "snow", "sea": true, "sea_side": 1, "shore": 40.0, "beach_colour": "#e8f3f9",
+		"landmarks": ["lighthouse", "cabin", "boats", "snowy_peak", "cabin"],
+		"fillers": {"snowy_pine": 7, "iceberg": 3, "cabin": 1, "penguins": 2, "rocks": 3, "snowman": 1},
+		"filler_reach": 60.0, "filler_max": 520,
+		"undergrowth": {"snowy_pine": 3, "rocks": 1, "penguins": 1}, "undergrowth_max": 240,
+	},
+	"polar_night": {
+		"ground": "#d4dce8", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#0d69ab",
+		"sky": ["#16224a", "#3a4a78"], "peaks": true, "floor": "snow", "aurora": true,
+		"landmarks": ["igloo", "radar", "cabin", "igloo", "snowy_peak"],
+		"fillers": {"snowy_pine": 8, "igloo": 1, "penguins": 2, "snowman": 2, "iceberg": 2, "rocks": 2, "cabin": 1},
+		"filler_reach": 60.0, "filler_max": 520, "lamp_every": 30.0,
+		"undergrowth": {"snowy_pine": 3, "rocks": 1, "penguins": 1}, "undergrowth_max": 260,
 	},
 }
 

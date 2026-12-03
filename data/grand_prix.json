@@ -19,6 +19,7 @@
 		{ "id": "harbour", "page": "world", "name": "Harbour Cup", "tracks": ["tugboat_turns", "container_corridor", "drawbridge_dash", "breakwater_blast"], "music": "race_harbour", "colour": "#1f8a8a", "trophy": { "top": "crane" } },
 		{ "id": "canyon", "page": "world", "name": "Canyon Cup", "tracks": ["cactus_canyon", "rattlesnake_ridge", "mirage_mesa", "gold_rush_gulch"], "music": "race_canyon", "colour": "#a0452e", "trophy": { "top": "cactus" } },
 		{ "id": "jungle", "page": "world", "name": "Jungle Cup", "tracks": ["parrot_perch", "cascade_creek", "pyramid_plunge", "monsoon_mire"], "music": "race_jungle", "colour": "#a5ca18", "trophy": { "top": "temple_head" } },
+		{ "id": "polar", "page": "world", "name": "Polar Cup", "tracks": ["penguin_parade", "glacier_glide", "frozen_fjord", "aurora_avenue"], "music": "race_polar", "colour": "#7fd0e8", "trophy": { "top": "igloo" } },
 		{ "id": "city", "page": "world", "name": "City Cup", "tracks": ["lantern_lane", "skyline_sprint", "double_decker_dash", "tuk_tuk_turns"], "music": "race_city", "colour": "#f5cd2f", "trophy": { "top": "traffic_light" } },
 		{ "id": "sky", "page": "world", "name": "Sky Cup", "tracks": ["cumulus_curl", "weathervane_way", "zeppelin_zigzag", "skylark_swoop"], "music": "race_sky", "colour": "#5ab4e5", "trophy": { "top": "balloon" } }
 	]

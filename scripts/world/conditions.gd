@@ -33,7 +33,7 @@ const TIME_NAMES := {
 
 ## Each course theme's climate. Any theme not here is temperate.
 const CLIMATE_OF := {
-	"frost": "snowy",
+	"frost": "snowy", "polar_plain": "snowy", "polar_glacier": "snowy", "polar_fjord": "snowy", "polar_night": "snowy",
 	"alps_meadow": "alpine", "alps_snow": "alpine", "alps_lake": "alpine", "alps_pass": "alpine",
 	"varmland": "nordic", "trondelag": "nordic",
 	"desert": "desert", "park_desert": "desert",
