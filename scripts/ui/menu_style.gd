@@ -468,7 +468,12 @@ static func fit_ribbon(box: PanelContainer, text: String, room: float) -> void:
 	var label := ribbon_label(box)
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
-	var whole := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + label.get_theme_constant("outline_size")
+	var whole := 0.0
+	# A ribbon with "titles" set keeps the room of the longest of them, so
+	# changing the title doesn't move what's beside it.
+	for words in [text] + Array(box.get_meta("titles", [])):
+		whole = maxf(whole, font.get_string_size(words.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	whole += label.get_theme_constant("outline_size")
 	var others := 0.0
 	var row := label.get_parent() as BoxContainer
 	if row != null:

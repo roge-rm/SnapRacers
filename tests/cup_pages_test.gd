@@ -83,6 +83,16 @@ func title_of(grid: CupGrid) -> String:
 	return MenuStyle.ribbon_label(grid._header.get_child(0)).text
 
 
+## Where the title, its arrows, the picks and Back are, rounded to a pixel.
+func header_rects(grid: CupGrid) -> Array:
+	var back: Control = grid._header.get_child(grid._header.get_child_count() - 1)
+	var rects := []
+	for c in [grid._header.get_child(0), grid._back_arrow, grid._next_arrow, grid._conditions_row, back]:
+		var r: Rect2 = (c as Control).get_global_rect()
+		rects.append(Rect2(r.position.round(), r.size.round()))
+	return rects
+
+
 func cup_ids(grid: CupGrid) -> Array:
 	return grid._grid.get_children().filter(func(c): return c.has_meta("cup")).map(func(c): return str(c.get_meta("cup")))
 
@@ -167,14 +177,17 @@ func _turning() -> void:
 	check(grid._dots.size() == 3 and grid._dots[CupGrid.CLASSIC].on and not grid._dots[CupGrid.WORLD].on, "and the first of three dots filled in")
 	check(cup_ids(grid).size() == grid._grid.get_child_count(), "and no Your cups card among the cups")
 	check(grid._grid.get_child(0).number == "01", "numbered from 01")
+	var header_at := header_rects(grid)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(grid.page == CupGrid.WORLD and cup_ids(grid) == WORLD_IDS, "RB goes to World")
+	check(header_rects(grid) == header_at, "with the title, arrows, picks and Back where they were")
 	check(title_of(grid) == "World cups" and grid._dots[CupGrid.WORLD].on, "titled World cups, with its dot filled in")
 	check(focused() != null and focused().get_meta("cup", "") == "island", "with its first cup picked out")
 	check(grid._grid.get_child(0).number == "01", "numbered from 01 again")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(grid.page == CupGrid.YOURS and title_of(grid) == "Your cups", "RB again goes to Your cups")
 	check(grid._next_arrow.disabled and not grid._back_arrow.disabled, "with the arrow on faded on the last page")
+	check(header_rects(grid) == header_at, "and the header still where it was")
 	check(grid._grid.get_children().any(func(c): return c.has_meta("make")), "which has Make a cup")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(grid.page == CupGrid.CLASSIC, "and round to Classic")

@@ -496,6 +496,10 @@ func _make_arrows() -> void:
 	var ribbon := outer.get_child(0).get_child(0) as PanelContainer
 	var label := ribbon.get_child(0) as Label
 	ribbon.remove_child(label)
+	# The title keeps the width of the longest page's, so the arrows and the
+	# conditions stay put from page to page.
+	ribbon.set_meta("titles", PAGES.map(_page_title))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	ribbon.add_child(row)
