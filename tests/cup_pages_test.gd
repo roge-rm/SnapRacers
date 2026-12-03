@@ -6,8 +6,8 @@ extends Node
 ##
 ##   XDG_DATA_HOME=build/creations/cup_pages tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/cup_pages_test.tscn
 
-const CLASSIC_IDS := ["baseplate", "axle", "gearbox", "keystone", "legends", "gravel", "hangar", "corkscrew", "sprocket", "flywheel", "chicane", "turbo"]
-const WORLD_IDS := ["farm", "island", "alpine", "harbour", "canyon", "jungle", "polar", "city", "fairground", "volcano", "sky", "moon"]
+const CLASSIC_IDS := ["sprocket", "gravel", "flywheel", "legends", "corkscrew", "baseplate", "axle", "chicane", "turbo", "hangar", "keystone", "gearbox"]
+const WORLD_IDS := ["farm", "polar", "harbour", "fairground", "volcano", "moon", "canyon", "city", "alpine", "island", "jungle", "sky"]
 
 var failures := 0
 var host: Node
@@ -273,7 +273,7 @@ func _back_to_the_page() -> void:
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	var picked: String = focused().get_meta("cup", "") if focused() != null else ""
-	check(picked == "alpine", "on World's third cup (%s)" % picked)
+	check(picked == "harbour", "on World's third cup (%s)" % picked)
 	await pad(JOY_BUTTON_A)
 	await frames(3)
 	check(not screen() is CupGrid, "opening it leaves the cups")
@@ -281,7 +281,7 @@ func _back_to_the_page() -> void:
 	await frames(3)
 	grid = screen() as CupGrid
 	check(grid != null and grid.page == CupGrid.WORLD, "Back comes back to World")
-	check(focused() != null and focused().get_meta("cup", "") == "alpine", "with that cup picked out")
+	check(focused() != null and focused().get_meta("cup", "") == "harbour", "with that cup picked out")
 	Game.show_your_cups()
 	await frames(3)
 	check((screen() as CupGrid).page == CupGrid.YOURS, "show_your_cups opens on Your cups")
