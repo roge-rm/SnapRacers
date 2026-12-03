@@ -97,7 +97,6 @@ func _ready() -> void:
 		make.content.alignment = BoxContainer.ALIGNMENT_CENTER
 		make.plus()
 		make.line("Make a course")
-		make.line("Opens the track editor", false)
 		make.tapped.connect(Game.show_track_editor)
 		_picker.add_child(make)
 	# The margins grow to clear a camera hole, which changes the room.
