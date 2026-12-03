@@ -4,7 +4,7 @@ extends Control
 ## The cups on three pages, each with its trophy and its courses' layouts:
 ## Classic cups, World cups and Your cups (Your courses outside a Grand Prix,
 ## which opens CourseGrid). The title is the page's name with arrows either
-## side, and dots under the cards show the page. The arrows, the dots, LB/RB,
+## side. The arrows, LB/RB,
 ## Q/E, a swipe or the d-pad off the edge of the cards turn the page. The
 ## trophy's light grey until you finish the cup in the top three, then it's
 ## gold, silver or bronze for your best place in the layout Reverse and
@@ -62,10 +62,9 @@ var yours: bool:
 var _grid: GridContainer
 var _column: VBoxContainer
 var _conditions_row: HBoxContainer
-## The arrows on the title, and a dot for each page under the cards.
+## The arrows on the title.
 var _back_arrow: PageArrow
 var _next_arrow: PageArrow
-var _dots := {}
 ## The title row, and the line under it the conditions go to when the title
 ## row hasn't room.
 var _header: HBoxContainer
@@ -104,7 +103,6 @@ func _ready() -> void:
 	Game.cup_shown = ""
 	_column = MenuStyle.page(self, _page_title(page), go_back, _width(), true)
 	_make_arrows()
-	_make_dots()
 	_conditions_row = _make_conditions_row()
 	_put_in_header(_conditions_row)
 	_grid = GridContainer.new()
@@ -173,8 +171,6 @@ func _show_page(which: String) -> void:
 	_next_arrow.disabled = at == PAGES.size() - 1
 	_back_arrow.queue_redraw()
 	_next_arrow.queue_redraw()
-	for key in _dots:
-		_dots[key].on = key == which
 	for card in _grid.get_children():
 		_grid.remove_child(card)
 		card.queue_free()
@@ -535,23 +531,6 @@ func _make_arrows() -> void:
 	row.add_child(_next_arrow)
 
 
-## A dot for each page, centred under the cards. Tapping one opens its page.
-func _make_dots() -> void:
-	var outer := _column.get_parent().get_parent().get_parent()
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 4)
-	outer.add_child(row)
-	for key in PAGES:
-		var dot := PageDot.new()
-		dot.tooltip_text = _page_title(key)
-		dot.pressed.connect(_turn.bind(key))
-		if key == YOURS:
-			dot.set_meta("yours", true)
-		row.add_child(dot)
-		_dots[key] = dot
-
-
 ## Puts the conditions in the title row, in the space the red bars used.
 func _put_in_header(row: HBoxContainer) -> void:
 	var outer: VBoxContainer = _column.get_parent().get_parent().get_parent()
@@ -696,25 +675,3 @@ class PageArrow extends Button:
 		if not disabled and is_hovered():
 			ink = MenuStyle.ACCENT
 		draw_colored_polygon(PackedVector2Array([c + Vector2(10.0 * d, 0.0), c + Vector2(-8.0 * d, -12.0), c + Vector2(-8.0 * d, 12.0)]), ink)
-
-
-## One of the dots under the cards, filled in for the page that's open.
-class PageDot extends Button:
-	var on := false:
-		set(value):
-			on = value
-			queue_redraw()
-
-	func _init() -> void:
-		focus_mode = FOCUS_NONE
-		custom_minimum_size = Vector2(28.0, 20.0)
-		var none := StyleBoxEmpty.new()
-		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-			add_theme_stylebox_override(state, none)
-
-	func _draw() -> void:
-		var c := size * 0.5
-		if on:
-			draw_circle(c, 6.0, MenuStyle.ACCENT)
-		else:
-			draw_circle(c, 5.0, Color(UiKit.WHITE, 0.4))
