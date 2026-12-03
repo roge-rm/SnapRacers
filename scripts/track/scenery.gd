@@ -2321,15 +2321,27 @@ func _sky_islands() -> void:
 		Props.cloud(_kit, at, _rng.randf_range(18.0, 36.0), _rng)
 
 
-## Something nasty in the gap of every jump: lava by the volcano, and water
-## everywhere else.
+## What lies in the gap of every jump on a course with this theme: "lava"
+## by the volcano, "ice" on a ski jump in the snowy mountains, "hay" on the
+## farm, "" for bare dust on the Moon and "water" everywhere else.
+static func under_jump(id: String) -> String:
+	var looks := theme_named(id)
+	if looks.get("space_sky", false):
+		return ""
+	if looks.get("jump_hay", false):
+		return "hay"
+	if looks.get("peaks", false) and looks.get("floor", "") == "snow":
+		return "ice"
+	return "lava" if id.begins_with("volcano") else "water"
+
+
+## Something nasty in the gap of every jump, as under_jump() says.
 func _under_jumps() -> void:
-	var lava := track.theme.begins_with("volcano")
-	# In the snowy mountains it's a ski jump, over snow and ice.
-	var ice: bool = theme.get("peaks", false) and theme.get("floor", "") == "snow"
-	var hay: bool = theme.get("jump_hay", false)
-	# On the Moon there's only dust down there.
-	if theme.get("space_sky", false):
+	var under := under_jump(track.theme)
+	var lava := under == "lava"
+	var ice := under == "ice"
+	var hay := under == "hay"
+	if under == "":
 		return
 	for k in range(0, track.points.size(), 1):
 		if track.solids[k]:

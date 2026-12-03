@@ -1,12 +1,13 @@
 extends Node
 
 ## Drops a kart into the pit under Pumice Plunge's jump split and checks that it
-## is reset onto the road. It runs as a scene because the race uses the Game
-## autoload.
+## burns in the lava and is reset onto the road. It runs as a scene because the
+## race uses the Game autoload.
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/pit_reset_test.tscn
 
 var failures := 0
 var resets := 0
+var splashes: Array[String] = []
 
 
 func check(ok: bool, what: String) -> void:
@@ -33,6 +34,7 @@ func _ready() -> void:
 	check(terrain != null and not terrain.pits.is_empty(), "the course has a pit (%d spots)" % terrain.pits.size())
 	var kart: Kart = race.player.kart
 	kart.was_reset.connect(func() -> void: resets += 1)
+	kart.splashed.connect(func(kind: String) -> void: splashes.append(kind))
 	var spot: Array = terrain.pits[terrain.pits.size() / 2]
 	var floor_y: float = spot[0].y
 	kart.global_position = Vector3(spot[0].x, floor_y + 0.6, spot[0].z)
@@ -43,6 +45,7 @@ func _ready() -> void:
 	while resets == 0 and frames < 900:
 		await get_tree().physics_frame
 		frames += 1
+	check(splashes == ["lava"], "it burns in the lava (%s)" % ", ".join(splashes))
 	check(resets > 0, "and it is reset (%d frames)" % frames)
 	for i in 120:
 		await get_tree().physics_frame

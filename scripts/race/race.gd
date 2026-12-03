@@ -40,6 +40,14 @@ const RUN_UP := 110.0
 ## a jump's gap, to be put back past the gap (see _fell_in_gap()).
 const GAP_BELOW := 2.0
 const GAP_REACH := 12.0
+## On the ground, how close to the floor of a jump's gap a kart's middle has
+## to be to have landed in it, and how far past the road's edges the gap's
+## strip of water or lava goes (see Scenery._under_jumps()).
+const GAP_FLOOR := 1.0
+const GAP_MARGIN := 3.5
+## Falling into the gap of a raised jump with the floor no more than this
+## far under the road, a kart isn't put back until it lands in what's there.
+const GAP_DEEP := 10.0
 ## How much landing past a jump's gap a kart is put back on, in metres, so
 ## none of it hangs over the gap.
 const LANDING := 6.0
@@ -699,6 +707,20 @@ func _physics_process(delta: float) -> void:
 				kart.sink(level, builder.water.kind)
 				if racer.hud != null:
 					racer.hud.flash("Back on the track")
+		# Down on the floor of a jump's gap or pit it sinks in the water or
+		# burns in the lava there, or on ice, hay or dust it's only put back.
+		# Either way it goes back past the gap (see _fell_in_gap()).
+		if not kart.remote and kart.sinking_left <= 0.0 and _on_gap_floor(racer):
+			var under := "lava" if _in_pit(kart) else Scenery.under_jump(track.theme)
+			var floor_y := builder.ground_at(kart.global_position.x, kart.global_position.z)
+			if PaintedAreas.effect_of(under) != "":
+				kart.sink(floor_y + 0.1, under)
+				if racer.hud != null:
+					racer.hud.flash("Back on the track")
+			elif kart.slowdown_left <= 0.0:
+				kart.request_reset()
+				if racer.hud != null:
+					racer.hud.flash("Back on the track")
 		# If it's fallen off or wandered far away, put it back.
 		var fallen := below < -FALLEN
 		var pos := kart.global_position
@@ -706,9 +728,13 @@ func _physics_process(delta: float) -> void:
 		# so there it's only fallen once it's under the ground itself.
 		if fallen and builder.terrain != null and track.grounded_at(racer.offset, TrackBuilder.RAISED):
 			fallen = pos.y < builder.ground_at(pos.x, pos.z) - UNDERGROUND
-		# Down in a jump's pit it's fallen, though it's on the ground there.
-		if not fallen and below < -FALLEN and builder.terrain != null and builder.terrain.in_pit(pos.x, pos.z):
+		# Down on the floor of a jump's pit it's fallen, though it's on the
+		# ground there.
+		if not fallen and below < -FALLEN and _in_pit(kart) and _near_floor(kart):
 			fallen = true
+		# Falling into a raised jump's gap it waits to land in what's there.
+		if fallen and _over_gap(racer) and not _near_floor(kart) and kart.linear_velocity.y < -0.5 and middle.y - builder.ground_at(pos.x, pos.z) < GAP_DEEP:
+			fallen = false
 		# Over deep water or lava however far down, it falls in and sinks or
 		# burns there instead, unless it has landed on something solid.
 		if fallen:
@@ -849,6 +875,8 @@ func _by_the_road(racer: Racer, across: float) -> bool:
 ## Whether this kart is on a course up in the sky or a jump raised over the
 ## ground, below the road at `at`, and over a jump's gap or just short of one.
 func _fell_in_gap(racer: Racer, at: float) -> bool:
+	if _over_gap(racer) and _near_floor(racer.kart):
+		return true
 	var road := track.point_at(at)
 	if not Scenery.theme_named(track.theme).get("void", false) and road.y - builder.ground_at(road.x, road.z) <= TrackBuilder.RAISED:
 		return false
@@ -861,6 +889,31 @@ func _fell_in_gap(racer: Racer, at: float) -> bool:
 			return true
 		ahead += 1.0
 	return false
+
+
+## Whether this kart is down on the floor of a jump's gap on the ground, in
+## the strip of water or lava there, or on the floor of a jump split's pit.
+func _on_gap_floor(racer: Racer) -> bool:
+	return _near_floor(racer.kart) and (_in_pit(racer.kart) or _over_gap(racer))
+
+
+## Whether this kart is over a jump's gap on a course on the ground, across
+## the road's width and the margin either side of it.
+func _over_gap(racer: Racer) -> bool:
+	if Scenery.theme_named(track.theme).get("void", false) or track.solid_at(racer.offset):
+		return false
+	var across := (racer.kart.global_position - track.point_at(racer.offset)).dot(track.right_at(racer.offset))
+	return absf(across) <= track.width * 0.5 + GAP_MARGIN
+
+
+## Whether this kart's middle is within GAP_FLOOR of the ground under it.
+func _near_floor(kart: Kart) -> bool:
+	var pos := kart.global_position
+	return pos.y < builder.ground_at(pos.x, pos.z) + GAP_FLOOR
+
+
+func _in_pit(kart: Kart) -> bool:
+	return builder.terrain != null and builder.terrain.in_pit(kart.global_position.x, kart.global_position.z)
 
 
 ## Where to put a kart back that would go at `at`: there, if there's road
