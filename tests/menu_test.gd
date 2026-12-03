@@ -35,6 +35,7 @@ func _ready() -> void:
 	var saved_split = Game.settings.get_value("race", "split", Game.SOLO)
 	var saved_second = Game.settings.get_value("race", "player_two", "brickley")
 	var saved_drivers := [Game.settings.get_value("race", "driver", ""), Game.settings.get_value("race", "player_two_driver", "")]
+	Game.settings.set_value("app", "welcomed", true)
 	Game.start(host)
 	check(screen() is SplashScreen, "the game opens on the splash")
 	await frames(3)

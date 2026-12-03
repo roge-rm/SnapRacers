@@ -113,7 +113,12 @@ var creation_path := ""
 func _ready() -> void:
 	# Esc and Back still work while a race is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var had_settings := FileAccess.file_exists(SETTINGS)
 	settings.load(SETTINGS)
+	if not settings.has_section_key("app", "welcomed") and (had_settings or _has_saves()):
+		# Updating from an older version: no welcome.
+		settings.set_value("app", "welcomed", true)
+		save_settings()
 	_move_old_stock()
 	if FileAccess.file_exists(CURRENT_KART):
 		design = KartDesign.load_file(CURRENT_KART)
@@ -171,6 +176,7 @@ func start(host: Node, splash := true) -> void:
 	_start_motion()
 	part_pictures()
 	if not splash:
+		settings.set_value("app", "welcomed", true)
 		settings.set_value("race", "weather", "clear")
 		settings.set_value("race", "time", "day")
 		settings.set_value("race", "reversed", false)
@@ -1162,6 +1168,28 @@ func set_setting(section: String, key: String, value: Variant) -> void:
 
 
 ## Saves the settings after something's changed them, like new bindings.
+## Whether the welcome is still to be shown.
+func welcome_due() -> bool:
+	return not bool(settings.get_value("app", "welcomed", false))
+
+
+## Saves that the welcome has been shown.
+func welcomed() -> void:
+	settings.set_value("app", "welcomed", true)
+	save_settings()
+
+
+## Whether there's a saved kart, driver, course or cup from before.
+func _has_saves() -> bool:
+	if FileAccess.file_exists(CURRENT_KART) or FileAccess.file_exists(CURRENT_DRIVER):
+		return true
+	for folder in ["karts", "drivers", "courses", "cups"]:
+		var dir := DirAccess.open("user://" + folder)
+		if dir != null and not dir.get_files().is_empty():
+			return true
+	return false
+
+
 func save_settings() -> void:
 	settings.save(SETTINGS)
 

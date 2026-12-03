@@ -15,6 +15,9 @@ func _ready() -> void:
 	# A web page can't close itself, so there it has no Quit.
 	if not OS.has_feature("web"):
 		MenuStyle.back_at_bottom(column, go_back, "Quit")
+	if Game.welcome_due():
+		Game.welcomed()
+		WelcomeWindow.open.call_deferred(self)
 
 
 ## Back from the menu leaves the game, the way apps usually do.
