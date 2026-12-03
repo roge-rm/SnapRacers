@@ -2,10 +2,13 @@ class_name CupBuilder
 extends Control
 
 ## Make a Grand Prix cup of your own or change one, with a name and its races
-## in order, from the game's courses and the ones you've built.
+## in order, from the courses you've built.
 
 ## A trophy tile's size.
 const TILE := Vector2(96.0, 120.0)
+## The course cards to a row, and the gap between them.
+const COLUMNS := 3
+const GAP := 12
 
 var path := ""
 var back := Callable()
@@ -15,6 +18,7 @@ var _trophies: HFlowContainer
 ## The trophy tiles' pictures by their key, filled in as they're taken.
 var _tiles := {}
 var _list: VBoxContainer
+var _picker: GridContainer
 var _problem: Label
 var _save: Button
 var _share: Button
@@ -72,14 +76,35 @@ func _ready() -> void:
 		row.add_child(MenuStyle.link("Delete it", func() -> void: _delete_dialog.popup_centered()))
 
 	column.add_child(MenuStyle.heading("Add a race"))
-	for game_cup in GrandPrix.cups():
-		for id in game_cup.tracks:
-			column.add_child(_course_button(Tracks.path_of(id)))
-	var yours := CourseDesign.saved().filter(func(p): return CourseDesign.load_file(p) != null and CourseDesign.load_file(p).problems().is_empty())
-	if not yours.is_empty():
-		column.add_child(MenuStyle.heading("Your courses"))
-		for p in yours:
-			column.add_child(_course_button(p))
+	_picker = GridContainer.new()
+	_picker.columns = COLUMNS
+	_picker.add_theme_constant_override("h_separation", GAP)
+	_picker.add_theme_constant_override("v_separation", GAP)
+	column.add_child(_picker)
+	var yours := CourseGrid.your_courses()
+	for p in yours:
+		var card := CourseGrid.preview_card(p, MenuStyle.ACCENT)
+		card.content.get_child(0).custom_minimum_size.y = 150.0
+		card.tapped.connect(func() -> void:
+			if cup.add(p):
+				_show()
+			else:
+				Sounds.play("fx/nope"))
+		_picker.add_child(card)
+	if yours.is_empty():
+		var make := MenuCard.new()
+		make.set_meta("add", true)
+		make.content.alignment = BoxContainer.ALIGNMENT_CENTER
+		make.plus()
+		make.line("Make a course")
+		make.line("Opens the track editor", false)
+		make.tapped.connect(Game.show_track_editor)
+		_picker.add_child(make)
+	# The margins grow to clear a camera hole, which changes the room.
+	var margin := MenuStyle.page_margin(column)
+	margin.resized.connect(_fit.bind(column))
+	margin.theme_changed.connect(_fit.bind(column))
+	_fit(column)
 	MenuStyle.back_at_bottom(column, go_back)
 
 	_delete_dialog = ConfirmationDialog.new()
@@ -148,16 +173,12 @@ func _on_picture(key: String, picture: Texture2D) -> void:
 			tile.icon = picture
 
 
-func _course_button(course_path: String) -> Button:
-	var track := TrackPath.load_file(course_path)
-	var button := MenuStyle.button(track.name, func() -> void:
-		if cup.add(course_path):
-			_show()
-		else:
-			Sounds.play("fx/nope"), CourseOutline.describe(track))
-	button.custom_minimum_size.y = 76.0
-	button.set_meta("track", course_path)
-	return button
+## Cards share the room inside the margins evenly.
+func _fit(column: Control) -> void:
+	var width := minf(MenuStyle.page_room(column), 760.0)
+	var card_width := (width - GAP * (COLUMNS - 1)) / COLUMNS
+	for card in _picker.get_children():
+		card.custom_minimum_size.x = card_width
 
 
 ## The races so far and whether it can be saved.

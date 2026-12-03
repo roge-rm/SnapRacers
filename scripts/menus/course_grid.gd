@@ -98,11 +98,8 @@ func _course_card(path: String, colour: Color) -> MenuCard:
 	return card
 
 
-## A card for a course: its layout, name and summary, your record in a time
-## trial, and Share on one of your own. Tapping it picks a kart and races,
-## with `back` for Back from the kart picker. `host` holds the Share window.
-static func course_card(path: String, colour: Color, for_mode: String, for_one: bool, own: bool, host: Node, back: Callable) -> MenuCard:
-	var id := Tracks.id_of(path)
+## A card with a course's layout, name and summary, and nothing to tap yet.
+static func preview_card(path: String, colour: Color) -> MenuCard:
 	var outline := CourseOutline.of(path)
 	var card := MenuCard.new(colour)
 	card.set_meta("track", path)
@@ -111,6 +108,15 @@ static func course_card(path: String, colour: Color, for_mode: String, for_one: 
 	card.content.add_child(view)
 	card.line(outline.name)
 	card.line(outline.summary, false)
+	return card
+
+
+## A card for a course: its layout, name and summary, your record in a time
+## trial, and Share on one of your own. Tapping it picks a kart and races,
+## with `back` for Back from the kart picker. `host` holds the Share window.
+static func course_card(path: String, colour: Color, for_mode: String, for_one: bool, own: bool, host: Node, back: Callable) -> MenuCard:
+	var id := Tracks.id_of(path)
+	var card := preview_card(path, colour)
 	if for_mode == Game.MODE_TIME_TRIAL and Records.best_time(id) > 0.0:
 		var record := card.line("Record %s, best lap %s" % [RaceHud.clock(Records.best_time(id)), RaceHud.clock(Records.best_lap(id))], false)
 		record.theme_type_variation = "AccentLabel"
