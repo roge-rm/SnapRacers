@@ -91,7 +91,7 @@ func _init(for_mode := Game.MODE_GRAND_PRIX, for_one := false, your_cups := fals
 	mode = for_mode
 	alone = for_one
 	page = YOURS if your_cups else str(_last_page.get(mode, CLASSIC))
-	if not page in PAGES or (page == YOURS and mode != Game.MODE_GRAND_PRIX):
+	if not page in PAGES:
 		page = CLASSIC
 
 
@@ -123,8 +123,7 @@ func _ready() -> void:
 	PadFocus.focus_first(_grid)
 
 
-## The pages in order. Outside a Grand Prix the last is Your courses, which
-## opens on its own screen.
+## The pages in order. Outside a Grand Prix the last is Your courses.
 func _pages() -> Array[String]:
 	return PAGES
 
@@ -155,13 +154,9 @@ func next_tab(by: int) -> void:
 	_turn(pages[posmod(pages.find(page) + by, pages.size())])
 
 
-## Opens another page, with a controller's focus on its first card. Your
-## courses opens CourseGrid instead.
+## Opens another page, with a controller's focus on its first card.
 func _turn(to: String) -> void:
 	if to == page:
-		return
-	if to == YOURS and mode != Game.MODE_GRAND_PRIX:
-		Game.show_course_grid(mode, alone, CourseGrid.YOURS)
 		return
 	_show_page(to)
 	if PadFocus.using_pad and _grid.get_child_count() > 0:
@@ -190,7 +185,9 @@ func _show_page(which: String) -> void:
 	scroll.scroll_vertical = 0
 	# Your cups grows down from the top as cups are added.
 	_column.get_parent().size_flags_vertical = SIZE_FILL if yours else SIZE_EXPAND_FILL
-	if yours:
+	if yours and mode != Game.MODE_GRAND_PRIX:
+		_your_courses()
+	elif yours:
 		for path in CupDesign.saved():
 			var mine := CupDesign.load_file(path)
 			if mine != null and mine.problem() == "":
@@ -409,6 +406,21 @@ func _your_cup(mine: CupDesign, path: String) -> void:
 
 
 ## A card with only words on it, for Make a cup and Add a cup.
+## The courses you've built, each with Share, and a card to add one.
+func _your_courses() -> void:
+	for path in CourseGrid.your_courses():
+		var card := CourseGrid.course_card(path, MenuStyle.ACCENT, mode, alone, true, self, Game.show_tracks.bind(mode, alone))
+		var view: Control = card.content.get_child(0)
+		view.custom_minimum_size.y = OUTLINES
+		_outlines.append(view)
+		_grid.add_child(card)
+	var add := _card_with_words("Add a course", "From a code or a file", func() -> void:
+		AddWindow.open(self, "Add a course").done.connect(func(any_added: bool) -> void:
+			if any_added:
+				Game.show_tracks(mode, alone)))
+	add.set_meta("add", true)
+
+
 func _card_with_words(text: String, more: String, action: Callable) -> MenuCard:
 	var card := MenuCard.new()
 	card.content.alignment = BoxContainer.ALIGNMENT_CENTER

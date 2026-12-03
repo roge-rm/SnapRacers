@@ -6,7 +6,7 @@ extends Node
 ##
 ##   XDG_DATA_HOME=build/creations/cup_pages tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/cup_pages_test.tscn
 
-const CLASSIC_IDS := ["baseplate", "axle", "gearbox", "keystone", "legends", "gravel", "hangar", "corkscrew"]
+const CLASSIC_IDS := ["baseplate", "axle", "gearbox", "keystone", "legends", "gravel", "hangar", "corkscrew", "sprocket"]
 const WORLD_IDS := ["island", "alpine", "canyon", "jungle", "city", "sky"]
 
 var failures := 0
@@ -116,7 +116,7 @@ func _ready() -> void:
 
 func _split() -> void:
 	print("-- Pages from the cups file")
-	check(GrandPrix.cups_on("classic").map(func(c): return c.id) == CLASSIC_IDS, "Classic has the first eight cups in order")
+	check(GrandPrix.cups_on("classic").map(func(c): return c.id) == CLASSIC_IDS, "Classic has the first nine cups in order")
 	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other six in order")
 
 
@@ -154,8 +154,8 @@ func _most_on_a_page() -> void:
 			grid.free()
 	get_tree().root.size = Vector2i(1280, 720)
 	GrandPrix._cups = was
-	# Eight make 4 by 2 and six 4 and 2.
-	for which in [[CupGrid.CLASSIC, 2], [CupGrid.WORLD, 2]]:
+	# Nine make 4, 4 and 1, and six 4 and 2.
+	for which in [[CupGrid.CLASSIC, 3], [CupGrid.WORLD, 2]]:
 		CupGrid._last_page[Game.MODE_PRACTICE] = which[0]
 		grid = CupGrid.new(Game.MODE_PRACTICE, true)
 		add_child(grid)
@@ -239,10 +239,12 @@ func _turning() -> void:
 	check(screen() == grid and grid.page == CupGrid.WORLD, "RB goes to World")
 	grid._next_arrow.pressed.emit()
 	await frames(3)
-	check(screen() is CourseGrid and screen().cup == CourseGrid.YOURS, "and the arrow on from there opens your courses")
-	screen().go_back()
+	check(screen() == grid and grid.page == CupGrid.YOURS and title_of(grid) == "Your courses", "and the arrow on from there turns to Your courses")
+	check(grid._grid.get_children().any(func(c): return c.has_meta("add")), "which has Add a course")
+	check(grid._next_arrow.disabled and not grid._back_arrow.disabled, "with the arrow back still there")
+	grid._back_arrow.pressed.emit()
 	await frames(3)
-	check(screen() is CupGrid and screen().page == CupGrid.WORLD, "Back from them comes back to World")
+	check(screen() == grid and grid.page == CupGrid.WORLD, "and it goes back to World")
 	Game.show_menu()
 	await frames(2)
 

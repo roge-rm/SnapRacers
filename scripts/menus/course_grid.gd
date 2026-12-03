@@ -93,39 +93,47 @@ func _fit() -> void:
 
 
 func _course_card(path: String, colour: Color) -> MenuCard:
+	var card := course_card(path, colour, mode, alone, cup == YOURS, self, Game.show_course_grid.bind(mode, alone, cup))
+	card.content.get_child(0).custom_minimum_size.y = 400.0
+	return card
+
+
+## A card for a course: its layout, name and summary, your record in a time
+## trial, and Share on one of your own. Tapping it picks a kart and races,
+## with `back` for Back from the kart picker. `host` holds the Share window.
+static func course_card(path: String, colour: Color, for_mode: String, for_one: bool, own: bool, host: Node, back: Callable) -> MenuCard:
 	var id := Tracks.id_of(path)
 	var outline := CourseOutline.of(path)
 	var card := MenuCard.new(colour)
 	card.set_meta("track", path)
 	var view := CourseOutlineView.new(path, colour)
 	view.thickness = 4.0
-	view.custom_minimum_size = Vector2(0.0, 400.0)
 	card.content.add_child(view)
 	card.line(outline.name)
 	card.line(outline.summary, false)
-	if mode == Game.MODE_TIME_TRIAL and Records.best_time(id) > 0.0:
+	if for_mode == Game.MODE_TIME_TRIAL and Records.best_time(id) > 0.0:
 		var record := card.line("Record %s, best lap %s" % [RaceHud.clock(Records.best_time(id)), RaceHud.clock(Records.best_lap(id))], false)
 		record.theme_type_variation = "AccentLabel"
-	if cup == YOURS:
+	if own:
 		var share := MenuStyle.chip("Share", func() -> void:
 			var course := CourseDesign.load_file(path)
 			if course != null:
-				ShareWindow.open(course.to_dict(), self))
-		share.size_flags_horizontal = SIZE_SHRINK_CENTER
+				ShareWindow.open(course.to_dict(), host))
+		share.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		# The card's words ignore the mouse, but this has to be tapped.
-		share.mouse_filter = MOUSE_FILTER_STOP
+		share.mouse_filter = Control.MOUSE_FILTER_STOP
 		card.content.add_child(share)
 	# A race from the Multiplayer menu is for two on this phone, who have
 	# picked their drivers and karts already, so it starts at once.
-	var two := mode == Game.MODE_RACE and not alone
+	var two := for_mode == Game.MODE_RACE and not for_one
 	# The picker shows what random weather means for this mode.
 	card.tapped.connect(func() -> void:
-		Game.mode = mode
-		var start := _starter(mode, path, alone)
+		Game.mode = for_mode
+		var start := _starter(for_mode, path, for_one)
 		if two:
 			start.call()
 		else:
-			Game.show_race_setup(start, Game.show_course_grid.bind(mode, alone, cup), mode == Game.MODE_RACE, false))
+			Game.show_race_setup(start, back, for_mode == Game.MODE_RACE, false))
 	return card
 
 
