@@ -21,6 +21,7 @@
 		{ "id": "jungle", "page": "world", "name": "Jungle Cup", "tracks": ["parrot_perch", "cascade_creek", "pyramid_plunge", "monsoon_mire"], "music": "race_jungle", "colour": "#a5ca18", "trophy": { "top": "temple_head" } },
 		{ "id": "polar", "page": "world", "name": "Polar Cup", "tracks": ["penguin_parade", "glacier_glide", "frozen_fjord", "aurora_avenue"], "music": "race_polar", "colour": "#7fd0e8", "trophy": { "top": "igloo" } },
 		{ "id": "city", "page": "world", "name": "City Cup", "tracks": ["lantern_lane", "skyline_sprint", "double_decker_dash", "tuk_tuk_turns"], "music": "race_city", "colour": "#f5cd2f", "trophy": { "top": "traffic_light" } },
+		{ "id": "fairground", "page": "world", "name": "Fairground Cup", "tracks": ["candyfloss_corners", "waltzer_whirl", "helter_skelter", "rollercoaster_rush"], "music": "race_fairground", "colour": "#ff9ec4", "trophy": { "top": "ferris_wheel" } },
 		{ "id": "sky", "page": "world", "name": "Sky Cup", "tracks": ["cumulus_curl", "weathervane_way", "zeppelin_zigzag", "skylark_swoop"], "music": "race_sky", "colour": "#5ab4e5", "trophy": { "top": "balloon" } }
 	]
 }

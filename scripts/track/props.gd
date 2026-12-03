@@ -77,6 +77,8 @@ const ROOM := {
 	"drive_through_barn": 16.0, "corn": 2.0, "scarecrow": 1.2, "bales": 2.4, "tractor": 2.6,
 	"market_stalls": 6.0, "container_ship": 30.0, "drawbridge_towers": 4.0, "gantry_crane": 16.0,
 	"igloo": 4.0, "iceberg": 6.0, "icebreaker": 20.0, "ice_cave": 14.0,
+	"waltzer": 10.0, "teacups": 11.0, "helter_skelter": 5.0, "big_top": 12.0, "dodgems": 10.0,
+	"hoopla": 2.4, "coconut_shy": 2.4, "candyfloss_stall": 2.4, "coaster_station": 9.0, "bulb_arch": 12.0,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -93,7 +95,7 @@ const DEPTH := {"falls_isle": 38.0}
 ## their solid parts is near the road: the cable car, rope bridge, lantern
 ## gate and overpass put across the road, and the canopy walk at 1.5 times its
 ## size or more.
-const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave"]
+const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave", "bulb_arch"]
 ## How far past the wall a placed landmark keeps from the road.
 const LANDMARK_GAP := 3.0
 ## Landmarks turn in steps of this many degrees, and come in these sizes.
@@ -229,6 +231,16 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"iceberg": iceberg(kit, at_grid, rng)
 		"icebreaker": icebreaker(kit, at_grid, facing)
 		"ice_cave": ice_cave(kit, at_grid, facing)
+		"waltzer": waltzer(kit, at_grid)
+		"teacups": teacups(kit, at_grid)
+		"helter_skelter": helter_skelter(kit, at_grid, facing)
+		"big_top": big_top(kit, at_grid, facing)
+		"dodgems": dodgems(kit, at_grid, facing)
+		"hoopla": hoopla(kit, at_grid, facing)
+		"coconut_shy": coconut_shy(kit, at_grid, facing)
+		"candyfloss_stall": candyfloss_stall(kit, at_grid, facing)
+		"coaster_station": coaster_station(kit, at_grid, facing)
+		"bulb_arch": bulb_arch(kit, at_grid, facing)
 		"fence": fence(kit, at_grid, facing)
 		"house": house(kit, at_grid, facing, [WHITE, TAN, YELLOW, NOUGAT][rng.randi() % 4], [RED, DARK_GREY, BLUE, BROWN][rng.randi() % 4])
 		"cottage": house(kit, at_grid, facing, DARK_RED, DARK_GREY, true)
@@ -3594,3 +3606,324 @@ static func ice_cave(kit: SceneryKit, at: Vector3, facing: int) -> void:
 		var lean := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.BACK, 0.2 * (1.0 if k % 2 == 0 else -1.0))
 		var h := 2.6 + (k % 3) * 0.8
 		kit.turned_cone(at + _turn(Vector3((k % 2) * 1.4 - 0.7, 7.6 + h * 0.5 - 0.2, spot), facing), 0.55, h, lean, ICE_GLOW, SceneryKit.GLOW)
+
+
+# The Fairground Cup.
+
+const BULBS := [Color("#ff5a4a"), Color("#ffd23a"), Color("#5ad0ff"), Color("#7dff7a"), Color("#ff7ad8")]
+
+
+## A string of small glowing bulbs from `a` to `b`, sagging in the middle by
+## `sag` metres, in the colours of `colours` in turn.
+static func _bulb_line(kit: SceneryKit, a: Vector3, b: Vector3, count: int, sag: float, colours: Array = BULBS) -> void:
+	for k in count + 1:
+		var t := float(k) / count
+		var p := a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+		kit.box(p - Vector3(0.15, 0.15, 0.15), Vector3(0.3, 0.3, 0.3), colours[k % colours.size()], SceneryKit.GLOW, false)
+
+
+## Bulbs round a circle of `radius` at height `y`.
+static func _bulb_ring(kit: SceneryKit, at: Vector3, radius: float, y: float, count: int, colours: Array = BULBS) -> void:
+	for k in count:
+		var a := TAU * k / count
+		var p := at + Vector3(cos(a) * radius, y, sin(a) * radius)
+		kit.box(p - Vector3(0.15, 0.15, 0.15), Vector3(0.3, 0.3, 0.3), colours[k % colours.size()], SceneryKit.GLOW, false)
+
+
+## A striped awning `width` across and `depth` deep, high at the back and
+## sloping down to the front, with its top edge `y` up at the middle. `from`
+## and `to` are its two colours.
+static func _awning(kit: SceneryKit, at: Vector3, facing: int, width: float, depth: float, y: float, z: float, from: Color, to: Color) -> void:
+	var tilt := 0.3
+	var turn := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.RIGHT, tilt)
+	var strips := roundi(width / 0.55)
+	var each := width / strips
+	for k in strips:
+		var x := -width * 0.5 + each * (k + 0.5)
+		var colour := from if k % 2 == 0 else to
+		kit.turned_box(at + _turn(Vector3(x, y, z), facing), Vector3(each, 0.1, depth / cos(tilt)), turn, colour, SceneryKit.SMOOTH)
+		_box(kit, at, Vector3(x, y - sin(tilt) * depth * 0.5 - 0.35, z + depth * 0.5), Vector3(each * 0.9, 0.35, 0.05), facing, colour, SceneryKit.SMOOTH, false)
+
+
+## Strings of bulbs over a road of `half` metres either side of the middle:
+## two arches of bulbs, one in front of the other, from `height` up at the
+## posts to `rise` higher in the middle.
+static func _bulb_span(kit: SceneryKit, at: Vector3, facing: int, half: float, height: float, rise: float) -> void:
+	var count := 22
+	for z in [-0.5, 0.5]:
+		for k in count + 1:
+			var t := float(k) / count
+			var x := lerpf(-half, half, t)
+			var y := height + rise * (1.0 - pow(2.0 * t - 1.0, 2.0))
+			var p := at + _turn(Vector3(x, y, z), facing)
+			kit.box(p - Vector3(0.18, 0.18, 0.18), Vector3(0.36, 0.36, 0.36), BULBS[(k + (1 if z > 0.0 else 0)) % BULBS.size()], SceneryKit.GLOW, false)
+	# A few strings hanging down from the arch to the posts, and a banner.
+	for side in [-1.0, 1.0]:
+		_bulb_line(kit, at + _turn(Vector3(side * half, height, 0.0), facing), at + _turn(Vector3(side * half * 0.5, height + rise * 0.75, 0.0), facing), 5, 0.5)
+	_box(kit, at, Vector3(0.0, height + rise + 0.6, 0.0), Vector3(half * 0.8, 1.4, 0.2), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, height + rise + 0.8, 0.12), Vector3(half * 0.7, 1.0, 0.1), facing, YELLOW, SceneryKit.GLOW, false)
+
+
+## An arch of coloured bulbs over the road, on two striped posts. Only the
+## posts are solid (see SPANNING).
+static func bulb_arch(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var half := 10.0
+	for side in [-1.0, 1.0]:
+		_box(kit, at, Vector3(side * half, 0.0, 0.0), Vector3(1.4, 0.8, 1.4), facing, DARK_GREY)
+		for k in 6:
+			_box(kit, at, Vector3(side * half, 0.8 + k * 1.0, 0.0), Vector3(0.9, 1.0, 0.9), facing, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, k == 0)
+		kit.ball(at + _turn(Vector3(side * half, 7.2, 0.0), facing), Vector3(1.0, 1.0, 1.0), Basis.IDENTITY, YELLOW, SceneryKit.GLOW)
+	_bulb_span(kit, at, facing, half, 7.0, 3.0)
+
+
+## A Waltzer: a round platform with six cars on a turning ring
+## round a red column, under a striped canopy with a ring of bulbs. The
+## ring, cars and canopy go slowly round. Only the platform is solid.
+static func waltzer(kit: SceneryKit, at: Vector3) -> void:
+	kit.cylinder(at, 9.0, 0.7, DARK_GREY, SceneryKit.SMOOTH, true)
+	kit.cylinder(at + Vector3.UP * 0.7, 1.6, 4.4, RED, SceneryKit.SMOOTH)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.7), {"spin": Vector3.UP, "speed": 0.45})
+	kit.cylinder(at + Vector3.UP * 0.7, 7.6, 0.25, DARK_RED, SceneryKit.SMOOTH)
+	var colours := [YELLOW, AZURE, PINK, ORANGE, GREEN, BLUE]
+	for k in 6:
+		var a := TAU * k / 6.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var turn := Basis(Vector3.UP, -a)
+		kit.turned_box(at + Vector3.UP * 1.4 + out * 3.2, Vector3(0.3, 0.3, 3.6), turn, LIGHT_GREY)
+		var car := at + out * 5.6
+		kit.turned_box(car + Vector3.UP * 1.6, Vector3(2.4, 0.9, 2.6), turn, colours[k], SceneryKit.SMOOTH)
+		kit.turned_box(car + out * -0.9 + Vector3.UP * 2.4, Vector3(0.5, 1.0, 2.4), turn, colours[k].lightened(0.25), SceneryKit.SMOOTH)
+		kit.turned_box(car + out * 1.3 + Vector3.UP * 1.95, Vector3(0.3, 0.5, 2.4), turn, WHITE, SceneryKit.SMOOTH)
+	for k in 8:
+		kit.cylinder(at + Vector3.UP * (5.1 + k * 0.3), 8.6 - k * 1.0, 0.3, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 7.5, 0.3, 1.4, YELLOW, SceneryKit.GLOW)
+	_bulb_ring(kit, at, 8.7, 5.0, 24)
+	_bulb_ring(kit, at, 5.0, 5.0, 14)
+	kit.end_mover()
+
+
+## Giant teacups: a turntable with four big cups on saucers round a pole with
+## a striped parasol and a ring of bulbs. The whole turntable goes slowly
+## round. Only the base is solid.
+static func teacups(kit: SceneryKit, at: Vector3) -> void:
+	kit.cylinder(at, 10.0, 0.5, DARK_GREY, SceneryKit.SMOOTH, true)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.5), {"spin": Vector3.UP, "speed": 0.35})
+	kit.cylinder(at + Vector3.UP * 0.5, 9.0, 0.3, BLUE, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 0.8, 0.9, 6.0, WHITE, SceneryKit.SMOOTH)
+	var colours := [PINK, YELLOW, AZURE, ORANGE]
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var cup := at + out * 5.6 + Vector3.UP * 0.8
+		kit.cylinder(cup, 2.8, 0.2, WHITE, SceneryKit.SMOOTH)
+		kit.cylinder(cup + Vector3.UP * 0.2, 2.1, 1.7, colours[k], SceneryKit.SMOOTH)
+		kit.cylinder(cup + Vector3.UP * 1.9, 1.8, 0.1, WHITE, SceneryKit.SMOOTH)
+		kit.cylinder(cup + Vector3.UP * 1.9, 0.5, 0.35, colours[k].darkened(0.2), SceneryKit.SMOOTH)
+		var turn := Basis(Vector3.UP, -a)
+		kit.turned_box(cup + out * 2.3 + Vector3.UP * 1.1, Vector3(0.7, 1.1, 0.4), turn, colours[k].lightened(0.15), SceneryKit.SMOOTH)
+		kit.turned_box(cup + out * 2.1 + Vector3.UP * 1.9, Vector3(0.5, 0.35, 0.4), turn, colours[k].lightened(0.15), SceneryKit.SMOOTH)
+		kit.turned_box(cup + out * 2.1 + Vector3.UP * 0.5, Vector3(0.5, 0.35, 0.4), turn, colours[k].lightened(0.15), SceneryKit.SMOOTH)
+	for k in 6:
+		kit.cylinder(at + Vector3.UP * (6.8 + k * 0.3), 3.8 - k * 0.55, 0.3, PINK if k % 2 == 0 else WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 8.6, 0.25, 0.9, YELLOW, SceneryKit.GLOW)
+	_bulb_ring(kit, at, 3.9, 6.7, 14)
+	kit.end_mover()
+
+
+## A helter skelter: a tall tower in red and white bands that narrows towards
+## the top, with a yellow slide winding round it three times, a little
+## lookout with a red roof and a flag on top. The tower's foot is solid.
+static func helter_skelter(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var tall := 24.0
+	for k in 16:
+		var y := k * tall / 16.0
+		kit.cylinder(at + Vector3.UP * y, lerpf(3.4, 2.0, float(k) / 16.0), tall / 16.0, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, k < 3)
+	var steps := 54
+	var from := 2.6
+	var to := tall - 2.2
+	var previous := Vector3.ZERO
+	for k in steps + 1:
+		var t := float(k) / steps
+		var a := t * TAU * 3.0 + 1.0
+		var y := lerpf(to, from, t)
+		var radius := lerpf(2.0, 3.4, 1.0 - (y / tall)) + 0.7
+		var spot := at + Vector3(cos(a) * radius, y, sin(a) * radius)
+		if k > 0:
+			var along := spot - previous
+			var basis := Basis.looking_at(along.normalized(), Vector3.UP)
+			kit.turned_box((spot + previous) * 0.5, Vector3(1.5, 0.25, along.length() + 0.15), basis, YELLOW, SceneryKit.SMOOTH)
+			kit.turned_box((spot + previous) * 0.5 + Vector3.UP * 0.35 + Vector3(cos(a), 0.0, sin(a)) * 0.7, Vector3(0.12, 0.5, along.length() + 0.15), basis, RED, SceneryKit.SMOOTH)
+		previous = spot
+	# The doorway at the foot.
+	_box(kit, at, Vector3(0.0, 0.0, 3.3), Vector3(1.4, 1.9, 0.2), facing, BLACK, SceneryKit.SMOOTH, false)
+	# The lookout and its roof.
+	kit.cylinder(at + Vector3.UP * tall, 2.4, 1.6, WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * (tall + 0.4), 2.5, 0.5, YELLOW, SceneryKit.GLOW)
+	kit.cone(at + Vector3.UP * (tall + 1.6), 2.9, 3.0, RED, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * (tall + 4.4), 0.08, 3.0, WHITE, SceneryKit.SMOOTH)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * (tall + 6.6)), {"swing": Vector3.UP, "angle": 0.35, "rate": 2.2})
+	kit.box(at + Vector3(0.7, tall + 6.1, 0.0), Vector3(1.4, 0.9, 0.06), YELLOW, SceneryKit.SMOOTH, false)
+	kit.end_mover()
+	_bulb_ring(kit, at, 2.6, tall + 1.5, 12)
+	_bulb_ring(kit, at, 3.5, 3.0, 14)
+
+
+## A circus big top: a round red tent with white stripes, a stepped striped
+## roof and a flag on top, an entrance in front trimmed with glowing posts and
+## a ring of bulbs along the eaves. The walls are solid.
+static func big_top(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	kit.cylinder(at, 9.8, 4.4, RED, SceneryKit.SMOOTH, true)
+	for k in 8:
+		var a := TAU * k / 8.0 + 0.2
+		var turn := Basis(Vector3.UP, -a + PI * 0.5)
+		kit.turned_box(at + Vector3(cos(a) * 9.85, 2.2, sin(a) * 9.85), Vector3(2.4, 4.3, 0.2), turn, WHITE, SceneryKit.SMOOTH)
+	for k in 14:
+		kit.cylinder(at + Vector3.UP * (4.4 + k * 0.5), 11.0 - k * 0.78, 0.5, WHITE if k % 2 == 0 else RED, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 11.4, 0.18, 3.0, WHITE, SceneryKit.SMOOTH)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at + Vector3.UP * 14.0), {"swing": Vector3.UP, "angle": 0.35, "rate": 2.2})
+	kit.box(at + Vector3(0.9, 13.4, 0.0), Vector3(1.8, 1.1, 0.06), YELLOW, SceneryKit.SMOOTH, false)
+	kit.end_mover()
+	_box(kit, at, Vector3(0.0, 0.0, 9.9), Vector3(3.6, 3.4, 0.3), facing, BLACK, SceneryKit.SMOOTH, false)
+	for x in [-2.1, 2.1]:
+		_box(kit, at, Vector3(x, 0.0, 10.1), Vector3(0.5, 3.8, 0.5), facing, YELLOW, SceneryKit.GLOW, false)
+	_box(kit, at, Vector3(0.0, 3.8, 10.1), Vector3(4.7, 0.6, 0.5), facing, YELLOW, SceneryKit.GLOW, false)
+	_bulb_ring(kit, at, 10.95, 4.35, 36)
+
+
+## A dodgems hall, its front open to the way it faces: a flat floor with
+## three solid walls, a striped roof, a glowing sign over the front with
+## bulbs along it, and a few little cars on poles inside.
+static func dodgems(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.3, 12.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.3, -5.8), Vector3(16.0, 4.4, 0.4), facing, BLUE)
+	for x in [-7.8, 7.8]:
+		_box(kit, at, Vector3(x, 0.3, 0.0), Vector3(0.4, 4.4, 12.0), facing, BLUE)
+		_box(kit, at, Vector3(x, 0.3, 5.8), Vector3(0.6, 4.4, 0.6), facing, RED, SceneryKit.SMOOTH, false)
+	for k in 8:
+		_box(kit, at, Vector3(-7.0 + k * 2.0, 4.7, 0.0), Vector3(2.0, 0.4, 12.6), facing, YELLOW if k % 2 == 0 else RED, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 3.2, 6.0), Vector3(16.0, 1.5, 0.3), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 3.4, 6.2), Vector3(14.4, 1.0, 0.1), facing, PINK, SceneryKit.GLOW, false)
+	for k in 17:
+		_box(kit, at, Vector3(-8.0 + k, 4.75, 6.2), Vector3(0.3, 0.3, 0.3), facing, BULBS[k % BULBS.size()], SceneryKit.GLOW, false)
+	var colours := [RED, YELLOW, AZURE, GREEN, ORANGE, PINK]
+	for k in 6:
+		var x := -4.5 + (k % 3) * 4.5 + (1.0 if k >= 3 else -1.0)
+		var z := -2.5 + (k / 3) * 5.5
+		_box(kit, at, Vector3(x, 0.3, z), Vector3(1.5, 0.8, 2.0), facing, colours[k], SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 1.1, z - 0.2), Vector3(1.1, 0.4, 0.9), facing, WHITE, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 1.1, z - 0.9), Vector3(0.1, 3.2, 0.1), facing, BLACK, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 4.2, z - 0.9), Vector3(0.3, 0.2, 0.3), facing, YELLOW, SceneryKit.GLOW, false)
+
+
+## A hoop-la stall: a counter with a few hoops on it, a shelf of prizes
+## behind, a striped awning on four posts and a lit sign. The counter is solid.
+static func hoopla(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 0.7), Vector3(3.4, 1.1, 0.9), facing, ORANGE)
+	_box(kit, at, Vector3(0.0, 0.0, -0.8), Vector3(3.4, 2.6, 0.2), facing, BLUE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.0, -0.2), Vector3(3.0, 0.8, 0.8), facing, WHITE, SceneryKit.SMOOTH, false)
+	var prizes := [RED, YELLOW, AZURE, PINK, GREEN, ORANGE]
+	for k in 6:
+		_box(kit, at, Vector3(-1.2 + k * 0.48, 0.8, -0.2), Vector3(0.35, 0.5 + (k % 3) * 0.2, 0.35), facing, prizes[k], SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(-1.2 + k * 0.48, 1.7, -0.7), Vector3(0.4, 0.4, 0.3), facing, prizes[(k + 2) % 6], SceneryKit.SMOOTH, false)
+	for k in 3:
+		kit.cylinder(at + _turn(Vector3(-0.5 + k * 0.5, 1.1 + k * 0.05, 0.7), facing), 0.3, 0.05, YELLOW, SceneryKit.SMOOTH)
+	for x in [-1.7, 1.7]:
+		_box(kit, at, Vector3(x, 0.0, -0.9), Vector3(0.12, 2.8, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.0, 1.2), Vector3(0.12, 2.4, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_awning(kit, at, facing, 3.6, 2.4, 2.9, 0.1, RED, WHITE)
+	_box(kit, at, Vector3(0.0, 3.0, 1.15), Vector3(2.4, 0.5, 0.1), facing, YELLOW, SceneryKit.GLOW, false)
+	_bulb_line(kit, at + _turn(Vector3(-1.8, 2.5, 1.3), facing), at + _turn(Vector3(1.8, 2.5, 1.3), facing), 8, 0.2)
+
+
+## A coconut shy: a counter with balls on it, three rows of coconuts on posts
+## in front of a striped backdrop, under a striped awning. The counter is
+## solid.
+static func coconut_shy(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 1.0), Vector3(3.4, 1.0, 0.8), facing, GREEN)
+	for k in 6:
+		_box(kit, at, Vector3(-1.6 + k * 0.64, 0.0, -1.2), Vector3(0.64, 2.8, 0.15), facing, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, false)
+	for row in 3:
+		for k in 4 - row:
+			var x := (k - (3 - row) * 0.5) * 0.8
+			var z := -0.6 + row * 0.4
+			kit.cylinder(at + _turn(Vector3(x, 0.0, z), facing), 0.1, 0.9 + row * 0.2, WHITE, SceneryKit.SMOOTH)
+			kit.ball(at + _turn(Vector3(x, 1.2 + row * 0.2, z), facing), Vector3(0.5, 0.5, 0.5), Basis.IDENTITY, BROWN, SceneryKit.PLAIN)
+	for k in 3:
+		kit.ball(at + _turn(Vector3(-0.5 + k * 0.5, 1.2, 1.0), facing), Vector3(0.35, 0.35, 0.35), Basis.IDENTITY, WHITE, SceneryKit.PLAIN)
+	for x in [-1.7, 1.7]:
+		_box(kit, at, Vector3(x, 0.0, -1.3), Vector3(0.12, 3.0, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.0, 1.3), Vector3(0.12, 2.5, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_awning(kit, at, facing, 3.6, 2.8, 3.0, 0.0, BLUE, YELLOW)
+	_bulb_line(kit, at + _turn(Vector3(-1.8, 2.6, 1.5), facing), at + _turn(Vector3(1.8, 2.6, 1.5), facing), 8, 0.2)
+
+
+## A candyfloss stall: a pink counter with the spinner and a rack of bags of
+## candyfloss on it, a striped awning and a giant ball of candyfloss on a pole
+## on top. The counter is solid.
+static func candyfloss_stall(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 0.5), Vector3(3.0, 1.1, 1.2), facing, PINK)
+	_box(kit, at, Vector3(0.0, 0.0, -0.9), Vector3(3.0, 2.4, 0.2), facing, AZURE, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + _turn(Vector3(0.7, 1.1, 0.5), facing), 0.6, 0.5, WHITE, SceneryKit.SMOOTH)
+	kit.ball(at + _turn(Vector3(0.7, 1.9, 0.5), facing), Vector3(1.4, 1.1, 1.4), Basis.IDENTITY, PINK.lightened(0.3), SceneryKit.PLAIN)
+	for k in 4:
+		var colour: Color = [PINK, WHITE, AZURE, PINK][k]
+		kit.cylinder(at + _turn(Vector3(-1.2 + k * 0.35, 1.1, 0.4), facing), 0.04, 0.9, WHITE, SceneryKit.SMOOTH)
+		kit.ball(at + _turn(Vector3(-1.2 + k * 0.35, 2.1, 0.4), facing), Vector3(0.6, 0.6, 0.6), Basis.IDENTITY, colour, SceneryKit.PLAIN)
+	for x in [-1.5, 1.5]:
+		_box(kit, at, Vector3(x, 0.0, -0.9), Vector3(0.12, 2.8, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.0, 1.1), Vector3(0.12, 2.4, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_awning(kit, at, facing, 3.4, 2.2, 2.8, 0.1, PINK, WHITE)
+	kit.cylinder(at + _turn(Vector3(0.0, 3.0, -0.4), facing), 0.06, 1.2, WHITE, SceneryKit.SMOOTH)
+	kit.ball(at + _turn(Vector3(0.0, 4.6, -0.4), facing), Vector3(2.2, 1.8, 2.2), Basis.IDENTITY, PINK.lightened(0.3), SceneryKit.GLOW)
+	_bulb_line(kit, at + _turn(Vector3(-1.7, 2.4, 1.3), facing), at + _turn(Vector3(1.7, 2.4, 1.3), facing), 8, 0.2)
+
+
+## A rollercoaster station facing the way you queue: a lit hall with a stepped
+## striped roof and a tall glowing sign, a queue fence in front, and the track
+## leaving the back of it on stilts with a little train waiting on it.
+## The hall is solid.
+static func coaster_station(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 0.0), Vector3(14.0, 4.4, 8.0), facing, WHITE)
+	_box(kit, at, Vector3(0.0, 0.0, 3.9), Vector3(10.0, 3.0, 0.3), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 3.0, 4.0), Vector3(10.0, 0.9, 0.2), facing, ORANGE, SceneryKit.GLOW, false)
+	for k in 3:
+		_box(kit, at, Vector3(0.0, 4.4 + k * 0.7, 0.0), Vector3(14.6 - k * 3.6, 0.7, 8.6 - k * 2.0), facing, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, false)
+	for x in [-6.2, 6.2]:
+		_box(kit, at, Vector3(x, 0.0, 4.1), Vector3(0.7, 5.2, 0.7), facing, RED, SceneryKit.SMOOTH, false)
+	# The tall sign.
+	for x in [-2.4, 2.4]:
+		_box(kit, at, Vector3(x, 6.5, 0.0), Vector3(0.4, 6.0, 0.4), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 11.0, 0.0), Vector3(7.0, 2.2, 0.4), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 11.3, 0.25), Vector3(6.2, 1.5, 0.1), facing, PINK, SceneryKit.GLOW, false)
+	_bulb_line(kit, at + _turn(Vector3(-7.0, 4.3, 4.1), facing), at + _turn(Vector3(7.0, 4.3, 4.1), facing), 14, 0.0)
+	# The queue fence.
+	for k in 7:
+		var x := -6.0 + k * 2.0
+		_box(kit, at, Vector3(x, 0.0, 6.5 + (k % 2) * 1.2), Vector3(0.1, 1.0, 0.1), facing, RED, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x + 1.0, 0.7, 6.5 + 0.6), Vector3(2.0, 0.08, 0.08), facing, WHITE, SceneryKit.SMOOTH, false)
+	# The track out of the back, with its supports and the train.
+	for x in [-0.8, 0.8]:
+		_box(kit, at, Vector3(x, 4.0, -4.0), Vector3(0.18, 0.18, 12.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	for k in 4:
+		_box(kit, at, Vector3(0.0, 3.8, -5.0 - k * 3.0), Vector3(2.0, 0.15, 0.3), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		if k > 0:
+			for x in [-0.8, 0.8]:
+				_box(kit, at, Vector3(x, 0.0, -5.0 - k * 3.0), Vector3(0.3, 3.8, 0.3), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	var colours := [RED, YELLOW, AZURE]
+	for k in 3:
+		_box(kit, at, Vector3(0.0, 4.2, -6.0 - k * 2.4), Vector3(1.8, 0.8, 2.2), facing, colours[k], SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(0.0, 5.0, -6.4 - k * 2.4), Vector3(1.8, 0.5, 0.3), facing, WHITE, SceneryKit.SMOOTH, false)
+
+
+## A fairground lamp post: a striped pole with a ring of bulbs near the top
+## and a string of bulbs out to a lamp over the road. Returns where the light
+## is.
+static func fair_lamp(kit: SceneryKit, at: Vector3, facing: int) -> Vector3:
+	for k in 5:
+		kit.cylinder(at + Vector3.UP * k * 1.6, 0.17, 1.6, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, k == 0)
+	_box(kit, at, Vector3(0.0, 7.6, LAMP_REACH * 0.5), Vector3(0.14, 0.14, LAMP_REACH), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	var head := at + _turn(Vector3(0.0, 7.1, LAMP_REACH), facing)
+	_box(kit, head, Vector3.ZERO, Vector3(0.8, 0.5, 0.8), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
+	_bulb_ring(kit, at, 0.45, 6.6, 6)
+	_bulb_line(kit, at + Vector3.UP * 7.6, head + Vector3.UP * 0.2, 4, 0.6)
+	return head

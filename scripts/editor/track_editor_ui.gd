@@ -92,6 +92,8 @@ const LANDMARKS := [
 	["Drive through barn", "drive_through_barn"], ["Corn", "corn"], ["Scarecrow", "scarecrow"], ["Hay bales", "bales"], ["Tractor", "tractor"],
 	["Market stalls", "market_stalls"], ["Container ship", "container_ship"], ["Drawbridge towers", "drawbridge_towers"], ["Gantry crane", "gantry_crane"],
 	["Igloo", "igloo"], ["Iceberg", "iceberg"], ["Icebreaker", "icebreaker"], ["Ice cave", "ice_cave"],
+	["Waltzer", "waltzer"], ["Giant teacups", "teacups"], ["Helter skelter", "helter_skelter"], ["Big top", "big_top"], ["Dodgems", "dodgems"],
+	["Hoop-la", "hoopla"], ["Coconut shy", "coconut_shy"], ["Candyfloss stall", "candyfloss_stall"], ["Coaster station", "coaster_station"], ["Bulb arch", "bulb_arch"],
 	["Tree", "broadleaf"], ["Maple", "maple"], ["Cherry blossom", "sakura"], ["Gum tree", "gum_tree"],
 	["Peach tree", "peach"], ["Lemon tree", "lemon"], ["Cobnut tree", "cobnut_tree"], ["Birch", "birch"], ["Pine", "pine"], ["Snowy pine", "snowy_pine"],
 	["Cypress", "cypress"], ["Palm", "palm"], ["Olive tree", "olive"], ["Stone pine", "stone_pine"],
@@ -110,8 +112,8 @@ const LANDMARK_GROUPS := [
 	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump", "market_stalls", "container_ship", "drawbridge_towers", "gantry_crane", "icebreaker"]],
 	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras", "oryx", "iceberg", "ice_cave"]],
 	["Trees & plants", ["broadleaf", "maple", "sakura", "gum_tree", "peach", "lemon", "cobnut_tree", "birch", "pine", "snowy_pine", "cypress", "palm", "olive", "stone_pine", "jungle_tree", "jungle_sapling", "cactus", "jungle_bush", "fern", "reeds", "bush", "tree_clump", "hedge_row", "mango_tree"]],
-	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles", "dragon_boat", "egg_tart_stall"]],
-	["Parks", ["station", "ferris_wheel", "old_banking", "control_tower", "spectator_bank", "viewing_deck", "kart_office", "kart_row", "carousel", "drop_tower"]],
+	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles", "dragon_boat", "egg_tart_stall", "hoopla", "coconut_shy", "candyfloss_stall", "bulb_arch"]],
+	["Parks", ["station", "ferris_wheel", "old_banking", "control_tower", "spectator_bank", "viewing_deck", "kart_office", "kart_row", "carousel", "drop_tower", "waltzer", "teacups", "helter_skelter", "big_top", "dodgems", "coaster_station"]],
 	["Alpine", ["chalet", "alpine_church", "cable_car", "ski_jump", "snowy_peak"]],
 	["Desert", ["dune", "mesa", "butte", "saloon", "water_tower", "saguaro", "mine_carts", "windpump"]],
 	["Jungle", ["stepped_pyramid", "stone_head", "waterfall", "rope_bridge", "canopy_walk", "karst", "jungle_hut", "parrots"]],
@@ -145,6 +147,7 @@ const THEME_NAMES := {
 	"farm_fields": "Farm fields", "farm_corn": "Cornfield",
 	"harbour_docks": "Fishing docks", "harbour_yard": "Container yard", "harbour_quay": "Harbour quay", "harbour_breakwater": "Breakwater",
 	"polar_plain": "Polar plain", "polar_glacier": "Glacier", "polar_fjord": "Frozen fjord", "polar_night": "Polar night",
+	"fair_rides": "Fairground", "fair_coaster": "Rollercoaster fair",
 }
 const DANGER := BuilderStyle.DANGER
 ## How far the race buttons sit up from the bottom of the screen.

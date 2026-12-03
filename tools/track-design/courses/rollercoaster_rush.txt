@@ -1,0 +1,3 @@
+Rollercoaster Rush
+width=13 laps=3 theme=fair_coaster ground=7a8a5a time=night
+S1 S1^1 S1^1 S1^1 S2 A90R2b80 A90R2b80 S2 S1^-1 S1^-1 S1^-1 C2 S2 A90R2 C3 A90R2 OL S2 A90R2 S2 S3 S1 A90R2 S1^1 XL A90R2^1 S2 A90R3^-1 S1^-1

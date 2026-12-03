@@ -96,6 +96,10 @@ INFO = {
  "glacier_glide": "Up the snout of the glacier on long icy sweepers, then back down through the S bends and over the crevasse on a jump.",
  "frozen_fjord": "Out on the frozen fjord with a jump over a crack in the ice, an open hairpin out on the ice, then over the headland and home along the shore.",
  "aurora_avenue": "A figure eight at night under the northern lights, round the ice cave, across the frozen lake and over the ice bridge.",
+ "candyfloss_corners": "A flowing lap at dusk round the stalls, the carousel and the foot of the Ferris wheel, with a hairpin round the carousel and a split bend round the candyfloss stall.",
+ "waltzer_whirl": "Three cups like the teacups on a ride, with a wall ride round the Waltzer, a raised banked cup round the giant teacups and one long split straight to pass on.",
+ "helter_skelter": "Round the outside of the helter skelter and up the spiral to the top, over the bridge across your own road and down the long drop into the hairpin.",
+ "rollercoaster_rush": "Up the lift hill and round the wall ride at the top at night, then the first drop, a loop, a corkscrew and three crossings on the coaster track.",
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

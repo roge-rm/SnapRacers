@@ -214,6 +214,7 @@ func _build() -> void:
 	_add_kerbs()
 	_add_islands()
 	_add_pillars()
+	_add_coaster()
 	_add_gantry()
 	var offsets := track.crossing_offsets()
 	for i in offsets.size():
@@ -1270,6 +1271,54 @@ func _add_blocks(spots: Array[Transform3D], colours: Array[Color], surface := Sc
 	kit.build(self)
 
 
+## How far apart along the road the coaster look's rails are cut, and its
+## cross ties and posts.
+const COASTER_STEP := 3
+const COASTER_TIE_EVERY := 2
+## A climb at least this steep gets a chain.
+const COASTER_CHAIN_SLOPE := 0.05
+
+
+## The roller coaster look for a theme with "coaster": on raised road, a rail
+## along each edge on posts, a lower rail and cross ties under the deck, and
+## a chain down the middle where the road climbs. It's only a look, nothing
+## here is solid.
+func _add_coaster() -> void:
+	if not _theme.get("coaster", false) or _theme.get("void", false):
+		return
+	var rail := Color(_theme.get("supports_colour", PILLAR_COLOUR))
+	var side_reach := track.width * 0.5 + TrackPath.KERB + WALL_THICKNESS * 0.5
+	var spots: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	var long := COASTER_STEP * TrackPath.SAMPLE + 0.3
+	var count := track.points.size()
+	for n in count / COASTER_STEP:
+		var k := n * COASTER_STEP
+		if not track.solids[k] or track.stickies[k] or not _raised(k):
+			continue
+		var p := track.points[k]
+		var right := track.rights[k].normalized()
+		var up := track.ups[k].normalized()
+		var forward := track.forwards[k].normalized()
+		var basis := Basis(right, up, -forward).orthonormalized()
+		var add := func(offset: Vector3, size: Vector3, colour: Color) -> void:
+			spots.append(Transform3D(basis, p + offset).scaled_local(size))
+			colours.append(colour)
+		for side in [-1.0, 1.0]:
+			var out: Vector3 = right * side * side_reach
+			add.call(out + up * (WALL_HEIGHT + 1.0), Vector3(0.35, 0.35, long), rail)
+			add.call(out + right * side * 0.5 + up * (-DECK - 0.5), Vector3(0.5, 0.5, long), rail)
+			if n % COASTER_TIE_EVERY == 0:
+				add.call(out + up * (WALL_HEIGHT * 0.5 + 0.5), Vector3(0.25, WALL_HEIGHT + 1.2, 0.25), Props.WHITE)
+		if n % COASTER_TIE_EVERY == 0:
+			add.call(up * (-DECK - 0.55), Vector3(side_reach * 2.0 + 1.4, 0.2, 0.35), Props.DARK_GREY)
+		if track.forwards[k].y > COASTER_CHAIN_SLOPE:
+			add.call(up * 0.07, Vector3(0.9, 0.14, long), Props.BLACK)
+			add.call(up * 0.14, Vector3(1.3, 0.1, 0.4), Props.LIGHT_GREY)
+	if not spots.is_empty():
+		_add_blocks(spots, colours, SceneryKit.SMOOTH)
+
+
 ## An arch of bricks over the start line.
 func _add_gantry() -> void:
 	var frame := track.frame_at(0.0)
@@ -1301,6 +1350,10 @@ func _add_gantry() -> void:
 		spots.append(where.scaled_local(size))
 		colours.append(block[2])
 	_add_blocks(spots, colours)
+	if _theme.get("bulbs", false):
+		var kit := SceneryKit.new()
+		Props._bulb_span(kit, base, posmod(roundi(atan2(flat.x, flat.z) / (PI * 0.5)), 4), reach, height + 0.9, 2.5)
+		kit.build(self)
 	# Up in the sky each post stands on a little island, with nothing solid in
 	# it. Fixed seed, as it's only looks.
 	if _theme.get("void", false):

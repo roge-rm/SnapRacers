@@ -142,6 +142,9 @@ const PAINT_GRAIN := {
 ## road, SHORE_GAP if it's left out) say where a sea theme's sea is, instead of
 ## picking a side from the course's name. "beach_colour" is the colour of the
 ## strip along it. "dock_lamps" swaps the lamp posts for dark dock ones.
+## "fair_lamps" swaps the lamp posts for fairground ones hung with bulbs,
+## "bulbs" hangs an arch of bulbs over the start line (see TrackBuilder), and
+## "coaster" gives raised road rails and a chain (see TrackBuilder).
 ## "aurora" fills the night sky with slow green and violet bands (see
 ## SkyAndSun).
 ## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
@@ -590,6 +593,22 @@ const THEMES := {
 		"fillers": {"snowy_pine": 8, "igloo": 1, "penguins": 2, "snowman": 2, "iceberg": 2, "rocks": 2, "cabin": 1},
 		"filler_reach": 60.0, "filler_max": 520, "lamp_every": 30.0,
 		"undergrowth": {"snowy_pine": 3, "rocks": 1, "penguins": 1}, "undergrowth_max": 260,
+	},
+	"fair_rides": {
+		"ground": "#6a9c4c", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#c4281c",
+		"sky": ["#3f78cc", "#f6dfc4"], "supports": "lattice", "supports_colour": "#f2f3f2",
+		"landmarks": ["ferris_wheel", "carousel", "big_top", "waltzer", "drop_tower"],
+		"fillers": {"hoopla": 2, "coconut_shy": 2, "candyfloss_stall": 2, "tent": 2, "flag": 3, "neon_sign": 1, "billboard": 1, "fans": 2, "bush": 1, "broadleaf": 1},
+		"filler_reach": 56.0, "filler_max": 460, "fair_lamps": true, "lamp_every": 20.0, "bulbs": true,
+		"undergrowth": {"bush": 1}, "undergrowth_max": 120,
+	},
+	"fair_coaster": {
+		"ground": "#7a8a5a", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#c4281c",
+		"sky": ["#16224a", "#4a3f78"], "supports": "lattice", "supports_colour": "#d8261c",
+		"landmarks": ["ferris_wheel", "coaster_station", "drop_tower", "big_top", "teacups"],
+		"fillers": {"hoopla": 2, "coconut_shy": 1, "candyfloss_stall": 2, "tent": 1, "flag": 3, "neon_sign": 2, "billboard": 1, "fans": 2, "bush": 1},
+		"filler_reach": 56.0, "filler_max": 460, "fair_lamps": true, "lamp_every": 20.0, "bulbs": true, "coaster": true,
+		"undergrowth": {"bush": 1}, "undergrowth_max": 120,
 	},
 }
 
@@ -1129,6 +1148,8 @@ func _lamp_posts() -> void:
 			var face := _facing_for(p - post)
 			if theme.get("lantern_posts", false):
 				lamps.append(Props.lantern_post(_kit, post, face))
+			elif theme.get("fair_lamps", false):
+				lamps.append(Props.fair_lamp(_kit, post, face))
 			elif theme.get("dock_lamps", false):
 				lamps.append(Props.dock_lamp(_kit, post, face))
 			else:

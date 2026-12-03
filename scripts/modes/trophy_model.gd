@@ -8,7 +8,7 @@ extends RefCounted
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
 ## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
 ## with its posts, a turbocharger, a round hay bale with a pitchfork, a dockside crane with
-## a container on its hook or an igloo. The extra
+## a container on its hook, an igloo or a ferris wheel. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -23,7 +23,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo", "ferris_wheel"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -144,6 +144,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_crane(add, metal)
 		"igloo":
 			_igloo(add, metal)
+		"ferris_wheel":
+			_ferris_wheel(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1277,3 +1279,21 @@ static func _igloo(add: Callable, metal: Material) -> void:
 	add.call(_brick(Vector3(0.14, 0.14, 0.02)), _up(floor_y + 0.07, 0.0, -0.68), metal)
 	for x in [-0.34, 0.3, 0.38]:
 		add.call(_small(Vector3(0.1, 0.07, 0.09)), Transform3D(Basis(Vector3.UP, x * 4.0), Vector3(x, floor_y + 0.035, -0.4 - absf(x) * 0.3)), metal)
+
+
+## A ferris wheel facing the front: a thin rim with eight spokes and a little
+## car at the end of each, on an A frame, on a base.
+static func _ferris_wheel(add: Callable, metal: Material) -> void:
+	var hub := TOP_AT + 0.66
+	add.call(_brick(Vector3(0.9, 0.08, 0.36)), _up(TOP_AT + 0.04), metal)
+	var rim := PackedVector2Array([Vector2(0.49, -0.035), Vector2(0.53, -0.035), Vector2(0.53, 0.035), Vector2(0.49, 0.035)])
+	add.call(MeshKit.lathe(rim, 40), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, hub, 0.0)), metal)
+	add.call(MeshKit.rounded_cylinder(0.07, 0.2, 0.015, 12), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, hub, 0.0)), metal)
+	for k in 8:
+		var a := TAU * k / 8.0
+		var out := Vector3(-sin(a), cos(a), 0.0)
+		add.call(_small(Vector3(0.03, 0.46, 0.03)), Transform3D(Basis(Vector3.BACK, a), Vector3(0.0, hub, 0.0) + out * 0.26), metal)
+		add.call(_small(Vector3(0.1, 0.09, 0.1)), Transform3D(Basis.IDENTITY, Vector3(0.0, hub - 0.045, 0.0) + out * 0.54), metal)
+	for z in [-0.1, 0.1]:
+		for side in [-1.0, 1.0]:
+			add.call(_small(Vector3(0.04, 0.7, 0.04)), Transform3D(Basis(Vector3.BACK, side * 0.44), Vector3(side * 0.15, TOP_AT + 0.33, z)), metal)
