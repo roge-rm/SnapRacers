@@ -1,0 +1,128 @@
+{
+	"landmarks": [
+		{
+			"prop": "glass_dome",
+			"at": [
+				108,
+				-218
+			],
+			"facing": 2,
+			"angle": 180,
+			"scale": 2.0
+		},
+		{
+			"prop": "glass_dome",
+			"at": [
+				-115,
+				-42
+			],
+			"facing": 1,
+			"angle": 90,
+			"scale": 1.5
+		},
+		{
+			"prop": "glass_dome",
+			"at": [
+				-58,
+				132
+			],
+			"facing": 0,
+			"angle": 0,
+			"scale": 1.5
+		},
+		{
+			"prop": "glass_dome",
+			"at": [
+				95,
+				42
+			],
+			"facing": 3,
+			"angle": 270
+		},
+		{
+			"prop": "lander",
+			"at": [
+				0,
+				245
+			],
+			"facing": 0,
+			"angle": 0
+		},
+		{
+			"prop": "lander",
+			"at": [
+				-110,
+				245
+			],
+			"facing": 1,
+			"angle": 90,
+			"scale": 0.75
+		},
+		{
+			"prop": "lander",
+			"at": [
+				100,
+				248
+			],
+			"facing": 3,
+			"angle": 270,
+			"scale": 0.75
+		},
+		{
+			"prop": "radar",
+			"at": [
+				205,
+				30
+			],
+			"facing": 3,
+			"angle": 270
+		},
+		{
+			"prop": "tanks",
+			"at": [
+				222,
+				72
+			],
+			"facing": 3,
+			"angle": 270
+		},
+		{
+			"prop": "radar",
+			"at": [
+				178,
+				75
+			],
+			"facing": 2,
+			"angle": 180
+		},
+		{
+			"prop": "moon_rover",
+			"at": [
+				60,
+				215
+			],
+			"facing": 1,
+			"angle": 90
+		},
+		{
+			"prop": "crater",
+			"at": [
+				-150,
+				180
+			],
+			"facing": 0,
+			"angle": 0,
+			"scale": 1.5
+		},
+		{
+			"prop": "crater",
+			"at": [
+				170,
+				-250
+			],
+			"facing": 0,
+			"angle": 0,
+			"scale": 1.0
+		}
+	]
+}

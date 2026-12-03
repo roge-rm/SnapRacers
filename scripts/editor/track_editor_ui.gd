@@ -83,6 +83,8 @@ const LANDMARKS := [
 	["Hot air balloon", "hot_air_balloon"], ["Airship", "airship"], ["Airship dock", "sky_dock"], ["Waterfall island", "falls_isle"],
 	["Rainbow", "rainbow"], ["Weather vane", "weather_vane"], ["Windmill island", "windmill_isle"], ["Sky lighthouse", "sky_lighthouse"],
 	["Floating island", "sky_isle"], ["Cloud", "cloud_puff"],
+	["Glass dome", "glass_dome"], ["Lander", "lander"], ["Launch gantry", "launch_gantry"], ["Moon rover", "moon_rover"],
+	["Crater", "crater"], ["Big crater", "big_crater"],
 	["Beach hotel", "beach_hotel"], ["Beach hut", "beach_hut"], ["Lifeguard tower", "lifeguard_tower"], ["Sandcastle", "sandcastle"],
 	["Watchtower", "watchtower"], ["Harbour fort", "harbour_fort"], ["Penguins", "penguins"],
 	["Condors", "condors"], ["Cranberry bog", "cranberry_bog"], ["Wombats", "wombats"],
@@ -121,6 +123,7 @@ const LANDMARK_GROUPS := [
 	["City", ["skyscraper", "neon_tower", "lantern_gate", "tunnel_mouth", "spire_tower", "clock_tower", "overpass", "chedi", "city_block", "townhouses", "double_decker", "tuk_tuk", "traffic_light", "neon_sign", "phone_box"]],
 	["Beach", ["beach_hotel", "beach_hut", "lifeguard_tower", "sandcastle", "watchtower", "harbour_fort", "penguins", "parasols", "windsurf", "boats"]],
 	["Sky", ["hot_air_balloon", "airship", "sky_dock", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_isle", "cloud_puff"]],
+	["Moon", ["glass_dome", "lander", "launch_gantry", "moon_rover", "crater", "big_crater"]],
 ]
 const SURFACES := [["Road", "asphalt"], ["Concrete", "concrete"], ["Dirt", "dirt"], ["Gravel", "gravel"], ["Grass", "grass"], ["Mud", "mud"], ["Sand", "sand"], ["Shallows", "shallows"], ["Ice", "ice"]]
 ## "Auto" has walls only where you'd fall off, and grass runoff everywhere
@@ -150,6 +153,7 @@ const THEME_NAMES := {
 	"polar_plain": "Polar plain", "polar_glacier": "Glacier", "polar_fjord": "Frozen fjord", "polar_night": "Polar night",
 	"fair_rides": "Fairground", "fair_coaster": "Rollercoaster fair",
 	"volcano_ash": "Ash plain", "volcano_bluffs": "Basalt bluffs", "volcano_caldera": "Caldera", "volcano_night": "Pumice slopes",
+	"moon_base": "Moon base", "moon_leap": "Lunar ridge", "moon_rim": "Crater rim",
 }
 const DANGER := BuilderStyle.DANGER
 ## How far the race buttons sit up from the bottom of the screen.

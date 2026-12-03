@@ -1,0 +1,97 @@
+{
+	"landmarks": [
+		{
+			"prop": "big_crater",
+			"at": [
+				215,
+				-110
+			],
+			"facing": 0,
+			"angle": 0,
+			"scale": 1.0
+		},
+		{
+			"prop": "rocket",
+			"at": [
+				430,
+				-162
+			],
+			"facing": 0,
+			"angle": 0
+		},
+		{
+			"prop": "launch_gantry",
+			"at": [
+				441,
+				-162
+			],
+			"facing": 0,
+			"angle": 0
+		},
+		{
+			"prop": "radar",
+			"at": [
+				-45,
+				-157
+			],
+			"facing": 1,
+			"angle": 90
+		},
+		{
+			"prop": "radar",
+			"at": [
+				-60,
+				-118
+			],
+			"facing": 1,
+			"angle": 90
+		},
+		{
+			"prop": "glass_dome",
+			"at": [
+				445,
+				50
+			],
+			"facing": 0,
+			"angle": 0,
+			"scale": 1.5
+		},
+		{
+			"prop": "glass_dome",
+			"at": [
+				-60,
+				55
+			],
+			"facing": 1,
+			"angle": 90,
+			"scale": 1.0
+		},
+		{
+			"prop": "lander",
+			"at": [
+				90,
+				60
+			],
+			"facing": 0,
+			"angle": 0
+		},
+		{
+			"prop": "moon_rover",
+			"at": [
+				150,
+				-80
+			],
+			"facing": 2,
+			"angle": 180
+		},
+		{
+			"prop": "tanks",
+			"at": [
+				520,
+				-170
+			],
+			"facing": 2,
+			"angle": 180
+		}
+	]
+}

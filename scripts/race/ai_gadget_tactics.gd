@@ -169,7 +169,7 @@ static func _cannon(ai: AIDriver) -> float:
 	var forward := -kart.global_basis.z
 	var muzzle := kart.global_position + forward * 2.0 + kart.global_basis.y * 0.7
 	var velocity := kart.linear_velocity + forward * BrickShot.SPEED
-	var gravity := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * 0.25
+	var gravity := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * BrickShot.DROP * kart.air_gravity
 	var best: Kart = null
 	var best_time := INF
 	for other in ai.others:

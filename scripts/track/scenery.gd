@@ -151,6 +151,11 @@ const PAINT_GRAIN := {
 ## jump, with lava on the floor, and a kart that falls in is reset (see
 ## Terrain._dig_pits()).
 ## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
+## "gravity" is how much of gravity karts and what they throw fall with once
+## they're off the ground, 1 if it's left out (see Kart.air_gravity).
+## "space_sky" makes the sky black with stars and the Earth (see SkyAndSun),
+## "craters" scatters that many small craters in the ground (see Terrain) and
+## "tube" puts glass walls and arches over walled road (see TrackBuilder).
 ## "litter" draws the ground as a jungle floor with fallen leaves and bare
 ## dirt. It's only a look, the grip stays the floor's.
 ## "grass" on an island draws patches of grass in that colour over the
@@ -272,6 +277,30 @@ const THEMES := {
 		"landmarks": ["volcano", "smoking_vent", "obsidian", "basalt_columns", "lava_pool"],
 		"fillers": {"obsidian": 3, "rocks": 3, "smoking_vent": 2, "basalt_columns": 1, "lava_pool": 1},
 		"undergrowth": {"rocks": 2, "obsidian": 1}, "undergrowth_max": 160,
+	},
+	"moon_base": {
+		"ground": "#8f9094", "curbs": ["#f2f2f2", "#0d69ab"], "wall": "#c9ccd1",
+		"sky": ["#020309", "#0c0f1a", "#4a4842"], "floor": "ash", "space_sky": true,
+		"gravity": 0.45, "craters": 18, "tube": true, "supports_colour": "#b9bcc2",
+		"landmarks": ["glass_dome", "rocket", "lander", "glass_dome", "radar"],
+		"fillers": {"rocks": 4, "radar": 1, "tanks": 1, "glass_dome": 1, "moon_rover": 1},
+		"undergrowth": {"rocks": 2}, "undergrowth_max": 120,
+	},
+	"moon_leap": {
+		"ground": "#96979a", "curbs": ["#f2f2f2", "#0d69ab"], "wall": "#c9ccd1",
+		"sky": ["#020309", "#0c0f1a", "#4a4842"], "floor": "ash", "space_sky": true,
+		"gravity": 0.45, "craters": 24, "drop": 12.0, "supports": "rock", "supports_colour": "#7a7770",
+		"landmarks": ["moon_rover", "lander", "glass_dome", "radar"],
+		"fillers": {"rocks": 5, "radar": 1, "moon_rover": 1, "tanks": 1},
+		"undergrowth": {"rocks": 2}, "undergrowth_max": 120,
+	},
+	"moon_rim": {
+		"ground": "#8c8d91", "curbs": ["#f2f2f2", "#0d69ab"], "wall": "#c9ccd1",
+		"sky": ["#020309", "#0c0f1a", "#4a4842"], "floor": "ash", "space_sky": true,
+		"gravity": 0.45, "craters": 16, "drop": 10.0, "supports": "rock", "supports_colour": "#7a7770",
+		"landmarks": ["rocket", "launch_gantry", "radar", "glass_dome"],
+		"fillers": {"rocks": 4, "radar": 2, "tanks": 1, "moon_rover": 1},
+		"undergrowth": {"rocks": 2}, "undergrowth_max": 120,
 	},
 	"castle": {
 		"ground": "#4b9f4a", "curbs": ["#d8261c", "#f2cd37"], "wall": "#635f61",
@@ -703,6 +732,13 @@ static func theme_named(id: String) -> Dictionary:
 	return THEMES.get(id, THEMES["orchard"])
 
 
+## How much of gravity karts and what they throw fall with off the ground on
+## a course with this theme. The theme travels with the course, so every
+## device in a race uses the same value.
+static func gravity_of(id: String) -> float:
+	return float(theme_named(id).get("gravity", 1.0))
+
+
 func _init(path: TrackPath, theme_id: String) -> void:
 	track = path
 	theme = theme_named(theme_id)
@@ -755,7 +791,7 @@ func _ready() -> void:
 	# them off everything else).
 	var road_edge := track.width * 0.5 + TrackPath.KERB
 	_kit.solids = _kit.solids.filter(func(s): return _distance_at(s[0].origin) < SOLID_REACH and not _near_other_road(s[0].origin, road_edge, 0, 0.0))
-	_kit.build(self)
+	_kit.build(self).gravity = float(theme.get("gravity", 1.0))
 
 
 ## Everything but the sea: trackside, landmarks, fillers and the theme's
@@ -2292,6 +2328,9 @@ func _under_jumps() -> void:
 	# In the snowy mountains it's a ski jump, over snow and ice.
 	var ice: bool = theme.get("peaks", false) and theme.get("floor", "") == "snow"
 	var hay: bool = theme.get("jump_hay", false)
+	# On the Moon there's only dust down there.
+	if theme.get("space_sky", false):
+		return
 	for k in range(0, track.points.size(), 1):
 		if track.solids[k]:
 			continue

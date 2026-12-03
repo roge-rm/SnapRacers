@@ -78,6 +78,8 @@ var _patterns_dirty := {}
 static var _rubble_shader: Shader
 ## Every piece of rubble: [body or null, kind, index, size].
 var _rubble: Array = []
+## How much of gravity the rubble falls with (see Scenery.gravity_of()).
+var gravity := 1.0
 var _moving: Array = []
 var _body: StaticBody3D
 var _cushion: StaticBody3D
@@ -569,6 +571,7 @@ func _fly(kind: String, where: Transform3D, colour: Color, surface: int, velocit
 	_patterns_dirty[kind] = true
 	var size := where.basis.get_scale()
 	var body := RigidBody3D.new()
+	body.gravity_scale = gravity
 	body.collision_layer = Kart.LAYER_RUBBLE
 	body.collision_mask = Kart.LAYER_WORLD | Kart.LAYER_KARTS | Kart.LAYER_RUBBLE | Kart.LAYER_DEBRIS
 	body.mass = clampf(size.x * size.y * size.z * DENSITY, LIGHTEST, HEAVIEST)

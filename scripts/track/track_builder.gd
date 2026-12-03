@@ -198,7 +198,7 @@ func _build() -> void:
 	if sky:
 		# Indoors you see the dark of the hall behind everything, not the sky.
 		var indoor: bool = _theme.get("indoor", false)
-		lights = SkyAndSun.add_to(self, 80.0, Color(_theme.get("backdrop", "#00000000")), _theme.get("sky", []), Color(_theme.lights) if indoor else Color.TRANSPARENT, conditions, _theme.get("aurora", false))
+		lights = SkyAndSun.add_to(self, 80.0, Color(_theme.get("backdrop", "#00000000")), _theme.get("sky", []), Color(_theme.lights) if indoor else Color.TRANSPARENT, conditions, _theme.get("aurora", false), _theme.get("space_sky", false))
 		if Graphics.cheap_shadows():
 			SkyAndSun.cheapen(lights.sun)
 		add_child(WeatherEffects.new(conditions, lights))
@@ -215,6 +215,7 @@ func _build() -> void:
 	_add_islands()
 	_add_pillars()
 	_add_coaster()
+	_add_tube()
 	_add_gantry()
 	var offsets := track.crossing_offsets()
 	for i in offsets.size():
@@ -259,13 +260,18 @@ func ground_at(x: float, z: float) -> float:
 	return terrain.height_at(x, z) if terrain != null else 0.0
 
 
+## Whether the course has a crater landmark to dig into the ground.
+func _has_craters() -> bool:
+	return track.landmarks.any(func(m: Dictionary) -> bool: return m.get("prop", "") in Terrain.CRATERS)
+
+
 func _add_grass() -> void:
 	# A sky course floats, with nothing under it.
 	if _theme.get("void", false):
 		return
 	# A banked bend needs the ground shaped beside it, even on a flat course, and
-	# so does a jump over a pit.
-	if track.has_relief() or track.has_banks() or (track.has_splits and _theme.get("pit", 0.0) > 0.0):
+	# so do a jump over a pit and craters.
+	if track.has_relief() or track.has_banks() or (track.has_splits and _theme.get("pit", 0.0) > 0.0) or _theme.get("craters", 0) > 0 or _has_craters():
 		terrain = Terrain.new(track, Scenery.REACH + 45.0)
 		add_child(terrain)
 		return
@@ -1269,7 +1275,7 @@ func _add_blocks(spots: Array[Transform3D], colours: Array[Color], surface := Sc
 	var kit := SceneryKit.new()
 	for i in spots.size():
 		kit.boxes.append([spots[i], colours[i], surface])
-	kit.build(self)
+	kit.build(self).gravity = float(_theme.get("gravity", 1.0))
 
 
 ## How far apart along the road the coaster look's rails are cut, and its
@@ -1318,6 +1324,80 @@ func _add_coaster() -> void:
 			add.call(up * 0.14, Vector3(1.3, 0.1, 0.4), Props.LIGHT_GREY)
 	if not spots.is_empty():
 		_add_blocks(spots, colours, SceneryKit.SMOOTH)
+
+
+## The glass tube look for a theme with "tube": along road with walls all
+## the way, clear glass stands TUBE_GLASS high on each wall and white arches
+## go over the top every TUBE_ARCH_EVERY metres. It's only a look, nothing
+## here is solid, and there's no glass over the top so the camera sees in.
+const TUBE_GLASS := 3.2
+const TUBE_RISE := 3.0
+const TUBE_ARCH_EVERY := 6
+
+
+func _add_tube() -> void:
+	if not _theme.get("tube", false):
+		return
+	var reach := track.width * 0.5 + TrackPath.KERB + WALL_THICKNESS * 0.5
+	var glass := SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var spots: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	var count := track.points.size()
+	var walled := func(k: int) -> bool: return track.solids[k] and track.pieces[track.piece_of[k]].forced_walls()
+	var has_glass := false
+	for k in count:
+		if not walled.call(k):
+			continue
+		var p := track.points[k]
+		var right := track.rights[k].normalized()
+		var up := track.ups[k].normalized()
+		var next := (k + 1) % count
+		if walled.call(next):
+			var q := track.points[next]
+			var right_q := track.rights[next].normalized()
+			var up_q := track.ups[next].normalized()
+			for side in [-1.0, 1.0]:
+				var a: Vector3 = p + right * side * reach + up * WALL_HEIGHT
+				var b: Vector3 = q + right_q * side * reach + up_q * WALL_HEIGHT
+				var a_top := a + up * TUBE_GLASS
+				var b_top := b + up_q * TUBE_GLASS
+				for v in [a, b, b_top, a, b_top, a_top]:
+					glass.add_vertex(v)
+				has_glass = true
+		if k % TUBE_ARCH_EVERY != 0:
+			continue
+		var forward := track.forwards[k].normalized()
+		var steps := 8
+		var last := Vector3.ZERO
+		for n in steps + 1:
+			var t := PI * n / steps
+			var at := p + right * (-cos(t) * reach) + up * (WALL_HEIGHT + TUBE_GLASS + sin(t) * TUBE_RISE)
+			if n > 0:
+				var along := at - last
+				var basis := Basis(along.normalized(), along.normalized().cross(forward).normalized() if absf(along.normalized().dot(forward)) < 0.99 else up, forward).orthonormalized()
+				spots.append(Transform3D(basis, (at + last) * 0.5).scaled_local(Vector3(along.length() + 0.25, 0.3, 0.3)))
+				colours.append(Props.WHITE)
+			last = at
+		for side in [-1.0, 1.0]:
+			var post: Vector3 = p + right * side * reach + up * (WALL_HEIGHT + TUBE_GLASS * 0.5)
+			spots.append(Transform3D(Basis(right, up, -forward).orthonormalized(), post).scaled_local(Vector3(0.3, TUBE_GLASS, 0.3)))
+			colours.append(Props.WHITE)
+	if not spots.is_empty():
+		_add_blocks(spots, colours, SceneryKit.SMOOTH)
+	if has_glass:
+		glass.generate_normals()
+		var look := MeshInstance3D.new()
+		look.mesh = glass.commit()
+		look.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.albedo_color = Color(0.7, 0.9, 1.0, 0.16)
+		material.roughness = 0.05
+		material.metallic_specular = 0.9
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		look.material_override = material
+		add_child(look)
 
 
 ## An arch of bricks over the start line.

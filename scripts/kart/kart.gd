@@ -442,6 +442,11 @@ var rider_lean := 0.0
 ## on the road, if any. The race sets them (see Conditions).
 var weather_grip := 1.0
 var weather_drag := 1.0
+## How much of gravity pulls it down once it's off the ground, from the
+## course's theme (see Scenery.gravity_of()), 1 everywhere but the Moon. On
+## the ground it's always whole, so it grips and steers the same. Things it
+## throws and drops fall the same way. The race sets it.
+var air_gravity := 1.0
 var puddles: Puddles
 var drifts: Drifts
 ## The course's painted ground, for the grip and drag of mud, gravel, sand
@@ -1213,6 +1218,7 @@ func lose_parts(indices: Array[int]) -> void:
 		var piece := Debris.make(info.def, info.extent, Transform3D(global_basis, at), info.basis)
 		piece.linear_velocity = linear_velocity + angular_velocity.cross(at - com)
 		piece.angular_velocity = angular_velocity
+		piece.gravity_scale = air_gravity
 		get_parent().add_child(piece)
 
 	var keep_linear := linear_velocity
@@ -1814,6 +1820,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# The turbo pushes straight through the middle of the kart like a rocket,
 	# so it doesn't use up the back tires' grip.
 	var on_ground := wheels.any(func(w: Wheel) -> bool: return w.grounded)
+	# With every wheel off the ground and nothing touching, part of gravity is
+	# taken back off so it floats (see air_gravity).
+	if air_gravity < 1.0 and not on_ground and not sticking and state.get_contact_count() == 0:
+		var lift := Vector3.UP * KartStats.gravity() * mass * (1.0 - air_gravity)
+		state.apply_central_force(lift)
+		applied += lift
 	# A jet pushes the same way, whatever the tires are on.
 	if thrust > 0.0 and controls.throttle > 0.0 and not held and on_ground:
 		var jet := -basis.z * stats.jet_push(forward_speed) * controls.throttle * push * (RESET_SLOWDOWN if slowdown_left > 0.0 else 1.0)

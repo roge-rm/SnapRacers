@@ -884,7 +884,7 @@ func _refresh(immediate := false) -> void:
 		for child in _sky.get_children():
 			child.queue_free()
 		var look := Scenery.theme_named(course.theme)
-		SkyAndSun.add_to(_sky, 400.0, Color.TRANSPARENT, look.get("sky", []))
+		SkyAndSun.add_to(_sky, 400.0, Color.TRANSPARENT, look.get("sky", []), Color.TRANSPARENT, null, false, look.get("space_sky", false))
 		_ground_look = TrackBuilder.ground_material(look)
 		_ground.material_override = _ground_look
 	var problems := course.problems(track)

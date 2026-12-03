@@ -104,6 +104,10 @@ INFO = {
  "basalt_bluffs": "Up the flank of the volcano on climbing hairpins, between the basalt columns and round the crater rim with nothing at the edges, then down the long open sweeper.",
  "caldera_corkscrew": "A figure eight at night inside the caldera, lit by the lava lake, over the basalt bridge and through the corkscrew above the glow.",
  "pumice_plunge": "Up past the pumice slopes to the summit hairpin under the smoking crater, then the big drop with a jump split over a gap in the causeway.",
+ "dome_dash": "A figure eight round the moon base, up through the glass tube over the start straight and down past the domes to a split round the landing pad.",
+ "crater_cruise": "Over the rim of a big crater to a hairpin on its floor, then a long straight across a smaller one where the dirt lane cuts straight over.",
+ "lunar_leap": "Float over the crest on the start straight, along an open ridge under the Earth and pick the jump or the road off its end.",
+ "rocket_rim": "Round the open rim of a giant crater, through the loop beside the rocket and down to tight hairpins on the crater floor.",
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

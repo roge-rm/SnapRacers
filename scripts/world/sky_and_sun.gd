@@ -49,7 +49,9 @@ const CHEAP_REACH := 30.0
 ## pass the colour of the lights, so the soft light everywhere is that and not
 ## the blue of the sky. A race passes its conditions too. With `aurora`, a
 ## clear night sky has slow green and violet bands across it (see AURORA).
-static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRANSPARENT, sky_colours: Array = [], lights := Color.TRANSPARENT, conditions: Conditions = null, aurora := false) -> Lights:
+## With `space` it's black with stars and the Earth at any time of day, the
+## sun is white and the soft light everywhere is a plain grey (see SPACE).
+static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRANSPARENT, sky_colours: Array = [], lights := Color.TRANSPARENT, conditions: Conditions = null, aurora := false, space := false) -> Lights:
 	var top := Color(sky_colours[0]) if sky_colours.size() > 0 else Color("#3d7fd6")
 	var horizon := Color(sky_colours[1]) if sky_colours.size() > 1 else Color("#b9d6f2")
 	var look: Dictionary = TIMES.day
@@ -57,8 +59,9 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	if conditions != null and not conditions.indoor and lights.a <= 0.0:
 		look = TIMES[conditions.time]
 		weather = conditions.weather
-	top = top.lerp(Color(look.top), look.mix)
-	horizon = horizon.lerp(Color(look.horizon), look.mix)
+	if not space:
+		top = top.lerp(Color(look.top), look.mix)
+		horizon = horizon.lerp(Color(look.horizon), look.mix)
 	# Clouds grey the sky over, keeping it as dark as the time of day.
 	var cloudy: float = CLOUDY.get(weather, 0.0)
 	if cloudy > 0.0:
@@ -88,6 +91,9 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 		# The bands move, but the light from the sky doesn't need to.
 		sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		sky.radiance_size = Sky.RADIANCE_SIZE_32
+	if space:
+		sky.sky_material = _space_sky(top, horizon, sky_material.ground_bottom_color)
+		sky.radiance_size = Sky.RADIANCE_SIZE_32
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -104,6 +110,12 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = lights
 		env.ambient_light_energy = 0.75
+	# A black sky gives no light, so the shade is lit by a flat grey instead,
+	# as if from the bright ground all round.
+	if space:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = SPACE_SHADE
+		env.ambient_light_energy = look.ambient + 0.15
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var thickness: float = FOG.get(weather, 0.0)
 	if thickness > 0.0:
@@ -120,6 +132,8 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	sun.light_color = Color(look.colour)
 	if weather == "dust":
 		sun.light_color = sun.light_color.lerp(Color("#ffb070"), 0.5)
+	if space and conditions != null and conditions.time != "night":
+		sun.light_color = Color.WHITE
 	sun.light_energy = look.energy * SUN_THROUGH.get(weather, 1.0)
 	# Heavy cloud leaves no real shadows, which saves drawing them too.
 	sun.shadow_enabled = weather not in ["rain", "storm", "snow"] and Graphics.shadows() > 0.0
@@ -188,6 +202,92 @@ void sky() {
 }
 """
 static var _aurora_shader: Shader
+
+## The soft light everywhere under a black sky (see add_to()).
+const SPACE_SHADE := Color("#a7adbb")
+## Where the Earth hangs in a space sky, and how big it looks, in radians.
+const EARTH_TOWARD := Vector3(0.35, 0.42, -0.84)
+const EARTH_SIZE := 0.07
+
+## A black sky with stars and the Earth, half lit by the sun. Stars only go in
+## the sky you see, not the light it gives.
+const SPACE := """
+shader_type sky;
+uniform vec4 top : source_color;
+uniform vec4 horizon : source_color;
+uniform vec4 below : source_color;
+uniform vec3 earth_dir;
+uniform float earth_size;
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+void sky() {
+	vec3 d = EYEDIR;
+	float h = d.y;
+	vec3 col = mix(horizon.rgb, top.rgb, pow(clamp(h, 0.0, 1.0), 0.35));
+	col = mix(col, below.rgb, clamp(-h * 3.0, 0.0, 1.0));
+	vec3 light = LIGHT0_ENABLED ? LIGHT0_DIRECTION : normalize(vec3(-0.5, 0.6, 0.4));
+	if (!AT_CUBEMAP_PASS) {
+		if (h > -0.02) {
+			vec3 p = d * 240.0;
+			vec3 cell = floor(p);
+			float n = hash(cell);
+			if (n > 0.982) {
+				vec3 spot = cell + 0.5 + (vec3(hash(cell + 1.7), hash(cell + 3.1), hash(cell + 5.3)) - 0.5) * 0.5;
+				float b = smoothstep(0.45, 0.0, length(p - spot)) * (0.35 + 0.65 * fract(n * 97.0));
+				col += vec3(b) * smoothstep(-0.02, 0.06, h);
+			}
+		}
+		if (LIGHT0_ENABLED) {
+			col += vec3(1.0, 0.98, 0.92) * smoothstep(0.99985, 0.9999, dot(d, light)) * 4.0;
+		}
+		float e = dot(d, earth_dir);
+		float ang = acos(clamp(e, -1.0, 1.0));
+		if (ang < earth_size * 1.25) {
+			vec3 right = normalize(cross(earth_dir, vec3(0.0, 1.0, 0.0)));
+			vec3 up = cross(right, earth_dir);
+			vec2 q = vec2(dot(d, right), dot(d, up)) / sin(earth_size);
+			float r = length(q);
+			if (r < 1.0) {
+				float z = sqrt(1.0 - r * r);
+				vec3 n = q.x * right + q.y * up - z * earth_dir;
+				vec3 g = vec3(q.x, q.y, z);
+				float land = sin(g.x * 6.0 + sin(g.y * 4.0) * 1.6) * sin(g.y * 5.0 + g.z * 3.0) + 0.3 * sin(g.x * 13.0 + g.y * 9.0);
+				float cloud = sin(g.x * 9.0 + g.y * 14.0 + sin(g.y * 7.0)) * sin(g.y * 11.0 - g.x * 5.0);
+				vec3 ground = mix(vec3(0.08, 0.25, 0.65), vec3(0.25, 0.45, 0.2), smoothstep(0.25, 0.35, land));
+				ground = mix(ground, vec3(0.95), smoothstep(0.45, 0.7, cloud) * 0.85);
+				ground = mix(ground, vec3(0.95), smoothstep(0.82, 0.95, abs(q.y)));
+				float lit = clamp(dot(n, light) * 1.2 + 0.1, 0.0, 1.0);
+				vec3 disc = ground * (0.06 + lit * 1.3);
+				disc += vec3(0.35, 0.6, 1.0) * smoothstep(0.75, 1.0, r) * (0.15 + lit * 0.6);
+				col = mix(col, disc, smoothstep(1.0, 0.97, r));
+			} else {
+				col += vec3(0.25, 0.45, 0.9) * smoothstep(1.25, 1.0, r) * 0.25;
+			}
+		}
+	}
+	COLOR = col;
+}
+"""
+static var _space_shader: Shader
+
+
+static func _space_sky(top: Color, horizon: Color, below: Color) -> ShaderMaterial:
+	if _space_shader == null:
+		_space_shader = Shader.new()
+		_space_shader.code = SPACE
+	var material := ShaderMaterial.new()
+	material.shader = _space_shader
+	material.set_shader_parameter("top", top)
+	material.set_shader_parameter("horizon", horizon)
+	material.set_shader_parameter("below", below)
+	material.set_shader_parameter("earth_dir", EARTH_TOWARD.normalized())
+	material.set_shader_parameter("earth_size", EARTH_SIZE)
+	return material
 
 
 static func _aurora_sky(top: Color, horizon: Color, below: Color, show: float) -> ShaderMaterial:

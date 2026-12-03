@@ -35,6 +35,8 @@ var _bricks: Array[RigidBody3D] = []
 ## Dropped with no road under it, it falls whole until it lands.
 var _falling := false
 var _fall_speed := 0.0
+## How much of gravity it and its loose bricks fall with (see Kart.air_gravity).
+var gravity := 1.0
 var _feel: Area3D
 ## [kart, brick, seconds left] for each brick going through the kart that broke it.
 var _clearing: Array = []
@@ -53,6 +55,7 @@ static func drop_behind(from: Kart) -> BrickWall:
 	var ground: Vector3 = hit.position if not hit.is_empty() else place.at
 	wall.transform = Transform3D(Basis.looking_at(forward.normalized(), up), ground)
 	wall._falling = hit.is_empty()
+	wall.gravity = from.air_gravity
 	# From the kart's grid slot and how many walls it's dropped, which every
 	# machine counts the same since the drops arrive in order.
 	wall.colour_seed = hash([from.grid_slot, from.drops])
@@ -64,7 +67,7 @@ static func drop_behind(from: Kart) -> BrickWall:
 ## Falls straight down until it lands on ground it can stand on, then stands
 ## straight out of it.
 func _fall(delta: float) -> void:
-	_fall_speed += KartStats.gravity() * delta
+	_fall_speed += KartStats.gravity() * gravity * delta
 	var step := _fall_speed * delta
 	var query := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.05, global_position + Vector3.DOWN * step, Kart.LAYER_WORLD)
 	var hit := BrickTrap.road_hit(get_world_3d().direct_space_state, query)
@@ -90,6 +93,7 @@ func _ready() -> void:
 		for i in ACROSS:
 			var brick := RigidBody3D.new()
 			brick.mass = BRICK_MASS
+			brick.gravity_scale = gravity
 			brick.collision_layer = Kart.LAYER_HAZARD
 			brick.collision_mask = Kart.LAYER_WORLD | Kart.LAYER_KARTS | Kart.LAYER_HAZARD
 			brick.freeze = true

@@ -46,6 +46,7 @@ const CLIMATE_OF := {
 	"brittany": "coastal", "phillip_island": "coastal", "delta": "coastal", "kent_downs": "coastal",
 	"volcano": "volcanic", "volcano_ash": "volcanic", "volcano_bluffs": "volcanic", "volcano_caldera": "volcanic", "volcano_night": "volcanic",
 	"space": "space",
+	"moon_base": "lunar", "moon_leap": "lunar", "moon_rim": "lunar",
 	"hall_red": "indoor", "hall_green": "indoor", "hall_blue": "indoor", "hall_neon": "indoor",
 }
 
@@ -70,6 +71,7 @@ const WEATHER_ODDS := {
 	"dry": [70, 0, 0, 5, 10, 15],
 	"volcanic": [55, 0, 0, 25, 20, 0],
 	"space": [85, 0, 0, 15, 0, 0],
+	"lunar": [100, 0, 0, 0, 0, 0],
 }
 ## And each time of day, in the order of TIMES.
 const TIME_ODDS := [20, 35, 20, 13, 12]

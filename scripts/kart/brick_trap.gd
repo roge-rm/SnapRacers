@@ -46,6 +46,8 @@ var _slide := Vector3.ZERO
 var _moving := false
 var _falling := false
 var _fall_speed := 0.0
+## How much of gravity it falls with (see Kart.air_gravity).
+var gravity := 1.0
 ## On sticky road it slides along the road and stays on it at any angle.
 var _sticky := false
 ## Set when dropped onto the road, so it's fitted to it once it's in the world.
@@ -89,6 +91,7 @@ static func drop_behind(from: Kart, what := "marbles") -> BrickTrap:
 	# device scatters the same pieces.
 	var trap := BrickTrap.new(what, hash([from.grid_slot, from.drops]))
 	trap.drop_key = DropKeeper.key_of(from)
+	trap.gravity = from.air_gravity
 	from.drops += 1
 	# The entire patch must clear the kart, including long builds and rear wheels.
 	var distance: float = from.rear_bumper_point().z + KINDS[trap.kind].along + DROP_GAP
@@ -554,7 +557,7 @@ func _move(delta: float) -> void:
 			_fall_speed = velocity.y
 			collision_layer = 0
 	if _falling:
-		_fall_speed -= KartStats.gravity() * delta
+		_fall_speed -= KartStats.gravity() * gravity * delta
 		next.y = before.y + _fall_speed * delta
 		var landing := _ground_between(Vector3(next.x, before.y + GROUND_CLEAR, next.z), next - Vector3.UP * GROUND_CLEAR)
 		if _fall_speed <= 0.0 and not landing.is_empty():

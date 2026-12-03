@@ -8,7 +8,8 @@ extends RefCounted
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
 ## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
 ## with its posts, a turbocharger, a round hay bale with a pitchfork, a dockside crane with
-## a container on its hook, an igloo, a ferris wheel or a smoking volcano. The extra
+## a container on its hook, an igloo, a ferris wheel, a smoking volcano or a
+## moon lander. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -23,7 +24,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo", "ferris_wheel", "volcano"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay", "crane", "igloo", "ferris_wheel", "volcano", "lander"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -148,6 +149,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_ferris_wheel(add, metal)
 		"volcano":
 			_volcano(add, metal)
+		"lander":
+			_lander(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1314,3 +1317,30 @@ static func _volcano(add: Callable, metal: Material) -> void:
 		add.call(MeshKit.rounded_cylinder(0.07 + k * 0.025, 0.12, 0.02, 12), _up(floor_y + 0.56 + k * 0.1, 0.03 * k, 0.0), metal)
 	for x in [-0.4, 0.34, 0.42]:
 		add.call(_small(Vector3(0.1, 0.08, 0.09)), Transform3D(Basis(Vector3.UP, x * 4.0), Vector3(x, floor_y + 0.04, 0.2 - absf(x) * 0.3)), metal)
+
+
+## A moon lander on a base: a body on four splayed legs with round feet, a
+## cabin on top with two windows, an aerial and a little dish.
+static func _lander(add: Callable, metal: Material) -> void:
+	var floor_y := TOP_AT + 0.08
+	add.call(_brick(Vector3(0.96, 0.08, 0.8)), _up(TOP_AT + 0.04), metal)
+	var body_y := floor_y + 0.42
+	add.call(_brick(Vector3(0.42, 0.26, 0.42)), _up(body_y), metal)
+	add.call(_brick(Vector3(0.42, 0.24, 0.42)), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, body_y, 0.0)), metal)
+	add.call(MeshKit.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.1, 0.0), Vector2(0.05, 0.12), Vector2(0.0, 0.12)]), 16), _up(body_y - 0.25), metal)
+	for k in 4:
+		var a := PI * 0.25 + k * PI * 0.5
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var top := Vector3(0.0, body_y, 0.0) + out * 0.2
+		var foot := Vector3(0.0, floor_y + 0.03, 0.0) + out * 0.4
+		var leg := top - foot
+		add.call(MeshKit.rounded_cylinder(0.025, leg.length(), 0.01, 8), Transform3D(Basis(Quaternion(Vector3.UP, leg.normalized())), (top + foot) * 0.5), metal)
+		add.call(MeshKit.rounded_cylinder(0.07, 0.03, 0.01, 12), _up(floor_y + 0.015, foot.x, foot.z), metal)
+	var cabin_y := body_y + 0.28
+	add.call(_brick(Vector3(0.34, 0.3, 0.3)), _up(cabin_y), metal)
+	for x in [-0.08, 0.08]:
+		add.call(_small(Vector3(0.1, 0.08, 0.03)), _up(cabin_y + 0.04, x, -0.16), metal)
+	add.call(MeshKit.rounded_cylinder(0.015, 0.22, 0.005, 8), _up(cabin_y + 0.26, -0.1, 0.05), metal)
+	add.call(MeshKit.rounded_cylinder(0.012, 0.12, 0.005, 8), _up(cabin_y + 0.2, 0.1, 0.05), metal)
+	var dish := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.11, 0.05), Vector2(0.1, 0.06), Vector2(0.0, 0.015)])
+	add.call(MeshKit.lathe(dish, 16), Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0.1, cabin_y + 0.27, 0.05)), metal)

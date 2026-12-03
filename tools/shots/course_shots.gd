@@ -15,7 +15,9 @@ extends Node
 ## weather=rain time=dusk, it races in those (see Conditions) and only takes
 ## the picture of the start, named after them, or all of them with "full". The course can be a path to a
 ## course file instead, like -- res://tests/data/sky_test.json. A course up
-## in the sky also gets pictures from high up and from below.
+## in the sky also gets pictures from high up and from below. With "jump"
+## after the course it only takes the player's kart in the air over the
+## first jump gap, seen from beside it.
 
 const OUT := "res://build/shots"
 
@@ -78,6 +80,10 @@ func _ready() -> void:
 		return
 	if spot >= 0.0:
 		await at_spot(spot)
+		get_tree().quit()
+		return
+	if args.has("jump"):
+		await over_jump()
 		get_tree().quit()
 		return
 	if split != "":
@@ -230,6 +236,32 @@ func on_grass() -> void:
 	var right := along.cross(Vector3.UP).normalized()
 	var eye := at - along * 9.0 - right * 7.0 + Vector3.UP * 3.0
 	await with_camera(Transform3D(Basis.IDENTITY, eye).looking_at(at + along * 6.0, Vector3.UP), "grass")
+
+
+## The player's kart sent at the first jump gap at full speed, seen from
+## beside it at the top of its flight.
+func over_jump() -> void:
+	var track := race.track
+	var gap := track.solids.find(false)
+	if gap < 0:
+		print("no jumps on this course")
+		return
+	var at: float = track.distances[gap]
+	var start := track.frame_at(at - 40.0)
+	start.origin += start.basis.y * 0.4
+	move_to(start, at - 40.0, 30.0)
+	var kart := race.player.kart
+	var top := -INF
+	for i in 240:
+		await get_tree().physics_frame
+		if kart.global_position.y < top - 0.05 and track.offset_of(kart.global_position, at, 80.0) > at:
+			break
+		top = maxf(top, kart.global_position.y)
+	var look := kart.global_position
+	var frame := track.frame_at(track.offset_of(look, at, 80.0))
+	print("jump at %.0f m, kart %.1f m above the ground" % [at, look.y - track.ground_height(look.x, look.z)])
+	var eye := look + frame.basis.x * 12.0 + Vector3.DOWN * 1.0 + frame.basis.z * 3.0
+	await with_camera(Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP), "jump")
 
 
 ## The player's kart put on a curb at speed, seen from the grass beyond it.

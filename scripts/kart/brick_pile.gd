@@ -83,6 +83,7 @@ static func drop_behind(from: Kart) -> Array[BrickPile]:
 		var brick := BrickPile.new(size, COLOURS[rng.randi_range(0, COLOURS.size() - 1)])
 		brick.drop_key = key
 		brick.drop_index = i
+		brick.gravity_scale = from.air_gravity
 		var spot := spot_of(i)
 		var at := start + back * (behind + i * DROP_STEP) + right * spot.x + up * spot.y
 		brick.transform = Transform3D(facing.rotated(up, i * 0.9), at)

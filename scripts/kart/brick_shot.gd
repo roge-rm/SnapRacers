@@ -8,6 +8,9 @@ extends RigidBody3D
 ## when its flight time runs out.
 
 const SPEED := 34.0
+## A cannonball falls this much slower than everything else, so it flies
+## nearly flat (see Kart.air_gravity for the Moon).
+const DROP := 0.25
 const LIFETIME := 5.0
 ## A homing brick flies a little slower and for longer, turning this fast
 ## toward its kart, in radians a second.
@@ -51,6 +54,7 @@ static func fire(from: Kart, homing_ := false) -> BrickShot:
 	var shot := BrickShot.new()
 	shot.shooter = from
 	shot.homing = homing_
+	shot.gravity_scale = DROP * from.air_gravity
 	if homing_:
 		shot.chasing = _kart_ahead(from)
 		shot.gravity_scale = 0.0
@@ -66,7 +70,7 @@ static func fire(from: Kart, homing_ := false) -> BrickShot:
 
 func _init() -> void:
 	mass = 2.0
-	gravity_scale = 0.25
+	gravity_scale = DROP
 	collision_layer = Kart.LAYER_HAZARD
 	collision_mask = Kart.LAYER_WORLD | Kart.LAYER_KARTS | Kart.LAYER_HAZARD
 	contact_monitor = true

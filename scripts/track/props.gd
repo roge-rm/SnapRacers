@@ -80,6 +80,7 @@ const ROOM := {
 	"waltzer": 10.0, "teacups": 11.0, "helter_skelter": 5.0, "big_top": 12.0, "dodgems": 10.0,
 	"hoopla": 2.4, "coconut_shy": 2.4, "candyfloss_stall": 2.4, "coaster_station": 9.0, "bulb_arch": 12.0,
 	"basalt_columns": 3.0, "smoking_vent": 3.0, "obsidian": 2.4,
+	"glass_dome": 8.0, "lander": 9.0, "launch_gantry": 6.0, "moon_rover": 2.6, "crater": 2.4, "big_crater": 4.0,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -245,6 +246,11 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"basalt_columns": basalt_columns(kit, at_grid, rng)
 		"smoking_vent": smoking_vent(kit, at_grid, rng)
 		"obsidian": obsidian(kit, at_grid, rng)
+		"glass_dome": glass_dome(kit, at_grid, facing, rng)
+		"lander": lander(kit, at_grid, facing)
+		"launch_gantry": launch_gantry(kit, at_grid, facing)
+		"moon_rover": moon_rover(kit, at_grid, facing)
+		"crater", "big_crater": crater_peak(kit, at_grid, rng)
 		"fence": fence(kit, at_grid, facing)
 		"house": house(kit, at_grid, facing, [WHITE, TAN, YELLOW, NOUGAT][rng.randi() % 4], [RED, DARK_GREY, BLUE, BROWN][rng.randi() % 4])
 		"cottage": house(kit, at_grid, facing, DARK_RED, DARK_GREY, true)
@@ -3995,3 +4001,125 @@ static func obsidian(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -
 		var h := own.randf_range(1.2, 2.6)
 		var lean := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, own.randf_range(-0.3, 0.3))
 		kit.turned_cone(at + Vector3(cos(a), 0.0, sin(a)) * 0.7 + Vector3.UP * (0.5 + h * 0.5), own.randf_range(0.5, 0.9), h, lean, Color("#2b2f40").lightened(0.06 * (k % 3)), SceneryKit.SMOOTH)
+
+
+const MOON_DUST := Color("#9a968e")
+const MOON_ROCK := Color("#7a7770")
+const FOIL := Color("#d9a63a")
+const PANEL := Color("#23376b")
+
+
+## A glass dome on a low white ring, with white ribs up and round it and an
+## airlock out the front. Some are greenhouses, tinted green.
+static func glass_dome(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var green := rng.randf() < 0.4
+	var glass := Color("#a6e3c4") if green else Color("#b4d2dd")
+	var r := 7.0
+	kit.cylinder(at, r + 0.4, 0.8, WHITE, SceneryKit.SMOOTH, true)
+	var base := at + Vector3.UP * 0.8
+	kit.ball(base, Vector3(r * 2.0, r * 1.7, r * 2.0), Basis.IDENTITY, glass, SceneryKit.SMOOTH)
+	# Rings round it and ribs over the top.
+	for ring in 3:
+		var y := r * 0.85 * (0.25 + ring * 0.25)
+		var across := r * sqrt(1.0 - pow(y / (r * 0.85), 2.0)) + 0.06
+		kit.cylinder(base + Vector3.UP * (y - 0.06), across, 0.12, WHITE, SceneryKit.SMOOTH)
+	for rib in 4:
+		kit.ball(base, Vector3(r * 2.0 + 0.12, r * 1.7 + 0.12, 0.22), Basis(Vector3.UP, rib * PI * 0.25), WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(base + Vector3.UP * (r * 0.85 - 0.1), 0.9, 0.5, WHITE, SceneryKit.SMOOTH)
+	# The airlock, a short white tunnel with a dark door.
+	_box(kit, at, Vector3(0.0, 0.0, r + 1.2), Vector3(2.6, 2.6, 3.0), facing, WHITE, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 2.6, r + 1.2), Vector3(2.8, 0.3, 3.2), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.3, r + 2.72), Vector3(1.2, 1.9, 0.08), facing, DARK_BLUE, SceneryKit.SMOOTH, false)
+	if green:
+		# Rows of plants inside, seen through the glass at the sides.
+		for row in 3:
+			_box(kit, at, Vector3((row - 1) * 2.6, 0.8, 0.0), Vector3(1.0, 1.4, r * 1.2), facing, BRIGHT_GREEN, SceneryKit.PLAIN, false)
+
+
+## A landing pad with a lander standing on it: a gold foil body on four
+## splayed legs and a white cabin on top with dark windows and a dish.
+static func lander(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	kit.cylinder(at, 9.0, 0.3, CONCRETE, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + Vector3.UP * 0.3, 7.4, 0.02, YELLOW, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 0.31, 7.0, 0.02, CONCRETE, SceneryKit.SMOOTH)
+	var foot := at + Vector3.UP * 0.3
+	var body := foot + Vector3.UP * 1.6
+	kit.box(body, Vector3(3.6, 1.8, 3.6), FOIL, SceneryKit.SMOOTH, true)
+	kit.turned_box(body + Vector3.UP * 0.9, Vector3(3.4, 1.8, 3.4), Basis(Vector3.UP, PI * 0.25), FOIL.darkened(0.12), SceneryKit.SMOOTH)
+	for k in 4:
+		var a := PI * 0.25 + k * PI * 0.5
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var top := body + out * 1.8 + Vector3.UP * 1.2
+		var pad := foot + out * 3.6
+		var leg := top - pad
+		kit.turned_cylinder((top + pad) * 0.5, 0.12, leg.length(), Basis(Quaternion(Vector3.UP, leg.normalized())), LIGHT_GREY)
+		kit.cylinder(pad, 0.5, 0.15, LIGHT_GREY, SceneryKit.SMOOTH)
+	var cabin := body + Vector3.UP * 1.8
+	kit.box(cabin, Vector3(2.8, 2.2, 2.6), WHITE, SceneryKit.SMOOTH, false)
+	kit.turned_box(cabin + Vector3.UP * 1.6, Vector3(2.0, 1.0, 2.0), Basis(Vector3.UP, PI * 0.25), LIGHT_GREY, SceneryKit.SMOOTH)
+	for side in [-0.6, 0.6]:
+		_box(kit, cabin, Vector3(side, 1.1, 1.32), Vector3(0.7, 0.6, 0.06), facing, BLACK, SceneryKit.SMOOTH, false)
+	kit.cylinder(cabin + Vector3.UP * 2.1, 0.08, 1.6, LIGHT_GREY, SceneryKit.SMOOTH)
+	kit.turned_cylinder(cabin + Vector3.UP * 3.8, 0.7, 0.12, Basis(Vector3.RIGHT, 0.7), WHITE)
+
+
+## A launch gantry to stand beside the rocket: a tall orange lattice tower
+## with grey decks every few floors and an arm reaching out at the top.
+static func launch_gantry(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var tall := 36.0
+	var half := 2.2
+	var steel := Color("#d8661c")
+	kit.box(at, Vector3(7.0, 0.6, 7.0), CONCRETE, SceneryKit.SMOOTH, true)
+	var base := at + Vector3.UP * 0.6
+	for x in [-half, half]:
+		for z in [-half, half]:
+			kit.box(base + Vector3(x, 0.0, z), Vector3(0.5, tall, 0.5), steel, SceneryKit.SMOOTH, false)
+	kit.box(base, Vector3(half * 2.0, 4.0, half * 2.0), steel.darkened(0.2), SceneryKit.SMOOTH, true)
+	# Crossed braces up each face, one storey at a time.
+	var storey := 4.0
+	for n in int(tall / storey):
+		var y := n * storey + storey * 0.5
+		var lean := atan2(storey, half * 2.0)
+		for face in 4:
+			var turn := Basis(Vector3.UP, face * PI * 0.5)
+			var out := turn * Vector3(0.0, 0.0, half)
+			var slant := 1.0 if n % 2 == 0 else -1.0
+			kit.turned_box(base + out + Vector3.UP * y, Vector3(sqrt(storey * storey + half * half * 4.0), 0.18, 0.18), turn * Basis(Vector3.BACK, lean * slant), steel, SceneryKit.SMOOTH)
+		if n % 2 == 1:
+			kit.box(base + Vector3.UP * (n * storey + storey - 0.2), Vector3(half * 2.0 + 1.0, 0.25, half * 2.0 + 1.0), DARK_GREY, SceneryKit.SMOOTH, false)
+	# The arm, a covered walkway reaching across to where the rocket stands.
+	_box(kit, base, Vector3(-4.5, tall - 8.0, 0.0), Vector3(5.0, 1.6, 1.6), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, base, Vector3(-4.5, tall - 6.6, 0.0), Vector3(5.0, 0.2, 1.8), facing, steel, SceneryKit.SMOOTH, false)
+	kit.cylinder(base + Vector3.UP * tall, 0.15, 5.0, LIGHT_GREY, SceneryKit.SMOOTH)
+	kit.ball(base + Vector3.UP * (tall + 5.0), Vector3.ONE * 0.5, Basis.IDENTITY, RED, SceneryKit.GLOW)
+
+
+## A six wheeled moon buggy with a solar panel, a mast and a dish.
+static func moon_rover(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var turn := Basis(Vector3.UP, -posmod(facing, 4) * PI * 0.5)
+	var place := func(offset: Vector3) -> Vector3: return at + turn * offset
+	kit.box(place.call(Vector3(0.0, 0.7, 0.0)), _turn_size(Vector3(2.2, 0.35, 3.6), facing), LIGHT_GREY, SceneryKit.SMOOTH, true)
+	kit.box(place.call(Vector3(0.0, 1.05, -0.3)), _turn_size(Vector3(1.6, 0.6, 1.8), facing), WHITE, SceneryKit.SMOOTH, false)
+	kit.turned_box(place.call(Vector3(0.0, 1.8, -0.3)), Vector3(2.6, 0.08, 2.0), turn * Basis(Vector3.RIGHT, -0.15), PANEL, SceneryKit.SMOOTH)
+	for side in [-1.2, 1.2]:
+		for along in [-1.3, 0.0, 1.3]:
+			kit.turned_cylinder(place.call(Vector3(side, 0.5, along)), 0.5, 0.4, turn * Basis(Vector3.BACK, PI * 0.5), DARK_GREY)
+			kit.turned_cylinder(place.call(Vector3(side * 1.02, 0.5, along)), 0.22, 0.42, turn * Basis(Vector3.BACK, PI * 0.5), LIGHT_GREY)
+	kit.cylinder(place.call(Vector3(0.6, 1.35, 1.3)), 0.07, 1.4, LIGHT_GREY, SceneryKit.SMOOTH)
+	kit.box(place.call(Vector3(0.6, 2.75, 1.3)), Vector3(0.5, 0.3, 0.3), WHITE, SceneryKit.SMOOTH, false)
+	kit.box(place.call(Vector3(0.6, 2.8, 1.46)), Vector3(0.3, 0.15, 0.04), BLACK, SceneryKit.SMOOTH, false)
+	kit.turned_cylinder(place.call(Vector3(-0.6, 2.2, 1.1)), 0.55, 0.08, turn * Basis(Vector3.RIGHT, 0.8), WHITE)
+	kit.cylinder(place.call(Vector3(-0.6, 1.35, 1.1)), 0.06, 0.8, LIGHT_GREY, SceneryKit.SMOOTH)
+
+
+## The rocks in the middle of a crater. The bowl itself is dug into the
+## ground (see Terrain.CRATERS).
+static func crater_peak(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.cone(at, 2.4, 2.6, MOON_ROCK, SceneryKit.BRICK)
+	kit.box(at, Vector3(2.4, 1.0, 2.4), MOON_ROCK, SceneryKit.BRICK, true)
+	for k in 4:
+		var a := TAU * k / 4.0 + own.randf()
+		var s := Vector3(own.randf_range(0.8, 1.5), own.randf_range(0.5, 1.1), own.randf_range(0.8, 1.5))
+		kit.box(at + Vector3(cos(a), 0.0, sin(a)) * own.randf_range(1.6, 2.4), s, [MOON_ROCK, MOON_DUST, DARK_GREY][k % 3], SceneryKit.BRICK, false)

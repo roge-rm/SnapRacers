@@ -42,6 +42,17 @@ const LEDGE := 7.0
 const BASIN := 1.2
 ## How far past a pit's width its sides slope up to the ground.
 const PIT_RAMP := 5.0
+## Crater landmarks dig a round bowl this many metres across at their size
+## 1, with a raised rim, under their rocks (see _craters()). A theme with
+## "craters" scatters that many small ones, CRATER_SMALL metres across or
+## less, well clear of the road.
+const CRATERS := {"crater": 40.0, "big_crater": 160.0}
+const CRATER_SMALL := Vector2(8.0, 22.0)
+## How deep a crater is for its radius, the most any is, and how high its
+## rim stands for its depth.
+const CRATER_DEPTH := 0.3
+const CRATER_DEEPEST := 6.0
+const CRATER_RIM := 0.4
 ## How far in from the grid's edge the ground of a map eases down to `rim`.
 ## The grid reaches 125 m past the road, so this leaves 45 m for the road's
 ## cut and fill, and a map 25 m top to bottom comes down at most about 45%.
@@ -64,6 +75,8 @@ var dug := PackedFloat32Array()
 ## How high the edge of the grid is on a course with a map: the lowest the map
 ## gets along it. Scenery's far floor sits just under it.
 var rim := 0.0
+## Each crater as [x, z, radius] (see CRATERS).
+var craters: Array = []
 
 
 func _init(path: TrackPath, reach: float) -> void:
@@ -138,6 +151,7 @@ func _work_out_heights() -> void:
 	var tilted_gap: PackedFloat32Array = leaning[1]
 	var drop: float = Scenery.theme_named(track.theme).get("drop", 0.0)
 	var high: Array = _spread(_up_high) if drop > 0.0 else []
+	_find_craters(edge)
 	# On an island the ground is just under the sea from ISLAND_WET inside the
 	# shore out, and eases up to the road's kerbs from there. The rings inside
 	# the shore, CELL apart, say how far in each point is.
@@ -183,6 +197,8 @@ func _work_out_heights() -> void:
 				var away := smoothstep(edge + Scenery.RUNOFF, edge + Scenery.RUNOFF + DROP_BANK, gap[i])
 				var ridge := _low_edge(up, edge) - LEDGE - maxf(high[1][i] - edge, 0.0) * CLIFF
 				h = maxf(h - drop * lift * near * away, ridge)
+			if not craters.is_empty():
+				h += _crater_dip(at)
 			if not side.is_empty():
 				var from := Scenery.BEACH + 6.0
 				h = lerpf(sea, h, smoothstep(from, from + Scenery.ISLAND_RAMP, Scenery.inland_of(at, side)))
@@ -216,6 +232,55 @@ func _work_out_heights() -> void:
 	if track.waters.has_real():
 		heights = track.waters.settle(origin, cols, rows, heights, Waters.blocked_grid(track, origin, cols, rows), eased_by)
 	_basins(gap, edge)
+
+
+## The craters from the course's crater landmarks, and on a theme with
+## "craters" that many small ones at random spots well clear of any road,
+## the same every time for a course of this name.
+func _find_craters(edge: float) -> void:
+	for mark in track.landmarks:
+		var kind := str(mark.get("prop", ""))
+		if not CRATERS.has(kind):
+			continue
+		var at: Array = mark.get("at", [0.0, 0.0])
+		craters.append([float(at[0]), float(at[1]), CRATERS[kind] * 0.5 * float(mark.get("scale", 1.0))])
+	var count: int = Scenery.theme_named(track.theme).get("craters", 0)
+	if count <= 0:
+		return
+	var gap: PackedFloat32Array = _spread(func(_k: int) -> bool: return true)[1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([track.name, "craters"])
+	var tries := 0
+	var wanted := craters.size() + count
+	while craters.size() < wanted and tries < count * 40:
+		tries += 1
+		var x := rng.randi_range(0, cols - 1)
+		var z := rng.randi_range(0, rows - 1)
+		var r := rng.randf_range(CRATER_SMALL.x, CRATER_SMALL.y) * 0.5
+		var at := _point(x, z)
+		if gap[z * cols + x] < edge + Scenery.RUNOFF + r * 1.6:
+			continue
+		var free := true
+		for c in craters:
+			if at.distance_to(Vector2(c[0], c[1])) < c[2] * 1.3 + r * 1.3:
+				free = false
+				break
+		if free:
+			craters.append([at.x, at.y, r])
+
+
+## How far the craters lower (or their rims raise) the ground here.
+func _crater_dip(at: Vector2) -> float:
+	var change := 0.0
+	for c in craters:
+		var r: float = c[2]
+		var s := at.distance_to(Vector2(c[0], c[1])) / r
+		if s > 1.8:
+			continue
+		var deep := minf(r * CRATER_DEPTH, CRATER_DEEPEST)
+		var bowl := -deep * (1.0 - s * s) if s < 1.0 else 0.0
+		change += bowl + deep * CRATER_RIM * exp(-pow((s - 1.0) / 0.25, 2.0))
+	return change
 
 
 ## On a theme with "pit" (see Scenery.THEMES) the ground under the gap of a
