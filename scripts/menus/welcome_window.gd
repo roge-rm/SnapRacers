@@ -25,10 +25,11 @@ func _ready() -> void:
 	var text := Label.new()
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.text = "\n".join([
-		"Build karts from bricks in the garage",
-		"and race the AI in the Grand Prix cups.",
-		"Race a friend on one screen or online,",
-		"or make courses of your own to race on.",
+		"Build and race karts made from bricks.",
+		"Race computer locally or online",
+		"against computer players or other people.",
+		"Make your own courses, cups, and drivers,",
+		"share with friends and import theirs too.",
 	])
 	column.add_child(text)
 	button = MenuStyle.button("Let's race", hide)
