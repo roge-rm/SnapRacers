@@ -6,7 +6,8 @@ extends RefCounted
 ## own top: a two handled cup, a wheel, a gear, an arch, a chequered flag,
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
-## balloon, a sprocket with its chain or a flywheel on its shaft. The extra
+## balloon, a sprocket with its chain, a flywheel on its shaft or a chicane
+## with its posts. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -21,7 +22,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -132,6 +133,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_sprocket(add, metal)
 		"flywheel":
 			_flywheel(add, metal)
+		"chicane":
+			_chicane(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1173,3 +1176,18 @@ static func _flywheel(add: Callable, metal: Material) -> void:
 	add.call(_brick(Vector3(0.6, 0.08, 0.36)), _up(TOP_AT + 0.04), metal)
 	for x in [-0.2, 0.2]:
 		add.call(_brick(Vector3(0.14, 0.16, 0.3)), _up(TOP_AT + 0.16, x), metal)
+
+
+## A chicane in plan: a strip of road with a Z in it laid flat, a post at
+## each end and a bar of kerb along each bend.
+static func _chicane(add: Callable, metal: Material) -> void:
+	var y := TOP_AT + 0.03
+	add.call(_brick(Vector3(0.6, 0.06, 0.22)), _up(y, -0.2, -0.32), metal)
+	add.call(_brick(Vector3(0.6, 0.06, 0.22)), _up(y, 0.2, 0.32), metal)
+	var slope := atan2(-0.2, 0.64)
+	add.call(_brick(Vector3(0.22, 0.06, 0.74)), Transform3D(Basis(Vector3.UP, slope), Vector3(0.0, y, 0.0)), metal)
+	for end in [Vector3(-0.42, 0.0, -0.32), Vector3(0.42, 0.0, 0.32)]:
+		add.call(MeshKit.rounded_cylinder(0.06, 0.42, 0.012, 12), _up(y + 0.24, end.x, end.z), metal)
+		add.call(MeshKit.rounded_cylinder(0.085, 0.05, 0.012, 12), _up(y + 0.075, end.x, end.z), metal)
+	for corner in [Vector3(-0.1, 0.0, -0.46), Vector3(0.1, 0.0, 0.46)]:
+		add.call(_small(Vector3(0.3, 0.1, 0.08)), _up(y + 0.08, corner.x, corner.z), metal)

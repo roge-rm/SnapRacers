@@ -1,0 +1,33 @@
+{
+	"landmarks": [
+		{"prop": "grandstand", "at": [-34, -30], "facing": 1},
+		{"prop": "pit_building", "at": [-34, 0], "facing": 1},
+		{"prop": "capybaras", "at": [-25, -85], "facing": 3},
+		{"prop": "capybaras", "at": [370, 70], "facing": 0},
+		{"prop": "capybaras", "at": [190, -95], "facing": 0},
+		{"prop": "capybaras", "at": [155, 150], "facing": 2},
+		{"prop": "reeds", "at": [365, 25], "facing": 0},
+		{"prop": "reeds", "at": [235, 165], "facing": 3},
+		{"prop": "reeds", "at": [335, -85], "facing": 3},
+		{"prop": "reeds", "at": [325, 155], "facing": 0},
+		{"prop": "tree_clump", "at": [420, 100], "facing": 3},
+		{"prop": "tree_clump", "at": [135, -125], "facing": 0},
+		{"prop": "tree_clump", "at": [-55, 55], "facing": 0},
+		{"prop": "tree_clump", "at": [-70, -85], "facing": 3},
+		{"prop": "tree_clump", "at": [-40, 170], "facing": 3},
+		{"prop": "broadleaf", "at": [20, 180], "facing": 2},
+		{"prop": "broadleaf", "at": [-70, 10], "facing": 1},
+		{"prop": "broadleaf", "at": [85, 190], "facing": 1},
+		{"prop": "broadleaf", "at": [390, 145], "facing": 1},
+		{"prop": "house", "at": [65, -110], "facing": 1},
+		{"prop": "house", "at": [305, -120], "facing": 3},
+		{"prop": "house", "at": [435, -5], "facing": 3},
+		{"prop": "mountain", "at": [-185, -65], "facing": 2},
+		{"prop": "mountain", "at": [180, -220], "facing": 1},
+		{"prop": "bush", "at": [360, 125], "facing": 2},
+		{"prop": "bush", "at": [-40, 95], "facing": 0},
+		{"prop": "bush", "at": [385, -40], "facing": 1},
+		{"prop": "lake", "at": [155, 205], "facing": 0}
+	],
+	"ground": {"cell": 8.0, "origin": [-136.0, -192.0], "size": [77, 56], "step": 0.05, "data": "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"}
+}

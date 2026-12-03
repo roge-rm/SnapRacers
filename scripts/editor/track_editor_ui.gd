@@ -87,6 +87,7 @@ const LANDMARKS := [
 	["Watchtower", "watchtower"], ["Harbour fort", "harbour_fort"], ["Penguins", "penguins"],
 	["Condors", "condors"], ["Cranberry bog", "cranberry_bog"], ["Wombats", "wombats"],
 	["Rheas", "rheas"], ["Kiwis", "kiwis"], ["Snowmobiles", "snowmobiles"],
+	["Capybaras", "capybaras"], ["Turret", "turret"], ["Smokestacks", "smokestacks"], ["Dragon boat", "dragon_boat"],
 	["Tree", "broadleaf"], ["Maple", "maple"], ["Cherry blossom", "sakura"], ["Gum tree", "gum_tree"],
 	["Peach tree", "peach"], ["Lemon tree", "lemon"], ["Cobnut tree", "cobnut_tree"], ["Birch", "birch"], ["Pine", "pine"], ["Snowy pine", "snowy_pine"],
 	["Cypress", "cypress"], ["Palm", "palm"], ["Olive tree", "olive"], ["Stone pine", "stone_pine"],
@@ -101,11 +102,11 @@ const LANDMARKS := [
 ]
 const LANDMARK_GROUPS := [
 	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog"]],
-	["Castles", ["castle", "tower", "castle_wall", "lighthouse", "ruins", "pagoda", "standing_stones"]],
-	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets"]],
-	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis"]],
+	["Castles", ["castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
+	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks"]],
+	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras"]],
 	["Trees & plants", ["broadleaf", "maple", "sakura", "gum_tree", "peach", "lemon", "cobnut_tree", "birch", "pine", "snowy_pine", "cypress", "palm", "olive", "stone_pine", "jungle_tree", "jungle_sapling", "cactus", "jungle_bush", "fern", "reeds", "bush", "tree_clump", "hedge_row"]],
-	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles"]],
+	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles", "dragon_boat"]],
 	["Parks", ["station", "ferris_wheel", "old_banking", "control_tower", "spectator_bank", "viewing_deck", "kart_office", "kart_row", "carousel", "drop_tower"]],
 	["Alpine", ["chalet", "alpine_church", "cable_car", "ski_jump", "snowy_peak"]],
 	["Desert", ["dune", "mesa", "butte", "saloon", "water_tower", "saguaro", "mine_carts", "windpump"]],

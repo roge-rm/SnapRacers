@@ -1,0 +1,29 @@
+{
+	"landmarks": [
+		{"prop": "grandstand", "at": [-34, -20], "facing": 1},
+		{"prop": "pit_building", "at": [-34, 10], "facing": 1},
+		{"prop": "turret", "at": [180, -110], "facing": 0},
+		{"prop": "turret", "at": [70, -115], "facing": 1},
+		{"prop": "turret", "at": [-50, -105], "facing": 3},
+		{"prop": "turret", "at": [-55, 85], "facing": 1},
+		{"prop": "tower", "at": [-85, -70], "facing": 1},
+		{"prop": "tower", "at": [25, 275], "facing": 0},
+		{"prop": "castle", "at": [80, 295], "facing": 0},
+		{"prop": "tree_clump", "at": [255, 95], "facing": 2},
+		{"prop": "tree_clump", "at": [-90, -145], "facing": 2},
+		{"prop": "tree_clump", "at": [-95, 155], "facing": 3},
+		{"prop": "tree_clump", "at": [255, -125], "facing": 1},
+		{"prop": "tree_clump", "at": [70, 265], "facing": 3},
+		{"prop": "pine", "at": [-60, 35], "facing": 2},
+		{"prop": "pine", "at": [20, -155], "facing": 3},
+		{"prop": "pine", "at": [140, 250], "facing": 0},
+		{"prop": "pine", "at": [-35, 165], "facing": 2},
+		{"prop": "mountain", "at": [425, -35], "facing": 0},
+		{"prop": "mountain", "at": [220, -220], "facing": 2},
+		{"prop": "cottage", "at": [-15, 235], "facing": 3},
+		{"prop": "cottage", "at": [320, 30], "facing": 1},
+		{"prop": "castle_wall", "at": [130, -150], "facing": 3},
+		{"prop": "castle_wall", "at": [295, -70], "facing": 3}
+	],
+	"ground": {"cell": 8.0, "origin": [-144.0, -208.0], "size": [68, 68], "step": 0.05, "data": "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"}
+}

@@ -72,6 +72,7 @@ const ROOM := {
 	"windmill_isle": 9.0, "sky_lighthouse": 8.0, "sky_dock": 14.0, "sky_isle": 6.0, "cloud_puff": 6.0,
 	"condors": 6.0, "cranberry_bog": 12.0, "wombats": 2.4,
 	"rheas": 2.6, "kiwis": 2.0, "cobnut_tree": 2.6, "snowmobiles": 3.2,
+	"capybaras": 1.4, "turret": 4.2, "smokestacks": 3.4, "dragon_boat": 7.0,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -340,6 +341,10 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"kiwis": kiwis(kit, at_grid, rng)
 		"cobnut_tree": cobnut_tree(kit, at_grid, rng)
 		"snowmobiles": snowmobiles(kit, at_grid, facing, rng)
+		"capybaras": capybaras(kit, at_grid, rng)
+		"turret": turret(kit, at_grid)
+		"smokestacks": smokestacks(kit, at_grid, rng)
+		"dragon_boat": dragon_boat(kit, at_grid, facing, rng)
 		"grandstand": grandstand(kit, at_grid, 24.0, facing, rng)
 		"pit_building": pit_building(kit, at_grid, 24.0, facing)
 		"billboard": billboard(kit, at_grid, facing, [RED, BLUE, YELLOW, GREEN, WHITE][rng.randi() % 5])
@@ -3064,3 +3069,82 @@ static func snowmobiles(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNu
 		for side in [-0.4, 0.4]:
 			_box(kit, at, Vector3(x + side, 0.0, 1.2), Vector3(0.14, 0.06, 1.0), facing, BLACK, SceneryKit.SMOOTH, false)
 			_box(kit, at, Vector3(x + side, 0.1, 1.2), Vector3(0.06, 0.3, 0.06), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+
+
+# The Chicane Cup.
+
+const CAPYBARA := Color("#8a6a46")
+const TURRET_STONE := Color("#a9a79c")
+const DRAGON_RED := Color("#b81f1f")
+const DRAGON_GOLD := Color("#e0b030")
+
+
+## Three or four capybaras sitting about at the water's edge: big, blunt
+## faced, brown, on short legs.
+static func capybaras(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var count := 3 + own.randi() % 2
+	for k in count:
+		var spot := at + Vector3(own.randf_range(-1.2, 1.2), 0.0, own.randf_range(-1.0, 1.0))
+		_capybara(kit, spot, Basis(Vector3.UP, own.randf() * TAU).scaled(Vector3.ONE * own.randf_range(0.8, 1.15)), own)
+
+
+## One capybara facing +Z in `face`.
+static func _capybara(kit: SceneryKit, spot: Vector3, face: Basis, rng: RandomNumberGenerator) -> void:
+	var coat: Color = [CAPYBARA, CAPYBARA.darkened(0.12), CAPYBARA.lightened(0.1)][rng.randi() % 3]
+	for x in [-0.2, 0.2]:
+		for z in [-0.3, 0.3]:
+			kit.turned_box(spot + face * Vector3(x, 0.1, z), Vector3(0.12, 0.2, 0.12), face, coat.darkened(0.2))
+	kit.ball(spot + face * Vector3(0.0, 0.45, 0.0), Vector3(0.62, 0.55, 1.15), face, coat)
+	var head := spot + face * Vector3(0.0, 0.6, 0.62)
+	kit.turned_box(head, Vector3(0.36, 0.34, 0.42), face, coat.darkened(0.05))
+	kit.turned_box(head + face * Vector3(0.0, -0.06, 0.24), Vector3(0.3, 0.24, 0.1), face, coat.darkened(0.25))
+	for x in [-0.12, 0.12]:
+		kit.turned_box(head + face * Vector3(x, 0.19, -0.1), Vector3(0.07, 0.07, 0.05), face, coat.darkened(0.3))
+		kit.turned_box(head + face * Vector3(x * 1.4, 0.07, 0.1), Vector3(0.03, 0.04, 0.03), face, BLACK)
+
+
+## A round stone turret with a cone roof and a flag, like a castle corner.
+static func turret(kit: SceneryKit, at: Vector3) -> void:
+	kit.cylinder(at, 2.2, 7.0, TURRET_STONE, SceneryKit.BRICK, true)
+	kit.cylinder(at + Vector3.UP * 7.0, 2.6, 0.8, DARK_TAN, SceneryKit.BRICK)
+	for k in 8:
+		var a := TAU * k / 8.0
+		kit.box(at + Vector3(cos(a) * 2.35, 7.8, sin(a) * 2.35), Vector3(0.8, 0.8, 0.8), DARK_TAN, SceneryKit.BRICK, false)
+	kit.cone(at + Vector3.UP * 7.8, 2.3, 4.0, DARK_RED)
+	kit.box(at + Vector3.UP * 11.8, Vector3(0.15, 1.6, 0.15), DARK_GREY, SceneryKit.SMOOTH, false)
+	kit.box(at + Vector3(0.5, 12.9, 0.0), Vector3(0.9, 0.5, 0.05), RED, SceneryKit.SMOOTH, false)
+	for k in 3:
+		kit.box(at + Vector3(0.0, 2.0 + k * 2.2, 2.15), Vector3(0.4, 0.9, 0.3), BLACK, SceneryKit.SMOOTH, false)
+
+
+## Three steel works smokestacks of different heights standing in a row on a
+## concrete base, with a pipe along the bottom.
+static func smokestacks(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	kit.box(at, Vector3(8.0, 0.8, 3.4), CONCRETE, SceneryKit.BRICK, true)
+	for k in 3:
+		var h := 16.0 + k * 3.0 + rng.randf() * 3.0
+		var x := -2.6 + k * 2.6
+		kit.cylinder(at + Vector3(x, 0.8, 0.0), 0.9, h, DARK_GREY, SceneryKit.BRICK, true)
+		kit.cylinder(at + Vector3(x, 0.8 + h - 1.4, 0.0), 1.0, 1.4, RED, SceneryKit.SMOOTH)
+		kit.cylinder(at + Vector3(x, 0.8 + h - 2.8, 0.0), 0.95, 0.7, WHITE, SceneryKit.SMOOTH)
+	kit.turned_cylinder(at + Vector3(0.0, 1.5, 1.2), 0.35, 7.0, Basis(Vector3.BACK, PI * 0.5), LIGHT_GREY)
+
+
+## A long red and gold dragon boat on a square of water, with a dragon head
+## and tail, a drum amidships and two rows of paddlers.
+static func dragon_boat(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	_box(kit, at, Vector3(0.0, -0.1, 0.0), Vector3(7.0, 0.2, 14.0), facing, WATER, SceneryKit.SMOOTH)
+	_box(kit, at, Vector3(0.0, 0.2, 0.0), Vector3(1.6, 0.5, 11.0), facing, DRAGON_RED, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.7, 0.0), Vector3(1.7, 0.12, 11.0), facing, DRAGON_GOLD, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.7, 5.8), Vector3(0.7, 0.9, 1.2), facing, DRAGON_RED, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.5, 6.2), Vector3(0.6, 0.7, 1.1), facing, DRAGON_GOLD, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.7, -5.8), Vector3(0.3, 0.9, 0.9), facing, DRAGON_GOLD, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.85, 3.8), Vector3(0.9, 0.7, 0.9), facing, DRAGON_RED, SceneryKit.SMOOTH, false)
+	var shirt: Color = [BLUE, YELLOW, GREEN, ORANGE][rng.randi() % 4]
+	for k in 5:
+		for side in [-0.55, 0.55]:
+			_box(kit, at, Vector3(side, 0.8, -3.2 + k * 1.3), Vector3(0.4, 0.6, 0.4), facing, shirt, SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(side, 1.4, -3.2 + k * 1.3), Vector3(0.3, 0.3, 0.3), facing, NOUGAT, SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(side * 2.2, 0.55, -3.2 + k * 1.3), Vector3(1.4, 0.06, 0.12), facing, BROWN, SceneryKit.SMOOTH, false)

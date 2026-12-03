@@ -76,6 +76,10 @@ INFO = {
  "kiwi_climb": ("Kartsport Wellington, Kaitoke, Upper Hutt, New Zealand", "Up and down the hills, with a quick zigzag in the middle."),
  "cobnut_copse": ("Buckmore Park Kart Circuit, Chatham, Kent, UK", "Through the orchards and down to the hairpin at the bottom."),
  "snowshoe_sweep": ("Mosport Karting Centre, Bowmanville, Ontario, Canada", "A long lap in the snow, out along the hill and back down the straights."),
+ "capybara_curves": ("Kartódromo Internacional Granja Viana, Cotia, São Paulo, Brazil", "Hairpins tucked inside each other beside the lake."),
+ "dumpling_dodge": ("Zhuhai International Circuit kart track, Zhuhai, Guangdong, China", "Zigzags all the way down one side and a long run back up the other."),
+ "smokestack_swerve": ("Wilson Karting Circuit, Pittsburgh International Race Complex, Wampum, Pennsylvania, USA", "Hairpins in among the steel works and the smokestacks."),
+ "turret_twirl": ("Circuit Alain Prost, Le Mans, Sarthe, France", "Spiral into the castle grounds and back out again."),
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,
