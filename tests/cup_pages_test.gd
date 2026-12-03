@@ -321,6 +321,11 @@ func _your_cups_scroll() -> void:
 	var scroll := grid._column.get_parent().get_parent() as ScrollContainer
 	var bar := scroll.get_v_scroll_bar()
 	check(bar.max_value > bar.page + 1.0, "and the page scrolls (%d of %d, screen %s, %d across)" % [bar.page, bar.max_value, grid.size, grid._grid.columns])
+	var mine_trophy: float = grid._pictures[0].size.y
+	var mine_width: float = grid._grid.get_child(0).size.x
+	grid._turn(CupGrid.WORLD)
+	await frames(3)
+	check(grid._grid.columns == 4 and absf(grid._pictures[0].size.y - mine_trophy) < 1.0 and absf(grid._grid.get_child(0).size.x - mine_width) < 1.0, "your cups are the size of the game's (trophy %d and %d, card %d and %d)" % [mine_trophy, grid._pictures[0].size.y, mine_width, grid._grid.get_child(0).size.x])
 	for path in paths:
 		DirAccess.remove_absolute(path)
 	Game.show_menu()

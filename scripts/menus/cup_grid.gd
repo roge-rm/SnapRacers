@@ -192,7 +192,7 @@ func _show_page(which: String) -> void:
 			var mine := CupDesign.load_file(path)
 			if mine != null and mine.problem() == "":
 				_your_cup(mine, path)
-		var make := _card_with_words("Make a cup", "Pick its races from any course", Game.show_cup_builder.bind(""))
+		var make := _card_with_words("Make a cup", "", Game.show_cup_builder.bind(""))
 		make.set_meta("make", true)
 		var add := _card_with_words("Add a cup", "From a code or a file", func() -> void:
 			AddWindow.open(self, "Add a cup").done.connect(func(any_added: bool) -> void:
@@ -276,13 +276,13 @@ func _fit() -> void:
 	var room := _width()
 	_column.custom_minimum_size.x = room
 	var count := _grid.get_child_count()
-	var across := maxi(2, floori((room + GAP) / (CARD_WIDTH + GAP)))
 	var picture := -1.0
-	if not yours and count > 0:
-		across = GAME_ACROSS
-		while across > 2 and (room - GAP * (across - 1)) / across < NARROWEST:
-			across -= 1
-		var rows := ceili(count / float(across))
+	var across := GAME_ACROSS
+	while across > 2 and (room - GAP * (across - 1)) / across < NARROWEST:
+		across -= 1
+	# Your cups are sized like a full page of the game's, however many there are.
+	var rows := ceili(MOST_ON_PAGE / float(GAME_ACROSS)) if yours else ceili(count / float(across))
+	if not (yours and mode != Game.MODE_GRAND_PRIX):
 		for view in _outlines:
 			view.custom_minimum_size.y = OUTLINES if rows < 3 else OUTLINES_LOW
 	_grid.columns = across
@@ -294,8 +294,8 @@ func _fit() -> void:
 		for child in (card as MenuCard).content.get_children():
 			if child is Label:
 				child.size.x = width - 20.0
-	if not yours and count > 0:
-		picture = _picture_height(ceili(count / float(across)))
+	if count > 0:
+		picture = _picture_height(rows)
 	if picture > 0.0:
 		for rect in _pictures:
 			rect.custom_minimum_size.y = picture
@@ -309,11 +309,13 @@ func _picture_height(rows: int) -> float:
 	var high := scroll.size.y
 	if high <= 0.0 or rows < 1 or _pictures.is_empty():
 		return -1.0
-	# What's on a card besides its trophy, with the card's margins of 10.
-	var content := (_grid.get_child(0) as MenuCard).content
-	var rest := 20.0 + content.get_theme_constant("separation") * (content.get_child_count() - 1)
+	# What's on a card besides its trophy and its Change and Share, with the
+	# card's margins of 10.
+	var content := _pictures[0].get_parent() as Control
+	var shown := content.get_children().filter(func(c): return not c is MarginContainer)
+	var rest := 20.0 + content.get_theme_constant("separation") * (shown.size() - 1)
 	for child in content.get_children():
-		if child != _pictures[0]:
+		if child != _pictures[0] and not child is MarginContainer:
 			rest += child.get_combined_minimum_size().y
 	var each := (high - GAP * (rows - 1)) / rows
 	return clampf(floorf(each - rest), SMALLEST, BIGGEST)
@@ -434,7 +436,8 @@ func _card_with_words(text: String, more: String, action: Callable) -> MenuCard:
 	card.content.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.plus()
 	card.line(text)
-	card.line(more, false)
+	if more != "":
+		card.line(more, false)
 	card.tapped.connect(action)
 	_grid.add_child(card)
 	return card
