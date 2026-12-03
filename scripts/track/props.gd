@@ -73,6 +73,7 @@ const ROOM := {
 	"condors": 6.0, "cranberry_bog": 12.0, "wombats": 2.4,
 	"rheas": 2.6, "kiwis": 2.0, "cobnut_tree": 2.6, "snowmobiles": 3.2,
 	"capybaras": 1.4, "turret": 4.2, "smokestacks": 3.4, "dragon_boat": 7.0,
+	"egg_tart_stall": 3.0, "tailings_dump": 12.0, "mango_tree": 3.0, "oryx": 2.4,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -345,6 +346,10 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"turret": turret(kit, at_grid)
 		"smokestacks": smokestacks(kit, at_grid, rng)
 		"dragon_boat": dragon_boat(kit, at_grid, facing, rng)
+		"egg_tart_stall": egg_tart_stall(kit, at_grid, facing)
+		"tailings_dump": tailings_dump(kit, at_grid, facing, rng)
+		"mango_tree": mango_tree(kit, at_grid, rng)
+		"oryx": oryx(kit, at_grid, rng)
 		"grandstand": grandstand(kit, at_grid, 24.0, facing, rng)
 		"pit_building": pit_building(kit, at_grid, 24.0, facing)
 		"billboard": billboard(kit, at_grid, facing, [RED, BLUE, YELLOW, GREEN, WHITE][rng.randi() % 5])
@@ -3148,3 +3153,78 @@ static func dragon_boat(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNu
 			_box(kit, at, Vector3(side, 0.8, -3.2 + k * 1.3), Vector3(0.4, 0.6, 0.4), facing, shirt, SceneryKit.SMOOTH, false)
 			_box(kit, at, Vector3(side, 1.4, -3.2 + k * 1.3), Vector3(0.3, 0.3, 0.3), facing, NOUGAT, SceneryKit.SMOOTH, false)
 			_box(kit, at, Vector3(side * 2.2, 0.55, -3.2 + k * 1.3), Vector3(1.4, 0.06, 0.12), facing, BROWN, SceneryKit.SMOOTH, false)
+
+
+# The Turbo Cup.
+
+const MANGO_LEAF := Color("#4a8f3a")
+const MANGO := Color("#f0a02a")
+const ORYX_COAT := Color("#efe6d2")
+const ORYX_MARK := Color("#4a3a30")
+const DUMP_YELLOW := Color("#d6bd6a")
+
+
+## A little market stall with a striped awning, a counter and trays of egg tarts.
+static func egg_tart_stall(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	for x in [-1.2, 1.2]:
+		_box(kit, at, Vector3(x, 0.0, -0.9), Vector3(0.15, 2.6, 0.15), facing, WOOD, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.0, 0.9), Vector3(0.15, 2.2, 0.15), facing, WOOD, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.0, 0.6), Vector3(2.6, 1.0, 0.8), facing, WOOD.lightened(0.15))
+	for k in 6:
+		var stripe := RED if k % 2 == 0 else WHITE
+		_box(kit, at, Vector3(-1.25 + k * 0.5 + 0.25, 2.3, 0.0), Vector3(0.5, 0.12, 2.4), facing, stripe, SceneryKit.SMOOTH, false)
+	for k in 5:
+		_box(kit, at, Vector3(-1.0 + k * 0.5, 1.0, 0.6), Vector3(0.34, 0.14, 0.34), facing, YELLOW, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(-1.0 + k * 0.5, 1.14, 0.6), Vector3(0.3, 0.05, 0.3), facing, ORANGE, SceneryKit.SMOOTH, false)
+
+
+## A mine dump: a flat topped heap of pale yellow spoil in three steps, with a
+## ramp up the front.
+static func tailings_dump(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 0.0), Vector3(16.0, 3.0, 12.0), facing, DUMP_YELLOW.darkened(0.1))
+	_box(kit, at, Vector3(0.0, 3.0, -0.4), Vector3(12.0, 3.0, 8.4), facing, DUMP_YELLOW)
+	_box(kit, at, Vector3(0.0, 6.0, -0.8), Vector3(8.0, 2.4, 5.0), facing, DUMP_YELLOW.lightened(0.1))
+	for k in 4:
+		_box(kit, at, Vector3(-3.0 + k * 2.0, 8.4, -0.8 + rng.randf_range(-1.0, 1.0)), Vector3(1.4, 0.5 + rng.randf() * 0.5, 1.4), facing, DUMP_YELLOW.darkened(0.2), SceneryKit.SMOOTH, false)
+
+
+## A mango tree: a short trunk, a round dark crown and a few orange mangoes.
+static func mango_tree(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	kit.cylinder(at, 0.28, 1.6, BARK, SceneryKit.SMOOTH)
+	kit.ball(at + Vector3(0.0, 2.8, 0.0), Vector3(3.4, 2.6, 3.4), Basis.IDENTITY, MANGO_LEAF)
+	kit.ball(at + Vector3(0.9, 3.4, 0.4), Vector3(2.2, 1.8, 2.2), Basis.IDENTITY, MANGO_LEAF.lightened(0.12))
+	for k in 6:
+		var a := rng.randf() * TAU
+		var r := 1.2 + rng.randf() * 0.4
+		kit.ball(at + Vector3(cos(a) * r, 2.0 + rng.randf() * 1.2, sin(a) * r), Vector3(0.3, 0.38, 0.3), Basis.IDENTITY, MANGO)
+
+
+## Two or three oryx on the sand: pale, deer sized, with black face marks and
+## two long straight horns.
+static func oryx(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var count := 2 + own.randi() % 2
+	for k in count:
+		var spot := at + Vector3(own.randf_range(-1.2, 1.2), 0.0, own.randf_range(-1.0, 1.0))
+		_oryx(kit, spot, Basis(Vector3.UP, own.randf() * TAU).scaled(Vector3.ONE * own.randf_range(0.9, 1.1)))
+
+
+## One oryx facing +Z in `face`.
+static func _oryx(kit: SceneryKit, spot: Vector3, face: Basis) -> void:
+	for x in [-0.15, 0.15]:
+		for z in [-0.4, 0.4]:
+			kit.turned_box(spot + face * Vector3(x, 0.4, z), Vector3(0.1, 0.8, 0.1), face, ORYX_COAT.darkened(0.1))
+			kit.turned_box(spot + face * Vector3(x, 0.05, z), Vector3(0.11, 0.1, 0.11), face, ORYX_MARK)
+	var body := spot + face * Vector3(0.0, 1.0, 0.0)
+	kit.ball(body, Vector3(0.5, 0.5, 1.1), face, ORYX_COAT)
+	var neck := face * Basis(Vector3.RIGHT, -0.7)
+	var base := body + face * Vector3(0.0, 0.1, 0.45)
+	kit.turned_box(base + neck * Vector3(0.0, 0.25, 0.0), Vector3(0.2, 0.5, 0.2), neck, ORYX_COAT)
+	var head := base + neck * Vector3(0.0, 0.55, 0.0) + face * Vector3(0.0, 0.0, 0.1)
+	kit.turned_box(head, Vector3(0.2, 0.24, 0.38), face, ORYX_COAT)
+	kit.turned_box(head + face * Vector3(0.0, -0.08, 0.2), Vector3(0.14, 0.14, 0.12), face, ORYX_MARK)
+	for x in [-0.07, 0.07]:
+		var horn := face * Basis(Vector3.RIGHT, -0.5)
+		kit.turned_box(head + face * Vector3(x, 0.4, -0.35), Vector3(0.04, 0.9, 0.04), horn, ORYX_MARK)
+	kit.turned_box(body + face * Vector3(0.0, -0.05, -0.65), Vector3(0.06, 0.5, 0.06), face * Basis(Vector3.RIGHT, 0.15), ORYX_MARK)

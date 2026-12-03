@@ -6,8 +6,8 @@ extends RefCounted
 ## own top: a two handled cup, a wheel, a gear, an arch, a chequered flag,
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
-## balloon, a sprocket with its chain, a flywheel on its shaft or a chicane
-## with its posts. The extra
+## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
+## with its posts or a turbocharger. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -22,7 +22,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -135,6 +135,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_flywheel(add, metal)
 		"chicane":
 			_chicane(add, metal)
+		"turbo":
+			_turbo(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1191,3 +1193,23 @@ static func _chicane(add: Callable, metal: Material) -> void:
 		add.call(MeshKit.rounded_cylinder(0.085, 0.05, 0.012, 12), _up(y + 0.075, end.x, end.z), metal)
 	for corner in [Vector3(-0.1, 0.0, -0.46), Vector3(0.1, 0.0, 0.46)]:
 		add.call(_small(Vector3(0.3, 0.1, 0.08)), _up(y + 0.08, corner.x, corner.z), metal)
+
+
+## A turbocharger facing the front: a round housing with an air inlet and a
+## compressor wheel at the front, an outlet pipe going up from its side and a
+## flange on each end, sitting on a base.
+static func _turbo(add: Callable, metal: Material) -> void:
+	var middle := TOP_AT + 0.5
+	var along := Basis(Vector3.RIGHT, PI * 0.5)
+	add.call(MeshKit.rounded_cylinder(0.4, 0.3, 0.05, 32), Transform3D(along, Vector3(0.0, middle, 0.0)), metal)
+	add.call(MeshKit.rounded_cylinder(0.26, 0.16, 0.03, 24), Transform3D(along, Vector3(0.0, middle, 0.2)), metal)
+	add.call(MeshKit.rounded_cylinder(0.2, 0.3, 0.03, 24), Transform3D(along, Vector3(0.0, middle, 0.33)), metal)
+	add.call(MeshKit.rounded_cylinder(0.14, 0.04, 0.01, 20), Transform3D(along, Vector3(0.0, middle, 0.49)), metal)
+	for k in 6:
+		var a := TAU * k / 6.0
+		add.call(_small(Vector3(0.04, 0.12, 0.03)), Transform3D(Basis(Vector3.BACK, -a), Vector3(sin(a) * 0.06, middle + cos(a) * 0.06, 0.52)), metal)
+	add.call(MeshKit.rounded_cylinder(0.09, 0.5, 0.015, 16), _up(middle + 0.4, 0.3, 0.0), metal)
+	add.call(MeshKit.rounded_cylinder(0.13, 0.05, 0.01, 16), _up(middle + 0.65, 0.3, 0.0), metal)
+	add.call(MeshKit.rounded_cylinder(0.1, 0.1, 0.015, 16), Transform3D(along, Vector3(0.0, middle, -0.2)), metal)
+	add.call(_brick(Vector3(0.7, 0.08, 0.5)), _up(TOP_AT + 0.04), metal)
+	add.call(_brick(Vector3(0.3, 0.2, 0.3)), _up(TOP_AT + 0.18), metal)

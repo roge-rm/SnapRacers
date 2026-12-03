@@ -80,6 +80,10 @@ INFO = {
  "dumpling_dodge": ("Zhuhai International Circuit kart track, Zhuhai, Guangdong, China", "Zigzags all the way down one side and a long run back up the other."),
  "smokestack_swerve": ("Wilson Karting Circuit, Pittsburgh International Race Complex, Wampum, Pennsylvania, USA", "Hairpins in among the steel works and the smokestacks."),
  "turret_twirl": ("Circuit Alain Prost, Le Mans, Sarthe, France", "Spiral into the castle grounds and back out again."),
+ "egg_tart_esses": ("Kartódromo de Coloane, Macau", "Tight esses by the old villas, then a long run along the bottom."),
+ "headframe_hustle": ("Formula-K Benoni, Benoni, Gauteng, South Africa", "A knotted lap round the gold mine dumps, past the headframes."),
+ "mango_moonshot": ("Meco Kartopia, Bengaluru, Karnataka, India", "Long legs side by side with a hairpin at each end, under the rockets."),
+ "oryx_oasis": ("Lusail International Circuit kart track, Lusail, Qatar", "A string of hairpins out to the dunes and a fast run home."),
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

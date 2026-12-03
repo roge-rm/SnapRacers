@@ -27,7 +27,7 @@ Which real circuit each course was traced from, and what's known about its hills
 | launchpad_loop | Orlando Kart Center | no figure; under 1 m in USGS NED (my reading, flat) | no data | a pond 50 m west, a long pond 155 m north, a canal 190 m north west |
 | magma_mile | Circuito Internazionale Napoli, Sarno | no figure; about 2 m in EU-DEM (my reading, flat), north east corner highest | no data | only a ditch 250 m south |
 | castle_keep | New Castle Motorsports Park | "a little bit of undulation" (review); about 2 m in USGS NED (my reading), north part highest | no data for the road course | a pond 20 m north west, more ponds and a basin 160 m away |
-| the other 39 | not researched | | | |
+| the other 35 | not researched | | | |
 
 ## All 56 courses, in cup order
 
@@ -638,3 +638,21 @@ No course came out as "unknown". picks.json has a way for every course.
 ### dumpling_dodge: Zhuhai International Circuit kart track, Zhuhai, Guangdong, China (OSM way 144773050)
 - Way: a closed loop of about 900 m in a box about 115 by 260 m. Not researched further.
 - Elevation: flat, the road stays within 6 m in GLO-30 (my reading through dem.py).
+
+### egg_tart_esses: Kartódromo de Coloane, Macau (OSM way 108771044)
+- Way: a closed loop of about 1220 m in a box about 260 by 225 m. Its legs ran closer than the tracer keeps road apart, so spread.py pushed them apart before tracing (3.9 m off the real line on average, 10 m at worst). Not researched further.
+- Elevation: not read off; the course is on the ground dem.py found (my reading). A jump split goes on the long bottom straight.
+
+### headframe_hustle: Formula-K Benoni, Benoni, Gauteng, South Africa (OSM ways 1573327432 and 1573327433, joined by hand)
+- Way: a closed lap of about 1.9 km in a box about 320 by 415 m. The map has link ways for shorter layouts, the full lap is traced at scale 1.0. Not researched further.
+- Elevation: the road runs from -7 to 15 m in GLO-30 (my reading through dem.py), steepest 8.8%.
+- A loop goes in the middle of the 192 m straight, with a slant of 32 m after it to bring the road back, so that stretch is up to 30 m off the real line.
+
+### mango_moonshot: Meco Kartopia, Bengaluru, Karnataka, India (OSM way 778827203)
+- Way: a closed loop of about 1170 m in a box about 155 by 225 m, three long legs side by side with hairpins at each end. Not researched further.
+- Elevation: the road runs from -3 to 6 m in GLO-30 (my reading through dem.py), clipped to 3 m beyond the road.
+- Traced again with the line smoothed 4 m either way instead of 20, which puts the hook at the top back (19 m off the real line at worst).
+
+### oryx_oasis: Lusail International Circuit kart track, Lusail, Qatar (OSM way 1316259420)
+- Way: a closed loop of about 1020 m in a box about 290 by 145 m, a string of hairpins out and a fast run home. Not researched further.
+- Elevation: the road runs from -8 to 1 m in GLO-30 (my reading through dem.py, with --clip 3 on the ground around it). The real ground is flat, so the height is probably buildings.
