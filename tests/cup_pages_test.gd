@@ -164,6 +164,21 @@ func _most_on_a_page() -> void:
 		check(grid._grid.columns == 4 and rows == which[1], "%s: 4 across in %d rows" % [which[0], rows])
 		grid.free()
 	CupGrid._last_page.erase(Game.MODE_PRACTICE)
+	# Turning the page keeps the trophies the size they were.
+	CupGrid._last_page[Game.MODE_PRACTICE] = CupGrid.WORLD
+	grid = CupGrid.new(Game.MODE_PRACTICE, true)
+	add_child(grid)
+	await frames(3)
+	var first: float = grid._pictures[0].size.y
+	grid._turn(CupGrid.CLASSIC)
+	await frames(3)
+	var turned: float = grid._pictures[0].size.y
+	grid._turn(CupGrid.WORLD)
+	await frames(3)
+	var back: float = grid._pictures[0].size.y
+	check(absf(turned - first) < 1.0 and absf(back - first) < 1.0, "turning the page keeps the trophies %d tall (%d, then %d)" % [first, turned, back])
+	grid.free()
+	CupGrid._last_page.erase(Game.MODE_PRACTICE)
 
 
 func _turning() -> void:

@@ -207,6 +207,8 @@ func _show_page(which: String) -> void:
 			card.number = "%02d" % number
 			card.tapped.connect(_pick.bind(cup.id))
 	_fit()
+	# Again once the new cards are laid out, as the trophies go by their size.
+	_fit.call_deferred()
 
 
 func _input(event: InputEvent) -> void:
@@ -283,11 +285,17 @@ func _fit() -> void:
 		var rows := ceili(count / float(across))
 		for view in _outlines:
 			view.custom_minimum_size.y = OUTLINES if rows < 3 else OUTLINES_LOW
-		picture = _picture_height(rows)
 	_grid.columns = across
 	var width := (room - GAP * (across - 1)) / across
 	for card in _grid.get_children():
 		card.custom_minimum_size.x = width
+		# A cup's name wraps, so it's only as tall as one line once the card
+		# has its width.
+		for child in (card as MenuCard).content.get_children():
+			if child is Label:
+				child.size.x = width - 20.0
+	if not yours and count > 0:
+		picture = _picture_height(ceili(count / float(across)))
 	if picture > 0.0:
 		for rect in _pictures:
 			rect.custom_minimum_size.y = picture
