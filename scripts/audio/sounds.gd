@@ -77,7 +77,9 @@ const TUNES := ["menu", "race_one", "race_two", "race_three", "race_four", "race
 static var _music: AudioStreamPlayer
 static var _music_fade: Tween
 static var _music_name := ""
-static var _menu_music := false
+static var _shuffling := false
+## What music() was last asked for.
+static var _asked := ""
 static var _menu_started := false
 static var _menu_bag: Array[String] = []
 static var _menu_last := ""
@@ -97,7 +99,8 @@ static func forget() -> void:
 	_music = null
 	_music_fade = null
 	_music_name = ""
-	_menu_music = false
+	_shuffling = false
+	_asked = ""
 	_menu_started = false
 	_menu_bag.clear()
 	_menu_last = ""
@@ -215,20 +218,23 @@ static func play_at(name: String, where: Node3D, volume_db := 0.0, pitch := 1.0,
 ## Plays this tune, fading out whatever was playing. Asking for the tune
 ## that's already playing leaves it going. "" fades the music out.
 ## "menu" plays the menu tune once, then shuffles through the race tunes.
-static func music(name: String) -> void:
-	var menu_music := name == "menu"
-	if menu_music == _menu_music and (menu_music or name == _music_name):
+## With `shuffle` any other tune plays once and the shuffle follows too.
+static func music(name: String, shuffle := false) -> void:
+	shuffle = shuffle or name == "menu"
+	if shuffle == _shuffling and name == _asked:
 		return
 	var host := _host_node()
 	if host == null:
 		return
-	_menu_music = menu_music
-	if menu_music:
-		if _menu_started:
-			name = _next_menu_tune()
-		else:
-			_menu_started = true
-			_menu_rng.randomize()
+	_shuffling = shuffle
+	_asked = name
+	if shuffle and not _menu_started:
+		_menu_started = true
+		_menu_rng.randomize()
+	elif name == "menu":
+		name = _next_menu_tune()
+	if shuffle:
+		_menu_last = name
 	_start_music(name, host)
 
 
@@ -248,8 +254,8 @@ static func _start_music(name: String, host: SoundHost) -> void:
 	var tune := stream("music/" + name) if name != "" else null
 	if tune == null:
 		return
-	if _menu_music:
-		# The imported tunes keep looping for races. Only this player ends.
+	if _shuffling:
+		# The imported tunes loop. Only this player ends.
 		tune = tune.duplicate()
 		(tune as AudioStreamOggVorbis).loop = false
 	_music = AudioStreamPlayer.new()
@@ -257,12 +263,12 @@ static func _start_music(name: String, host: SoundHost) -> void:
 	_music.bus = MUSIC_BUS
 	_music.volume_db = -60.0
 	_music.autoplay = audible()
-	if _menu_music:
+	if _shuffling:
 		_music.finished.connect(_menu_finished.bind(_music))
 	host.add_child(_music)
 	_music_fade = tree.create_tween().bind_node(_music)
 	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), CROSSFADE)
-	host.set_process(_menu_music and _music.autoplay)
+	host.set_process(_shuffling and _music.autoplay)
 
 
 static func update_menu_music() -> void:
@@ -272,7 +278,7 @@ static func update_menu_music() -> void:
 
 ## Start the next tune while the current one can still fade out.
 static func _menu_near_end(position: float) -> void:
-	if not _menu_music or _music == null:
+	if not _shuffling or _music == null:
 		return
 	var length := _music.stream.get_length()
 	if length > CROSSFADE and position >= length - CROSSFADE:
@@ -280,7 +286,7 @@ static func _menu_near_end(position: float) -> void:
 
 
 static func _menu_finished(player: AudioStreamPlayer) -> void:
-	if not _menu_music or player != _music:
+	if not _shuffling or player != _music:
 		return
 	var host := _host_node()
 	if host != null:
@@ -303,6 +309,9 @@ static func _next_menu_tune() -> String:
 			_menu_bag[last] = _menu_bag[0]
 			_menu_bag[0] = _menu_last
 	var name: String = _menu_bag.pop_back()
+	if name == _menu_last and not _menu_bag.is_empty():
+		_menu_bag.push_front(name)
+		name = _menu_bag.pop_back()
 	_menu_last = name
 	return name
 

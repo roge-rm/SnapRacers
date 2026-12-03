@@ -1199,10 +1199,10 @@ func _swap(next: Node) -> void:
 	if _screen != null:
 		_screen.queue_free()
 	_screen = next
-	# Each cup has its own race tune, everywhere else uses the menu playlist.
+	# A race starts with its cup's tune and the menus with theirs, then both shuffle.
 	# The splash is quiet.
 	if next is Race:
-		Sounds.music(Sounds.race_tune(Tracks.id_of(track_path)))
+		Sounds.music(Sounds.race_tune(Tracks.id_of(track_path)), true)
 	elif not next is SplashScreen:
 		Sounds.music("menu")
 	_set_portrait(next is Race and race_split() == FACE_TO_FACE)

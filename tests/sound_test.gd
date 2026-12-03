@@ -215,6 +215,15 @@ class Runner:
 		Sounds.music("menu")
 		check(Sounds.music_playing() == expected, "restarting menu music keeps its shuffle progress")
 
+		Sounds.music("race_volcano", true)
+		var cup_tune := Sounds._music
+		check(Sounds.music_playing() == "race_volcano" and not (cup_tune.stream as AudioStreamOggVorbis).loop, "a race starts with its cup's tune, played once")
+		Sounds.music("race_volcano", true)
+		check(Sounds._music == cup_tune, "asking for the same race tune leaves it playing")
+		cup_tune.finished.emit()
+		check(Sounds._music != cup_tune and Sounds.music_playing() != "race_volcano" and Sounds.music_playing() != "", "then the race shuffles on to a different tune")
+		Sounds.music("")
+
 		var loops := true
 		for tune in Sounds.TUNES:
 			loops = loops and (Sounds.stream("music/" + tune) as AudioStreamOggVorbis).loop
