@@ -7,7 +7,7 @@ extends Node
 ##   XDG_DATA_HOME=build/creations/cup_pages tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/cup_pages_test.tscn
 
 const CLASSIC_IDS := ["sprocket", "gravel", "flywheel", "legends", "corkscrew", "baseplate", "axle", "chicane", "turbo", "hangar", "keystone", "gearbox"]
-const WORLD_IDS := ["farm", "polar", "harbour", "fairground", "volcano", "moon", "canyon", "city", "alpine", "island", "jungle", "sky"]
+const WORLD_IDS := ["farm", "polar", "harbour", "fairground", "volcano", "canyon", "city", "alpine", "island", "jungle", "sky", "moon"]
 
 var failures := 0
 var host: Node

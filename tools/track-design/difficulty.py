@@ -140,6 +140,10 @@ def main():
             ids = [c["id"] for c in cups if c["page"] == page]
             slots = sorted(idx[i] for i in ids)
             order = [c["id"] for c in sorted((c for c in cups if c["page"] == page), key=lambda c: c["score"])]
+            # The Moon is the World page's finale, whatever its score.
+            if "moon" in order:
+                order.remove("moon")
+                order.append("moon")
             block = {i: lines[idx[i]] for i in order}
             # keep the trailing comma of the slot, not of the cup
             for slot, i in zip(slots, order):

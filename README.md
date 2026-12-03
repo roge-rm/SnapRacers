@@ -216,13 +216,13 @@ The 96 courses are mostly based on real circuits, with laps of 1.6 to 2.1 km. Th
 | Harbour | Tugboat Turns, Container Corridor, Drawbridge Dash, Breakwater Blast |
 | Fairground | Candyfloss Corners, Waltzer Whirl, Helter Skelter, Rollercoaster Rush |
 | Volcano | Ember Esses, Basalt Bluffs, Caldera Corkscrew, Pumice Plunge |
-| Moon | Dome Dash, Crater Cruise, Lunar Leap, Rocket Rim |
 | Canyon | Cactus Canyon, Rattlesnake Ridge, Mirage Mesa, Gold Rush Gulch |
 | City | Lantern Lane, Skyline Sprint, Double Decker Dash, Tuk Tuk Turns |
 | Alpine | Cowbell Meadow, Gondola Gorge, Slalom Slopes, Summit Switchback |
 | Island | Windsurf Way, Coral Cove, Blue Lagoon, Penguin Point |
 | Jungle | Parrot Perch, Cascade Creek, Pyramid Plunge, Monsoon Mire |
 | Sky | Cumulus Curl, Weathervane Way, Zeppelin Zigzag, Skylark Swoop |
+| Moon | Dome Dash, Crater Cruise, Lunar Leap, Rocket Rim |
 
 The Legends Cup shrinks famous race tracks to kart size. Gravel mixes asphalt and gravel. Hangar is indoor, and one track has an upper deck. Corkscrew has drops and upside-down bends. Sprocket has a crest and a jump on its long straights. Flywheel goes up and down real hillsides, one of them in the snow. Chicane has tight bends one after another, with banked hairpins on one course. Turbo is the longest and twistiest, with a jump on a long straight and a loop in the mine. Farm is made up, the easiest cup, with mud and a ford, blind bends in the corn and a drive through barn. Alpine has open switchbacks, ice and a ski jump. Harbour is made up too, with walls between the container stacks, a drawbridge jump and a breakwater with the sea on both sides. Canyon has a drop each side of the road, and a train crosses it. Jungle has mud on the road. Polar is made up, with ice to slide on, a jump over a crevasse and open edges on the frozen fjord, and Aurora Avenue is raced at night under the northern lights. City is raced at night. Fairground is made up too, with the rides spinning round the road, Candyfloss Corners at dusk and Rollercoaster Rush at night on coaster track with a loop and a corkscrew. Volcano is made up, with lava to burn in, ash beside the road, open edges up on the crater rim, a jump you can miss over the lava on Pumice Plunge, and Caldera Corkscrew raced at night by the glow of the lava. Sky has nothing under the road edges, with big jumps and two loops on one course. Moon is made up, with low gravity so the jumps go a long way, craters beside the road, a glass tube to drive through on Dome Dash and a rocket on its launch gantry on Rocket Rim.
 
