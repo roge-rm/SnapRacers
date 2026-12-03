@@ -1,0 +1,35 @@
+{
+	"landmarks": [
+		{"prop": "barn", "at": [250, -40], "facing": 2},
+		{"prop": "silo", "at": [283, -42], "facing": 2},
+		{"prop": "hay", "at": [225, -20], "facing": 2},
+		{"prop": "hay", "at": [232, -16], "facing": 2},
+		{"prop": "house", "at": [215, -73], "facing": 1},
+		{"prop": "fence", "at": [262, -8], "facing": 2},
+		{"prop": "fence", "at": [300, -8], "facing": 2},
+		{"prop": "cows", "at": [330, -8], "facing": 2},
+		{"prop": "cows", "at": [195, -118], "facing": 1},
+		{"prop": "cows", "at": [150, -133], "facing": 2},
+		{"prop": "big_windmill", "at": [110, -318], "facing": 0},
+		{"prop": "bales", "at": [21, -216], "facing": 1},
+		{"prop": "bales", "at": [86, -256], "facing": 0},
+		{"prop": "bales", "at": [462, -176], "facing": 0},
+		{"prop": "bales", "at": [526, -171], "facing": 0},
+		{"prop": "bales", "at": [559, -143], "facing": 3},
+		{"prop": "bales", "at": [576, -109], "facing": 3},
+		{"prop": "bales", "at": [502, 106], "facing": 2},
+		{"prop": "bales", "at": [137, 225], "facing": 2},
+		{"prop": "reeds", "at": [130, 44], "facing": 3},
+		{"prop": "reeds", "at": [195, -28], "facing": 1},
+		{"prop": "hedge_row", "at": [60, -88], "facing": 3},
+		{"prop": "hedge_row", "at": [70, 82], "facing": 3},
+		{"prop": "hedge_row", "at": [400, -228], "facing": 0},
+		{"prop": "broadleaf", "at": [90, -8], "facing": 3},
+		{"prop": "broadleaf", "at": [64, 157], "facing": 0},
+		{"prop": "broadleaf", "at": [470, -8], "facing": 1}
+	],
+	"paint": {"cell": 8.0, "runs": [[-2, 18, 4, "water"], [-1, 17, 6, "water"], [0, 17, 6, "water"], [1, 17, 6, "water"], [2, 17, 6, "water"], [3, 19, 2, "water"]]},
+	"water": [
+		{"kind": "river", "type": "water", "points": [[175, 22, 10], [215, 72, 10], [248, 119, 10], [290, 162, 10], [330, 192, 10], [380, 222, 10]]}
+	]
+}

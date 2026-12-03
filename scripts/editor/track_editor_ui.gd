@@ -89,6 +89,7 @@ const LANDMARKS := [
 	["Rheas", "rheas"], ["Kiwis", "kiwis"], ["Snowmobiles", "snowmobiles"],
 	["Capybaras", "capybaras"], ["Turret", "turret"], ["Smokestacks", "smokestacks"], ["Dragon boat", "dragon_boat"],
 	["Egg tart stall", "egg_tart_stall"], ["Mine dump", "tailings_dump"], ["Mango tree", "mango_tree"], ["Oryx", "oryx"],
+	["Drive through barn", "drive_through_barn"], ["Corn", "corn"], ["Scarecrow", "scarecrow"], ["Hay bales", "bales"],
 	["Tree", "broadleaf"], ["Maple", "maple"], ["Cherry blossom", "sakura"], ["Gum tree", "gum_tree"],
 	["Peach tree", "peach"], ["Lemon tree", "lemon"], ["Cobnut tree", "cobnut_tree"], ["Birch", "birch"], ["Pine", "pine"], ["Snowy pine", "snowy_pine"],
 	["Cypress", "cypress"], ["Palm", "palm"], ["Olive tree", "olive"], ["Stone pine", "stone_pine"],
@@ -102,7 +103,7 @@ const LANDMARKS := [
 	["Flag", "flag"], ["Lamp post", "lamp_post"], ["Fans", "fans"], ["Tire stack", "tire_stack"], ["Barrier stack", "barrier_stack"],
 ]
 const LANDMARK_GROUPS := [
-	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog"]],
+	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales"]],
 	["Castles", ["castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
 	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump"]],
 	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras", "oryx"]],
@@ -139,6 +140,7 @@ const THEME_NAMES := {
 	"jungle_canopy": "Rainforest", "jungle_falls": "Jungle waterfall", "jungle_temple": "Jungle temple", "jungle_swamp": "Jungle swamp",
 	"city_tokyo": "Neon city", "city_dubai": "City of towers", "city_london": "Old city", "city_bangkok": "Busy city",
 	"sky": "Sky", "sky_falls": "Sky waterfalls", "sky_isles": "Sky islands", "sky_port": "Airship port", "sky_balloons": "Balloon festival",
+	"farm_fields": "Farm fields", "farm_corn": "Cornfield",
 }
 const DANGER := BuilderStyle.DANGER
 ## How far the race buttons sit up from the bottom of the screen.

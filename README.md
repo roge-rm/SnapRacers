@@ -2,7 +2,7 @@
 
 SnapRacers is a physics-based kart racing game I put together for my son. Build a kart from blocks, change the parts and race it. Every part adds weight, drag or power. Crashes knock parts off, and reset puts them back with a short slowdown.
 
-You can race the AI, play with a friend on a split screen or race online. There are 18 Grand Prix cups and 72 courses, and you can make your own courses and cups. It needs Android 8.1 or newer, or you can play it in a browser.
+You can race the AI, play with a friend on a split screen or race online. There are 19 Grand Prix cups and 76 courses, and you can make your own courses and cups. It needs Android 8.1 or newer, or you can play it in a browser.
 
 ---
 
@@ -65,7 +65,7 @@ Use the x86_64 AppImage. In Desktop Mode, download it, right-click it and turn o
 
 ## Racing
 
-Grand Prix has 18 cups of four races, with points and trophies. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses.
+Grand Prix has 19 cups of four races, with points and trophies. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses.
 
 Single race is one race against the AI, time trial keeps your best times and practice lets you drive on your own for as long as you like.
 
@@ -195,7 +195,7 @@ The figures blink and look at nearby karts. The winner throws their fists in the
 
 ## Courses
 
-The 72 courses are based on real circuits, with laps of 1.6 to 2.1 km. They're built from track pieces on a grid, with hills, jumps, bridges, loops and corkscrews. The road is wide enough for three karts through a bend.
+The 76 courses are mostly based on real circuits, with laps of 1.6 to 2.1 km. They're built from track pieces on a grid, with hills, jumps, bridges, loops and corkscrews. The road is wide enough for three karts through a bend.
 
 | Cup | Courses |
 |---|---|
@@ -211,6 +211,7 @@ The 72 courses are based on real circuits, with laps of 1.6 to 2.1 km. They're b
 | Flywheel | Gaucho Gallop, Kiwi Climb, Cobnut Copse, Snowshoe Sweep |
 | Chicane | Turret Twirl, Capybara Curves, Smokestack Swerve, Dumpling Dodge |
 | Turbo | Egg Tart Esses, Headframe Hustle, Mango Moonshot, Oryx Oasis |
+| Farm | Haybale Hustle, Muddy Meadow, Cornfield Curl, Barnyard Bounce |
 | Island | Windsurf Way, Coral Cove, Blue Lagoon, Penguin Point |
 | Alpine | Cowbell Meadow, Gondola Gorge, Slalom Slopes, Summit Switchback |
 | Canyon | Cactus Canyon, Rattlesnake Ridge, Mirage Mesa, Gold Rush Gulch |
@@ -218,7 +219,7 @@ The 72 courses are based on real circuits, with laps of 1.6 to 2.1 km. They're b
 | City | Lantern Lane, Skyline Sprint, Double Decker Dash, Tuk Tuk Turns |
 | Sky | Cumulus Curl, Weathervane Way, Zeppelin Zigzag, Skylark Swoop |
 
-The Legends Cup shrinks famous race tracks to kart size. Gravel mixes asphalt and gravel. Hangar is indoor, and one track has an upper deck. Corkscrew has drops and upside-down bends. Sprocket has a crest and a jump on its long straights. Flywheel goes up and down real hillsides, one of them in the snow. Chicane has tight bends one after another, with banked hairpins on one course. Turbo is the longest and twistiest, with a jump on a long straight and a loop in the mine. Alpine has open switchbacks, ice and a ski jump. Canyon has a drop each side of the road, and a train crosses it. Jungle has mud on the road. City is raced at night. Sky has nothing under the road edges, with big jumps and two loops on one course.
+The Legends Cup shrinks famous race tracks to kart size. Gravel mixes asphalt and gravel. Hangar is indoor, and one track has an upper deck. Corkscrew has drops and upside-down bends. Sprocket has a crest and a jump on its long straights. Flywheel goes up and down real hillsides, one of them in the snow. Chicane has tight bends one after another, with banked hairpins on one course. Turbo is the longest and twistiest, with a jump on a long straight and a loop in the mine. Farm is made up, the easiest cup, with mud and a ford, blind bends in the corn and a drive through barn. Alpine has open switchbacks, ice and a ski jump. Canyon has a drop each side of the road, and a train crosses it. Jungle has mud on the road. City is raced at night. Sky has nothing under the road edges, with big jumps and two loops on one course.
 
 Walls keep you from falling off, and tire stacks stop you cutting between nearby bits of road. Curbs can bounce your wheels into the air. Trees, fences and billboards break apart when you hit them, and crashes knock holes in buildings and grandstands. The loose bricks stay until the race ends. Tire stacks lose their top tires but keep the bottom ones.
 
@@ -343,7 +344,7 @@ tools/run-tests.sh
 
 They check driving, building, damage, power-ups, weather, cameras, menus, controllers, sharing, courses and race modes. They also drive every stock vehicle around a lap and race two copies of the game over the network. Network and dedicated-server races run in real time, so the suite takes a while.
 
-To check AI steering and overtaking, or race eight AI karts around all 72 courses:
+To check AI steering and overtaking, or race eight AI karts around all 76 courses:
 
 ```sh
 tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . -s tests/ai_drive_test.gd

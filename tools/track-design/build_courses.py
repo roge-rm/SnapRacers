@@ -84,6 +84,10 @@ INFO = {
  "headframe_hustle": ("Formula-K Benoni, Benoni, Gauteng, South Africa", "A knotted lap round the gold mine dumps, past the headframes."),
  "mango_moonshot": ("Meco Kartopia, Bengaluru, Karnataka, India", "Long legs side by side with a hairpin at each end, under the rockets."),
  "oryx_oasis": ("Lusail International Circuit kart track, Lusail, Qatar", "A string of hairpins out to the dunes and a fast run home."),
+ "haybale_hustle": "A flowing lap round the fields, up over the top field and across the stream on a hump bridge, with hay bales round the big bends.",
+ "muddy_meadow": "Quick tarmac round the mill pond, a muddy lane round the duck pond, a splash through the ford and a long straight with a dirt way through the mud.",
+ "cornfield_curl": "Round the outside of the corn, then in between the tall stalks on blind bends that curl tighter and tighter, out over a bridge and down the long sweeper home.",
+ "barnyard_bounce": "Up and down the hills in tight hairpins, off the hay bale ramp and straight through the big barn.",
 }
 def rotate_to_longest_straight(pieces, ahead=None):
     """Moves the start line into the longest run of straights at ground level,

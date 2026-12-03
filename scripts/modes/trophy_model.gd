@@ -7,7 +7,7 @@ extends RefCounted
 ## mountains, a lightning bolt, a corkscrew, a palm tree, a cable car, a
 ## cactus, a stone head from a jungle temple, a traffic light, a hot air
 ## balloon, a sprocket with its chain, a flywheel on its shaft, a chicane
-## with its posts or a turbocharger. The extra
+## with its posts, a turbocharger or a round hay bale with a pitchfork. The extra
 ## tops, which only the cup editor offers, are a steering wheel, a tire, a
 ## star, a crown, a rocket, a snowflake, a summit with a flag, a wrench, a
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
@@ -22,7 +22,7 @@ extends RefCounted
 ## A trophy is a little over 1 m across and up to 2 m tall, standing on its own
 ## origin.
 
-const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo"]
+const TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm", "cable_car", "cactus", "temple_head", "traffic_light", "balloon", "sprocket", "flywheel", "chicane", "turbo", "hay"]
 ## The tops your own cups get picked from. Kept as it is so a cup you made
 ## keeps its trophy when new cups add tops.
 const OWN_TOPS := ["cup", "wheel", "gear", "arch", "flag", "peak", "bolt", "spiral", "palm"]
@@ -137,6 +137,8 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_chicane(add, metal)
 		"turbo":
 			_turbo(add, metal)
+		"hay":
+			_hay(add, metal)
 		"steering_wheel":
 			_steering_wheel(add, metal)
 		"tire":
@@ -1213,3 +1215,19 @@ static func _turbo(add: Callable, metal: Material) -> void:
 	add.call(MeshKit.rounded_cylinder(0.1, 0.1, 0.015, 16), Transform3D(along, Vector3(0.0, middle, -0.2)), metal)
 	add.call(_brick(Vector3(0.7, 0.08, 0.5)), _up(TOP_AT + 0.04), metal)
 	add.call(_brick(Vector3(0.3, 0.2, 0.3)), _up(TOP_AT + 0.18), metal)
+
+
+## A round hay bale on its side, two bands of twine round it and a pitchfork
+## standing beside it, on a base.
+static func _hay(add: Callable, metal: Material) -> void:
+	var middle := TOP_AT + 0.45
+	var along := Basis(Vector3.RIGHT, PI * 0.5)
+	add.call(_brick(Vector3(0.9, 0.08, 0.5)), _up(TOP_AT + 0.04), metal)
+	add.call(MeshKit.rounded_cylinder(0.37, 0.52, 0.04, 32), Transform3D(along, Vector3(-0.12, middle, 0.0)), metal)
+	for z in [-0.16, 0.16]:
+		add.call(MeshKit.rounded_cylinder(0.385, 0.05, 0.01, 32), Transform3D(along, Vector3(-0.12, middle, z)), metal)
+	add.call(MeshKit.rounded_cylinder(0.12, 0.02, 0.005, 20), Transform3D(along, Vector3(-0.12, middle, -0.27)), metal)
+	add.call(MeshKit.rounded_cylinder(0.025, 0.95, 0.008, 10), _up(TOP_AT + 0.08 + 0.475, 0.36), metal)
+	add.call(_small(Vector3(0.22, 0.04, 0.04)), _up(TOP_AT + 0.08 + 0.93, 0.36), metal)
+	for x in [-0.09, 0.0, 0.09]:
+		add.call(_small(Vector3(0.03, 0.2, 0.03)), _up(TOP_AT + 0.08 + 1.04, 0.36 + x), metal)

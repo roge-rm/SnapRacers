@@ -1,0 +1,18 @@
+{
+	"landmarks": [
+		{"prop": "silo", "at": [100, -18], "facing": 3},
+		{"prop": "scarecrow", "at": [115, -3], "facing": 3},
+		{"prop": "scarecrow", "at": [-60, -88], "facing": 1},
+		{"prop": "scarecrow", "at": [330, -118], "facing": 3},
+		{"prop": "scarecrow", "at": [60, 152], "facing": 3},
+		{"prop": "house", "at": [95, 130], "facing": 2},
+		{"prop": "barn", "at": [68, 148], "facing": 0},
+		{"prop": "hay", "at": [130, 127], "facing": 2},
+		{"prop": "hay", "at": [136, 127], "facing": 2},
+		{"prop": "fence", "at": [0, 202], "facing": 1},
+		{"prop": "fence", "at": [250, 182], "facing": 3},
+		{"prop": "broadleaf", "at": [150, -38], "facing": 1},
+		{"prop": "broadleaf", "at": [70, -18], "facing": 3},
+		{"prop": "bales", "at": [235, 2], "facing": 3}
+	]
+}

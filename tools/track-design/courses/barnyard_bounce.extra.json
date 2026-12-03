@@ -1,0 +1,26 @@
+{
+	"landmarks": [
+		{"prop": "drive_through_barn", "at": [0, -12], "facing": 2, "angle": 180},
+		{"prop": "house", "at": [249, -96], "facing": 2},
+		{"prop": "fence", "at": [221, -96], "facing": 2},
+		{"prop": "broadleaf", "at": [291, -121], "facing": 2},
+		{"prop": "broadleaf", "at": [271, -71], "facing": 0},
+		{"prop": "cabin", "at": [353, -91], "facing": 1},
+		{"prop": "fence", "at": [171, 9], "facing": 3},
+		{"prop": "fence", "at": [191, 39], "facing": 0},
+		{"prop": "big_windmill", "at": [291, 154], "facing": 0},
+		{"prop": "reeds", "at": [76, -11], "facing": 1},
+		{"prop": "reeds", "at": [56, 54], "facing": 3},
+		{"prop": "cows", "at": [221, 159], "facing": 0},
+		{"prop": "hay", "at": [171, 129], "facing": 2},
+		{"prop": "bales", "at": [396, -121], "facing": 3},
+		{"prop": "bales", "at": [371, -30], "facing": 2},
+		{"prop": "bales", "at": [127, 14], "facing": 1},
+		{"prop": "bales", "at": [440, 146], "facing": 3},
+		{"prop": "bales", "at": [369, 245], "facing": 2},
+		{"prop": "bales", "at": [51, -146], "facing": 0},
+		{"prop": "scarecrow", "at": [96, 109], "facing": 3},
+		{"prop": "hedge_row", "at": [221, -201], "facing": 0}
+	],
+	"paint": {"cell": 8.0, "runs": [[0, 7, 3, "water"], [0, 23, 2, "mud"], [1, 6, 5, "water"], [1, 23, 3, "mud"], [2, 6, 5, "water"], [2, 23, 2, "mud"], [3, 6, 4, "water"], [4, 7, 3, "water"]]}
+}

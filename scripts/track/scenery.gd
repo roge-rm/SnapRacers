@@ -96,6 +96,8 @@ const PAINT_LIFT := 0.07
 ## apart along their edge and this high over them, in metres.
 const PAINT_LAMP_GAP := 16.0
 const PAINT_LAMP_HEIGHT := 3.0
+## How far apart the bales along a hay bale ramp stand, in metres.
+const BALE_EVERY := 2.8
 ## The colour of the glow round each type that burns.
 const GLOW_LIGHT := {"lava": Color("#ff7a2e"), "slime": Color("#9cf060")}
 const PAINT_STEP := 2.0
@@ -132,6 +134,9 @@ const PAINT_GRAIN := {
 ## "drop" puts road up in the air on a ridge, with the ground falling away
 ## that many metres below the hills beside it, like a mountain road (see
 ## Terrain).
+## "undergrowth_from" is how many metres past the kerb undergrowth can start,
+## for plants that aren't solid, like corn (the runoff if it's left out).
+## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
 ## "litter" draws the ground as a jungle floor with fallen leaves and bare
 ## dirt. It's only a look, the grip stays the floor's.
 ## "grass" on an island draws patches of grass in that colour over the
@@ -502,6 +507,21 @@ const THEMES := {
 		"landmarks": ["mountain", "mountain", "barn", "house"],
 		"fillers": {"broadleaf": 4, "rocks": 3, "bush": 2, "fence": 1},
 	},
+	"farm_fields": {
+		"ground": "#5a9e45", "curbs": ["#b8321f", "#f2f3f2"], "wall": "#b8321f",
+		"sky": ["#4a95dc", "#eaf2e6"],
+		"landmarks": ["barn", "silo", "big_windmill", "pond", "barn"],
+		"fillers": {"broadleaf": 2, "hay": 3, "bales": 1, "fence": 3, "cows": 1, "bush": 2, "hedge_row": 2, "scarecrow": 1},
+		"filler_reach": 60.0, "jump_hay": true,
+	},
+	"farm_corn": {
+		"ground": "#6a9a3e", "curbs": ["#b8321f", "#f2f3f2"], "wall": "#b8321f",
+		"sky": ["#4a95dc", "#eaf2e6"],
+		"landmarks": ["silo", "barn", "scarecrow", "house"],
+		"fillers": {"corn": 5, "broadleaf": 1, "hay": 2, "fence": 2, "bush": 1, "scarecrow": 1},
+		"filler_reach": 50.0, "jump_hay": true,
+		"undergrowth": {"corn": 1}, "undergrowth_from": 3.0, "undergrowth_max": 500,
+	},
 }
 
 var track: TrackPath
@@ -759,8 +779,8 @@ func _near_other_road(at: Vector3, radius: float, own: int, skip: float) -> bool
 	return false
 
 
-func _free(at: Vector3, radius: float) -> bool:
-	if _distance_at(at) < _road_clear + radius:
+func _free(at: Vector3, radius: float, runoff := RUNOFF) -> bool:
+	if _distance_at(at) < _road_clear - RUNOFF + runoff + radius:
 		return false
 	for spot in _placed:
 		if Vector2(spot[0].x - at.x, spot[0].z - at.z).length() < spot[1] + radius:
@@ -2138,6 +2158,7 @@ func _under_jumps() -> void:
 	var lava := track.theme == "volcano"
 	# In the snowy mountains it's a ski jump, over snow and ice.
 	var ice: bool = theme.get("peaks", false) and theme.get("floor", "") == "snow"
+	var hay: bool = theme.get("jump_hay", false)
 	for k in range(0, track.points.size(), 1):
 		if track.solids[k]:
 			continue
@@ -2146,13 +2167,64 @@ func _under_jumps() -> void:
 		var basis := Basis.looking_at(flat_forward, Vector3.UP)
 		var size := Vector3(track.width + 6.0, 0.08, 1.2)
 		var at := _grounded(p) + Vector3.UP * 0.04
-		if ice:
+		if hay:
+			_kit.turned_box(at, size + Vector3(1.0, 0.0, 0.0), basis, Props.HAY.darkened(0.25), SceneryKit.SMOOTH)
+			_kit.turned_box(at + Vector3.UP * 0.02, size, basis, Props.HAY, SceneryKit.BRICK)
+		elif ice:
 			_kit.turned_box(at, size + Vector3(1.0, 0.0, 0.0), basis, Props.WHITE, SceneryKit.SMOOTH)
 			_kit.turned_box(at + Vector3.UP * 0.02, size - Vector3(4.0, 0.0, 0.0), basis, Color("#bfe3f2"), SceneryKit.WATER)
 		else:
 			_kit.turned_box(at, size + Vector3(1.0, 0.0, 0.0), basis, Props.BLACK if lava else Props.TAN, SceneryKit.SMOOTH)
 			_kit.turned_box(at + Vector3.UP * 0.02, size, basis, Props.LAVA if lava else Props.WATER, SceneryKit.GLOW if lava else SceneryKit.WATER)
 		_placed.append([at, 3.0])
+	if hay:
+		_hay_jump()
+
+
+## A hay bale ramp: a row of round bales, two high at the lip, along each side
+## of every jump from the start of its kicker to the end of its landing, with
+## straw on the floor of the gap (see _under_jumps()). Nothing here is solid.
+func _hay_jump() -> void:
+	var count := track.points.size()
+	var k := 1
+	while k < count:
+		if track.solids[k] or not track.solids[k - 1]:
+			k += 1
+			continue
+		var first := k
+		var last := k
+		while last + 1 < count and not track.solids[last + 1]:
+			last += 1
+		var from := first - 1
+		var travelled := 0.0
+		while from > 0 and travelled < TrackPiece.KICKER_END:
+			travelled += track.points[from].distance_to(track.points[from - 1])
+			from -= 1
+		var to := last + 1
+		travelled = 0.0
+		while to < count - 1 and travelled < TrackPiece.LANDING_END - TrackPiece.LANDING_START:
+			travelled += track.points[to].distance_to(track.points[to + 1])
+			to += 1
+		var since := BALE_EVERY
+		for j in range(from, to + 1):
+			if j > from:
+				since += track.points[j].distance_to(track.points[j - 1])
+			if since < BALE_EVERY:
+				continue
+			since = 0.0
+			var forward := Vector3(track.forwards[j].x, 0.0, track.forwards[j].z).normalized()
+			var right := forward.cross(Vector3.UP)
+			var lie := Basis.looking_at(forward, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+			var out := track.width * 0.5 + TrackPath.KERB + 1.0
+			for side in [-1.0, 1.0]:
+				var spot: Vector3 = track.points[j] + right * side * out
+				var low: float = ground.call(spot.x, spot.z)
+				var top: float = maxf(track.points[j].y, low)
+				_kit.turned_cylinder(Vector3(spot.x, low + 0.6, spot.z), 0.6, 1.4, lie, Props.HAY, SceneryKit.BRICK)
+				if top > low + 0.8:
+					_kit.turned_cylinder(Vector3(spot.x, low + 1.6, spot.z), 0.6, 1.4, lie, Props.HAY.darkened(0.06), SceneryKit.BRICK)
+		_placed.append([track.points[(first + last) / 2], 3.0])
+		k = last + 1
 
 
 ## Big snowy peaks in a ring far out round the course, their feet past the
@@ -2438,14 +2510,23 @@ func _undergrowth() -> void:
 	if total == 0:
 		return
 	var cells := []
+	# Plants that aren't solid can stand closer than the runoff.
+	var runoff: float = theme.get("undergrowth_from", RUNOFF)
+	var first := _road_clear - RUNOFF + runoff + (0.0 if theme.has("undergrowth_from") else 1.0)
 	for i in _dist.size():
-		if _dist[i] > _road_clear + 1.0 and _dist[i] < _road_clear + UNDERGROWTH_REACH:
+		if _dist[i] > first and _dist[i] < _road_clear + UNDERGROWTH_REACH:
 			cells.append(i)
 	for i in range(cells.size() - 1, 0, -1):
 		var j := _rng.randi() % (i + 1)
 		var t = cells[i]
 		cells[i] = cells[j]
 		cells[j] = t
+	# Where there's a cap, plants nearest the road go first, so they line it.
+	if theme.has("undergrowth_from"):
+		var keyed := {}
+		for i in cells:
+			keyed[i] = _dist[i] + _rng.randf() * 3.0
+		cells.sort_custom(func(a, b): return keyed[a] < keyed[b])
 	_kit.far = true
 	var count := 0
 	var most: int = theme.get("undergrowth_max", MAX_UNDERGROWTH)
@@ -2461,7 +2542,7 @@ func _undergrowth() -> void:
 				break
 		var c := _centre(i % _cols, i / _cols)
 		var at := Vector3(c.x + _rng.randf_range(-1.5, 1.5), 0.0, c.y + _rng.randf_range(-1.5, 1.5))
-		if _free(at, Props.ROOM.get(prop, 3.0)) and _inside_hall(at, Props.ROOM.get(prop, 3.0)):
+		if _free(at, Props.ROOM.get(prop, 3.0), runoff) and _inside_hall(at, Props.ROOM.get(prop, 3.0)):
 			_add(prop, at)
 			count += 1
 	_kit.far = false

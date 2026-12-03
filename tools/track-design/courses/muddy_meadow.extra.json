@@ -1,0 +1,28 @@
+{
+	"landmarks": [
+		{"prop": "reeds", "at": [-100, -109], "facing": 2},
+		{"prop": "reeds", "at": [-52, -74], "facing": 2},
+		{"prop": "reeds", "at": [-153, 72], "facing": 2},
+		{"prop": "windmill", "at": [-45, -69], "facing": 1},
+		{"prop": "barn", "at": [150, 81], "facing": 0},
+		{"prop": "silo", "at": [185, 86], "facing": 0},
+		{"prop": "hay", "at": [120, 106], "facing": 0},
+		{"prop": "fence", "at": [108, 128], "facing": 0},
+		{"prop": "fence", "at": [170, 138], "facing": 0},
+		{"prop": "house", "at": [230, 56], "facing": 0},
+		{"prop": "cows", "at": [150, -14], "facing": 3},
+		{"prop": "cows", "at": [190, -54], "facing": 3},
+		{"prop": "cows", "at": [110, -64], "facing": 3},
+		{"prop": "cows", "at": [230, 6], "facing": 0},
+		{"prop": "hay", "at": [-177, 106], "facing": 0},
+		{"prop": "fence", "at": [-190, 126], "facing": 0},
+		{"prop": "hedge_row", "at": [-250, 36], "facing": 1},
+		{"prop": "hedge_row", "at": [-240, 216], "facing": 1},
+		{"prop": "broadleaf", "at": [-70, -4], "facing": 0},
+		{"prop": "broadleaf", "at": [-60, 156], "facing": 2}
+	],
+	"paint": {"cell": 8.0, "runs": [[-12, -14, 3, "water"], [-11, -15, 5, "water"], [-10, -16, 7, "water"], [-9, -16, 7, "water"], [-8, -16, 7, "water"], [-7, -16, 7, "water"], [-6, -15, 5, "water"], [-5, -14, 3, "water"], [6, -16, 1, "water"], [7, -18, 4, "water"], [8, -18, 5, "water"], [9, -18, 5, "water"], [10, -18, 4, "water"], [11, -20, 2, "mud"], [12, -21, 4, "mud"], [13, -21, 4, "mud"], [14, -20, 3, "mud"], [16, 15, 3, "mud"], [17, 14, 5, "mud"], [18, 14, 6, "mud"], [19, 14, 6, "mud"], [20, 15, 4, "mud"], [21, 16, 2, "mud"]]},
+	"water": [
+		{"kind": "river", "type": "water", "points": [[-300, 246, 10], [-210, 251, 10], [-150, 291, 10], [-120, 356, 10]]}
+	]
+}

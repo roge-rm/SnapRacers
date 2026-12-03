@@ -7,7 +7,7 @@ extends Node
 ##   XDG_DATA_HOME=build/creations/cup_pages tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/cup_pages_test.tscn
 
 const CLASSIC_IDS := ["baseplate", "axle", "gearbox", "keystone", "legends", "gravel", "hangar", "corkscrew", "sprocket", "flywheel", "chicane", "turbo"]
-const WORLD_IDS := ["island", "alpine", "canyon", "jungle", "city", "sky"]
+const WORLD_IDS := ["farm", "island", "alpine", "canyon", "jungle", "city", "sky"]
 
 var failures := 0
 var host: Node
@@ -117,7 +117,7 @@ func _ready() -> void:
 func _split() -> void:
 	print("-- Pages from the cups file")
 	check(GrandPrix.cups_on("classic").map(func(c): return c.id) == CLASSIC_IDS, "Classic has the first twelve cups in order")
-	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other six in order")
+	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other seven in order")
 
 
 func _most_on_a_page() -> void:
@@ -182,7 +182,7 @@ func _turning() -> void:
 	check(grid.page == CupGrid.WORLD and cup_ids(grid) == WORLD_IDS, "RB goes to World")
 	check(header_rects(grid) == header_at, "with the title, arrows, picks and Back where they were")
 	check(title_of(grid) == "World cups" and grid._dots[CupGrid.WORLD].on, "titled World cups, with its dot filled in")
-	check(focused() != null and focused().get_meta("cup", "") == "island", "with its first cup picked out")
+	check(focused() != null and focused().get_meta("cup", "") == "farm", "with its first cup picked out")
 	check(grid._grid.get_child(0).number == "01", "numbered from 01 again")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(grid.page == CupGrid.YOURS and title_of(grid) == "Your cups", "RB again goes to Your cups")
@@ -226,7 +226,7 @@ func _turning() -> void:
 		await pad(JOY_BUTTON_DPAD_RIGHT)
 	check(focused() == grid._grid.get_child(across - 1), "along to the end of the top row (%s, %d across)" % [focused(), across])
 	await pad(JOY_BUTTON_DPAD_RIGHT)
-	check(grid.page == CupGrid.WORLD and focused() != null and focused().get_meta("cup", "") == "island", "the d-pad off the right goes to World's first cup (%s, %s)" % [grid.page, focused()])
+	check(grid.page == CupGrid.WORLD and focused() != null and focused().get_meta("cup", "") == "farm", "the d-pad off the right goes to World's first cup (%s, %s)" % [grid.page, focused()])
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	check(grid.page == CupGrid.CLASSIC, "and off the left back to Classic")
 
@@ -260,7 +260,7 @@ func _back_to_the_page() -> void:
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	var picked: String = focused().get_meta("cup", "") if focused() != null else ""
-	check(picked == "canyon", "on World's third cup (%s)" % picked)
+	check(picked == "alpine", "on World's third cup (%s)" % picked)
 	await pad(JOY_BUTTON_A)
 	await frames(3)
 	check(not screen() is CupGrid, "opening it leaves the cups")
@@ -268,7 +268,7 @@ func _back_to_the_page() -> void:
 	await frames(3)
 	grid = screen() as CupGrid
 	check(grid != null and grid.page == CupGrid.WORLD, "Back comes back to World")
-	check(focused() != null and focused().get_meta("cup", "") == "canyon", "with that cup picked out")
+	check(focused() != null and focused().get_meta("cup", "") == "alpine", "with that cup picked out")
 	Game.show_your_cups()
 	await frames(3)
 	check((screen() as CupGrid).page == CupGrid.YOURS, "show_your_cups opens on Your cups")

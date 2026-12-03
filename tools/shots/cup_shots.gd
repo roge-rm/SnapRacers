@@ -4,7 +4,8 @@ extends Node
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . res://tools/shots/cup_shots.tscn
 ## After `--`, `size=2400x1080` sets the window (2400 x 1080 is a phone's 1600
 ## x 720 in UI units), `more=5` adds made-up cups to see a bigger grid, and
-## `out=name` names the picture. SNAPRACERS_CUTOUT="x,y,w,h" fakes a camera hole.
+## `out=name` names the picture and `page=world` turns to the World page.
+## SNAPRACERS_CUTOUT="x,y,w,h" fakes a camera hole.
 func _ready() -> void:
 	var window := Vector2i(1280, 720)
 	var more := 0
@@ -13,6 +14,7 @@ func _ready() -> void:
 	var mirrored := false
 	var weather := ""
 	var time := ""
+	var page := ""
 	for arg in OS.get_cmdline_user_args():
 		var pair := arg.split("=")
 		if pair.size() != 2:
@@ -33,6 +35,8 @@ func _ready() -> void:
 				weather = pair[1]
 			"time":
 				time = pair[1]
+			"page":
+				page = pair[1]
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(window)
 	var host := Node.new()
@@ -67,6 +71,11 @@ func _ready() -> void:
 			cups.append(from)
 		GrandPrix._cups = cups
 	Game.show_cups()
+	if page == "world":
+		await get_tree().process_frame
+		for child in get_children()[0].get_children():
+			if child is CupGrid:
+				child._turn(CupGrid.WORLD)
 	# Give each batch of trophy thumbnails time to render and reach the cards.
 	for i in 90:
 		await get_tree().process_frame

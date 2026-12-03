@@ -74,6 +74,7 @@ const ROOM := {
 	"rheas": 2.6, "kiwis": 2.0, "cobnut_tree": 2.6, "snowmobiles": 3.2,
 	"capybaras": 1.4, "turret": 4.2, "smokestacks": 3.4, "dragon_boat": 7.0,
 	"egg_tart_stall": 3.0, "tailings_dump": 12.0, "mango_tree": 3.0, "oryx": 2.4,
+	"drive_through_barn": 16.0, "corn": 2.0, "scarecrow": 1.2, "bales": 2.4,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -90,7 +91,7 @@ const DEPTH := {"falls_isle": 38.0}
 ## their solid parts is near the road: the cable car, rope bridge, lantern
 ## gate and overpass put across the road, and the canopy walk at 1.5 times its
 ## size or more.
-const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass"]
+const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn"]
 ## How far past the wall a placed landmark keeps from the road.
 const LANDMARK_GAP := 3.0
 ## Landmarks turn in steps of this many degrees, and come in these sizes.
@@ -350,6 +351,10 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"tailings_dump": tailings_dump(kit, at_grid, facing, rng)
 		"mango_tree": mango_tree(kit, at_grid, rng)
 		"oryx": oryx(kit, at_grid, rng)
+		"drive_through_barn": drive_through_barn(kit, at_grid, facing)
+		"corn": corn(kit, at_grid, facing, rng)
+		"scarecrow": scarecrow(kit, at_grid, facing)
+		"bales": bales(kit, at_grid, facing)
 		"grandstand": grandstand(kit, at_grid, 24.0, facing, rng)
 		"pit_building": pit_building(kit, at_grid, 24.0, facing)
 		"billboard": billboard(kit, at_grid, facing, [RED, BLUE, YELLOW, GREEN, WHITE][rng.randi() % 5])
@@ -3228,3 +3233,81 @@ static func _oryx(kit: SceneryKit, spot: Vector3, face: Basis) -> void:
 		var horn := face * Basis(Vector3.RIGHT, -0.5)
 		kit.turned_box(head + face * Vector3(x, 0.4, -0.35), Vector3(0.04, 0.9, 0.04), horn, ORYX_MARK)
 	kit.turned_box(body + face * Vector3(0.0, -0.05, -0.65), Vector3(0.06, 0.5, 0.06), face * Basis(Vector3.RIGHT, 0.15), ORYX_MARK)
+
+
+# The Farm Cup.
+
+const HAY := Color("#e0bf58")
+const CORN_STALK := Color("#6fa83a")
+const CORN_GOLD := Color("#e3b93b")
+const BARN_RED := Color("#b8321f")
+const SCARECROW_SHIRT := Color("#3d6fb5")
+
+
+## A big barn open at both ends, to put over a straight: red walls 13 m
+## either side of the middle (the only solid parts, so a road fits between,
+## see SPANNING), a pitched roof, tie beams, white doors slid back at each end
+## and a few round bales inside. Its front and back face along the road.
+static func drive_through_barn(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var half := 13.0
+	var length := 16.0
+	var wall := 6.0
+	for x in [-half, half]:
+		_box(kit, at, Vector3(x, 0.0, 0.0), Vector3(1.0, wall, length), facing, BARN_RED)
+		for z in [-length * 0.5, length * 0.5]:
+			_box(kit, at, Vector3(x - signf(x) * 0.1, 0.0, z), Vector3(1.2, wall, 0.5), facing, WHITE, SceneryKit.SMOOTH, false)
+	var pitch := deg_to_rad(28.0)
+	var run := half + 0.5
+	var rise := run * tan(pitch)
+	var slope := run / cos(pitch)
+	for side in [-1.0, 1.0]:
+		var basis := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.BACK, -side * pitch)
+		var centre := Vector3(side * run * 0.5, wall + rise * 0.5, 0.0)
+		kit.turned_box(at + _turn(centre, facing), Vector3(slope + 0.5, 0.25, length + 0.8), basis, DARK_GREY, SceneryKit.SMOOTH)
+	# The ends: a beam over the doorway and the gable stepped up above it.
+	for z in [-length * 0.5, length * 0.5]:
+		_box(kit, at, Vector3(0.0, wall - 1.0, z), Vector3(half * 2.0, 1.0, 0.5), facing, BARN_RED, SceneryKit.BRICK, false)
+		var steps := 6
+		for k in steps:
+			var w := (half * 2.0 + 1.0) * (1.0 - float(k) / steps)
+			_box(kit, at, Vector3(0.0, wall + k * rise / steps, z), Vector3(w, rise / steps, 0.5), facing, BARN_RED, SceneryKit.BRICK, false)
+		for x in [-1.0, 1.0]:
+			_box(kit, at, Vector3(x * (half - 2.2), 0.0, z * 0.96), Vector3(4.0, wall - 1.0, 0.3), facing, WHITE, SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(x * (half - 2.2), 0.4, z * 0.96 + signf(z) * 0.2), Vector3(0.3, wall - 1.8, 0.2), facing, BARN_RED, SceneryKit.SMOOTH, false)
+	for z in [-5.0, 0.0, 5.0]:
+		_box(kit, at, Vector3(0.0, wall - 0.6, z), Vector3(half * 2.0, 0.3, 0.4), facing, BROWN, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(0.0, wall - 1.0, z), Vector3(0.5, 0.3, 0.5), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
+	for x in [-11.2, 11.2]:
+		for z in [-4.0, 0.0, 4.0]:
+			kit.turned_cylinder(at + _turn(Vector3(x, 0.6, z), facing), 0.6, 1.2, Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5), HAY, SceneryKit.BRICK)
+
+
+## A patch of corn: two rows of tall stalks with gold tassels, running along
+## the way it faces. Not solid, so karts push through it.
+static func corn(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	for x in [-0.9, 0.9]:
+		var high := 2.5 + rng.randf() * 0.5
+		_box(kit, at, Vector3(x, 0.0, 0.0), Vector3(0.9, high, 3.2), facing, CORN_STALK, SceneryKit.BRICK, false)
+		_box(kit, at, Vector3(x, high, 0.0), Vector3(0.7, 0.35, 3.0), facing, CORN_GOLD, SceneryKit.SMOOTH, false)
+
+
+## A scarecrow on a post, arms out, in a blue shirt and a straw hat.
+static func scarecrow(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3.ZERO, Vector3(0.18, 2.4, 0.18), facing, BROWN)
+	_box(kit, at, Vector3(0.0, 1.45, 0.0), Vector3(2.0, 0.14, 0.14), facing, BROWN, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.0, 0.0), Vector3(0.6, 0.8, 0.34), facing, SCARECROW_SHIRT, SceneryKit.SMOOTH, false)
+	for x in [-1.0, 1.0]:
+		_box(kit, at, Vector3(x * 1.1, 1.3, 0.0), Vector3(0.3, 0.3, 0.2), facing, HAY, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x * 0.2, 0.2, 0.0), Vector3(0.14, 0.8, 0.14), facing, HAY, SceneryKit.SMOOTH, false)
+	kit.ball(at + Vector3(0.0, 2.0, 0.0), Vector3(0.5, 0.5, 0.5), Basis.IDENTITY, TAN)
+	kit.cylinder(at + Vector3(0.0, 2.2, 0.0), 0.45, 0.06, HAY, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3(0.0, 2.26, 0.0), 0.26, 0.3, HAY.darkened(0.1), SceneryKit.SMOOTH)
+
+
+## A pile of round bales lying on their sides: three, two and one on top.
+static func bales(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var along := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5)
+	for row in 3:
+		for k in 3 - row:
+			var x := (k - (2 - row) * 0.5) * 1.3
+			kit.turned_cylinder(at + _turn(Vector3(x, 0.6 + row * 1.05, 0.0), facing), 0.6, 1.2, along, HAY.darkened(0.04 * k), SceneryKit.BRICK)
