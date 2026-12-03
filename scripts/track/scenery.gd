@@ -136,6 +136,8 @@ const PAINT_GRAIN := {
 ## Terrain).
 ## "undergrowth_from" is how many metres past the kerb undergrowth can start,
 ## for plants that aren't solid, like corn (the runoff if it's left out).
+## "lantern_posts" swaps the lamp posts for wooden ones with lanterns, and
+## "lamp_every" sets how far apart they stand.
 ## "jump_hay" dresses a jump in hay bales (see _hay_jump()).
 ## "litter" draws the ground as a jungle floor with fallen leaves and bare
 ## dirt. It's only a look, the grip stays the floor's.
@@ -511,15 +513,16 @@ const THEMES := {
 		"ground": "#5a9e45", "curbs": ["#b8321f", "#f2f3f2"], "wall": "#b8321f",
 		"sky": ["#4a95dc", "#eaf2e6"],
 		"landmarks": ["barn", "silo", "big_windmill", "pond", "barn"],
-		"fillers": {"broadleaf": 2, "hay": 3, "bales": 1, "fence": 3, "cows": 1, "bush": 2, "hedge_row": 2, "scarecrow": 1},
-		"filler_reach": 60.0, "jump_hay": true,
+		"fillers": {"broadleaf": 2, "hay": 3, "bales": 1, "fence": 4, "cows": 1, "bush": 2, "hedge_row": 2, "scarecrow": 1, "tractor": 1, "barn": 1, "silo": 1},
+		"filler_reach": 60.0, "jump_hay": true, "lantern_posts": true, "lamp_every": 32.0,
+		"undergrowth": {"corn": 1}, "undergrowth_from": 16.0, "undergrowth_max": 300,
 	},
 	"farm_corn": {
 		"ground": "#6a9a3e", "curbs": ["#b8321f", "#f2f3f2"], "wall": "#b8321f",
 		"sky": ["#4a95dc", "#eaf2e6"],
 		"landmarks": ["silo", "barn", "scarecrow", "house"],
-		"fillers": {"corn": 5, "broadleaf": 1, "hay": 2, "fence": 2, "bush": 1, "scarecrow": 1},
-		"filler_reach": 50.0, "jump_hay": true,
+		"fillers": {"corn": 5, "broadleaf": 1, "hay": 2, "fence": 3, "bush": 1, "scarecrow": 1, "tractor": 1},
+		"filler_reach": 50.0, "jump_hay": true, "lantern_posts": true, "lamp_every": 32.0,
 		"undergrowth": {"corn": 1}, "undergrowth_from": 3.0, "undergrowth_max": 500,
 	},
 }
@@ -1057,11 +1060,12 @@ func _lamp_posts() -> void:
 		var post := _grounded(p + track.rights[k] * side * edge)
 		if _free(post, 1.0) and not _near_other_road(post, edge - 1.0, k, 30.0):
 			_kit.begin("lamp_post", true)
-			lamps.append(Props.lamp_post(_kit, post, _facing_for(p - post)))
+			var face := _facing_for(p - post)
+			lamps.append(Props.lantern_post(_kit, post, face) if theme.get("lantern_posts", false) else Props.lamp_post(_kit, post, face))
 			_kit.done()
 			_pad(post, 3.5)
 			_placed.append([post, 1.0])
-			next = d + LAMP_EVERY
+			next = d + theme.get("lamp_every", LAMP_EVERY)
 			side = -side
 
 

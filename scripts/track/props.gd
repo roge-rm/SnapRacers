@@ -74,7 +74,7 @@ const ROOM := {
 	"rheas": 2.6, "kiwis": 2.0, "cobnut_tree": 2.6, "snowmobiles": 3.2,
 	"capybaras": 1.4, "turret": 4.2, "smokestacks": 3.4, "dragon_boat": 7.0,
 	"egg_tart_stall": 3.0, "tailings_dump": 12.0, "mango_tree": 3.0, "oryx": 2.4,
-	"drive_through_barn": 16.0, "corn": 2.0, "scarecrow": 1.2, "bales": 2.4,
+	"drive_through_barn": 16.0, "corn": 2.0, "scarecrow": 1.2, "bales": 2.4, "tractor": 2.6,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -218,6 +218,7 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"hay": hay(kit, at_grid)
 		"tree_clump": tree_clump(kit, at_grid)
 		"hedge_row": hedge_row(kit, at_grid, facing, rng)
+		"tractor": tractor(kit, at_grid, facing)
 		"fence": fence(kit, at_grid, facing)
 		"house": house(kit, at_grid, facing, [WHITE, TAN, YELLOW, NOUGAT][rng.randi() % 4], [RED, DARK_GREY, BLUE, BROWN][rng.randi() % 4])
 		"cottage": house(kit, at_grid, facing, DARK_RED, DARK_GREY, true)
@@ -1038,6 +1039,16 @@ static func lamp_post(kit: SceneryKit, at: Vector3, facing: int) -> Vector3:
 	_box(kit, at, Vector3(0.0, LAMP_HEIGHT - 0.2, LAMP_REACH * 0.5), Vector3(0.18, 0.18, LAMP_REACH), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
 	var head := at + _turn(Vector3(0.0, LAMP_HEIGHT - 0.45, LAMP_REACH), facing)
 	_box(kit, head - Vector3(0.0, 0.0, 0.0), Vector3.ZERO, Vector3(0.8, 0.25, 1.3), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
+	return head
+
+
+## A wooden post with a lantern on a short arm, for farms. Returns where the
+## light is.
+static func lantern_post(kit: SceneryKit, at: Vector3, facing: int) -> Vector3:
+	kit.cylinder(at, 0.14, 5.0, BROWN, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 4.7, LAMP_REACH * 0.25), Vector3(0.14, 0.14, LAMP_REACH * 0.5), facing, BROWN, SceneryKit.SMOOTH, false)
+	var head := at + _turn(Vector3(0.0, 4.2, LAMP_REACH * 0.5), facing)
+	_box(kit, head, Vector3.ZERO, Vector3(0.45, 0.6, 0.45), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
 	return head
 
 
@@ -3302,6 +3313,18 @@ static func scarecrow(kit: SceneryKit, at: Vector3, facing: int) -> void:
 	kit.ball(at + Vector3(0.0, 2.0, 0.0), Vector3(0.5, 0.5, 0.5), Basis.IDENTITY, TAN)
 	kit.cylinder(at + Vector3(0.0, 2.2, 0.0), 0.45, 0.06, HAY, SceneryKit.SMOOTH)
 	kit.cylinder(at + Vector3(0.0, 2.26, 0.0), 0.26, 0.3, HAY.darkened(0.1), SceneryKit.SMOOTH)
+
+
+## A red tractor with big rear wheels, a cab and a smoke stack.
+static func tractor(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.5, 0.5), Vector3(1.1, 0.9, 2.0), facing, BARN_RED)
+	_box(kit, at, Vector3(0.0, 1.4, -0.7), Vector3(1.2, 1.3, 1.1), facing, BARN_RED.darkened(0.1), SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 2.75, -0.7), Vector3(1.4, 0.1, 1.3), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.5, 1.5), Vector3(0.12, 0.7, 0.12), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	var along := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5) * Basis(Vector3.BACK, PI * 0.5)
+	for x in [-0.8, 0.8]:
+		kit.turned_cylinder(at + _turn(Vector3(x, 0.7, -0.7), facing), 0.7, 0.4, along, DARK_GREY, SceneryKit.SMOOTH)
+		kit.turned_cylinder(at + _turn(Vector3(x * 0.7, 0.4, 1.3), facing), 0.4, 0.3, along, DARK_GREY, SceneryKit.SMOOTH)
 
 
 ## A pile of round bales lying on their sides: three, two and one on top.
