@@ -923,8 +923,11 @@ func _add_loose_look(info: KartStats.PartInfo, look: Node3D) -> bool:
 	var wheel := _nearby_steered_wheel(info) if at_axle or info.def.get("steers", false) else null
 	if wheel != null:
 		_looks.add_child(look)
-		var pivot: Vector3 = wheel.centre if at_axle else look.position
-		_turning.append([look, look.transform, pivot])
+		# It turns about its wheel's centre. A wing or guard also rides up and
+		# down with the wheel so it stays over the tire; a fork holds the axle
+		# and stays put while the wheel moves in it.
+		var holds_axle: bool = info.def.get("connectors", []).any(func(c: Dictionary) -> bool: return c.type == "axle")
+		_turning.append([look, look.transform, wheel.centre, -1 if holds_axle else wheel.index])
 	elif look is SteeringVisual:
 		_looks.add_child(look)
 		if _steering == null:
@@ -2898,14 +2901,17 @@ func _process(delta: float) -> void:
 	if _steering != null and _steering.style == "bikebars":
 		_bars = move_toward(_bars, clampf(steer_angle * BARS_SHOWN, -SHOWN_LOCK, SHOWN_LOCK), BARS_RATE * delta)
 	var steered := Basis(Vector3.UP, -shown_steer())
+	var bob := {}
+	for w in wheels:
+		bob[w.index] = Vector3.UP * (SUSPENSION_TRAVEL - w.length)
+		w.visual.position = w.rest + bob[w.index]
+		var turn := steered if w.steered else Basis.IDENTITY
+		w.visual.basis = turn * Basis(Vector3.RIGHT, -w.spin)
 	for turning in _turning:
 		var rest: Transform3D = turning[1]
 		var pivot: Vector3 = turning[2]
-		turning[0].transform = Transform3D(steered * rest.basis, pivot + steered * (rest.origin - pivot))
-	for w in wheels:
-		w.visual.position = w.rest + Vector3.UP * (SUSPENSION_TRAVEL - w.length)
-		var turn := steered if w.steered else Basis.IDENTITY
-		w.visual.basis = turn * Basis(Vector3.RIGHT, -w.spin)
+		var up: Vector3 = bob.get(turning[3], Vector3.ZERO)
+		turning[0].transform = Transform3D(steered * rest.basis, pivot + up + steered * (rest.origin - pivot))
 
 
 ## How far the front wheels look turned (see SHOWN_LOCK), right negative like
