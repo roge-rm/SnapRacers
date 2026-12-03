@@ -27,7 +27,23 @@ Which real circuit each course was traced from, and what's known about its hills
 | launchpad_loop | Orlando Kart Center | no figure; under 1 m in USGS NED (my reading, flat) | no data | a pond 50 m west, a long pond 155 m north, a canal 190 m north west |
 | magma_mile | Circuito Internazionale Napoli, Sarno | no figure; about 2 m in EU-DEM (my reading, flat), north east corner highest | no data | only a ditch 250 m south |
 | castle_keep | New Castle Motorsports Park | "a little bit of undulation" (review); about 2 m in USGS NED (my reading), north part highest | no data for the road course | a pond 20 m north west, more ponds and a basin 160 m away |
-| the other 35 | not researched | | | |
+| condor_coast | Kartódromo La Chutana, San Bartolo, Lima | about 8 m in GLO-30 (my reading) | no data | no data |
+| cranberry_corners | New Jersey Motorsports Park kart track, Millville | about 2 m in GLO-30 (my reading) | no data | no data |
+| strawberry_straight | Mobility Resort Motegi, North Short Course | about 4 m in GLO-30 (my reading) | no data | no data |
+| wombat_wiggle | Eastern Creek International Karting Raceway, Sydney | about 8 m in GLO-30 (my reading) | no data | no data |
+| gaucho_gallop | Kartódromo de Tarumã, Viamão | about 3 m in GLO-30 (my reading) | no data | no data |
+| kiwi_climb | Kartsport Wellington, Kaitoke | about 14 m in GLO-30 (my reading) | no data | no data |
+| cobnut_copse | Buckmore Park Kart Circuit, Chatham | about 18 m in GLO-30 (my reading) | no data | no data |
+| snowshoe_sweep | Mosport Karting Centre, Bowmanville | about 8.5 m in GLO-30 (my reading) | no data | no data |
+| turret_twirl | Circuit Alain Prost, Pro layout, Le Mans | flat, within 2 m in GLO-30 (my reading) | no data | no data |
+| capybara_curves | Kartódromo Internacional Granja Viana, Cotia | about 19 m in GLO-30 (my reading), steepest 11% | no data | no data |
+| smokestack_swerve | Wilson Karting Circuit, Wampum | drops about 10 m in GLO-30 (my reading) | no data | no data |
+| dumpling_dodge | Zhuhai International Circuit kart track | flat, within 6 m in GLO-30 (my reading) | no data | no data |
+| egg_tart_esses | Kartódromo de Coloane, Macau | no data | no data | no data |
+| headframe_hustle | Formula-K Benoni | -7 to 15 m in GLO-30 (my reading), steepest 8.8% | no data | no data |
+| mango_moonshot | Meco Kartopia, Bengaluru | -3 to 6 m in GLO-30 (my reading) | no data | no data |
+| oryx_oasis | Lusail International Circuit kart track | -8 to 1 m in GLO-30 (my reading), the real ground is flat so probably buildings | no data | no data |
+| the other 60 | not researched | | | |
 
 ## All 56 courses, in cup order
 
