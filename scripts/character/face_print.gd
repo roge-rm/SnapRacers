@@ -58,12 +58,13 @@ const FACES := {
 	"cat": ["dots", "", "cat", []],
 	"blank": ["lines", "", "flat", []],
 	"kiss": ["dots", "", "pucker", []],
+	"faceless": ["none", "", "none", []],
 }
 
 ## The shapes a face can be built from, for picking them one at a time. ""
 ## brows are none. Rosy cheeks go on every face without shades, so they
 ## aren't an extra to pick.
-const EYES := ["dots", "big", "round", "lashes", "half", "sleepy", "lines", "closed", "wink", "glasses", "shades"]
+const EYES := ["dots", "big", "round", "lashes", "half", "sleepy", "lines", "closed", "wink", "glasses", "shades", "none"]
 const BROWS := ["", "flat", "thin", "raised", "raised_left", "determined", "sad", "angry"]
 const MOUTHS := ["smile", "grin", "flat", "small", "smirk", "open", "laugh", "o", "frown", "small_frown", "wobbly", "gritted", "fangs", "tongue", "lipstick", "cat", "pucker", "none"]
 const EXTRAS := ["freckles", "scar", "sweat", "monocle"]
@@ -207,7 +208,7 @@ static func _in_mood(parts: Array, mood: String) -> Array:
 	var eyes: String = parts[0]
 	var brows: String = parts[1]
 	var mouth: String = parts[2]
-	var hidden := eyes == "shades"
+	var hidden := eyes == "shades" or eyes == "none"
 	var shut := eyes == "closed" or eyes == "lines"
 	match mood:
 		"blink":
@@ -249,7 +250,7 @@ static func _shapes(style: Variant, mood := "", part := "all") -> Array:
 	if parts[0] == "glasses":
 		parts[0] = "dots"
 		extras.append("frames")
-	if not extras.has("blush") and parts[0] != "shades":
+	if not extras.has("blush") and parts[0] != "shades" and parts[0] != "none":
 		extras.append("blush")
 	parts = _in_mood(parts, mood)
 	var eyes: String = parts[0]
@@ -303,6 +304,8 @@ static func _eyes(kind: String) -> Array:
 	var out := []
 	var y := 0.02
 	match kind:
+		"none":
+			return out
 		"shades":
 			out.append(_box(Vector2(0.0, 0.022), Vector2(0.07, 0.017), 0.012, INK))
 			out.append(_box(Vector2(0.035, 0.03), Vector2(0.02, 0.004), 0.003, Color(1, 1, 1, 0.7)))

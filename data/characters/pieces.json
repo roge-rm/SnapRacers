@@ -161,6 +161,10 @@
 		"kiss": {
 			"name": "Kiss",
 			"mass": 3.0
+		},
+		"faceless": {
+			"name": "Faceless",
+			"mass": 3.0
 		}
 	},
 	"hair": {
