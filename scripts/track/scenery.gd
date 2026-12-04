@@ -1598,6 +1598,17 @@ static func _land_patches(path: TrackPath) -> Array[PackedVector2Array]:
 		var patch := largest(Geometry2D.offset_polygon(patches[k], COAST_FILL, Geometry2D.JOIN_ROUND))
 		patch = largest(Geometry2D.offset_polygon(patch, -COAST_FILL, Geometry2D.JOIN_ROUND))
 		patches[k] = _wobbled(patch)
+	# The wobble can push two close patches into each other, so join those
+	# again, into the earlier one, as inside tests count an overlap as sea.
+	var more := true
+	while more:
+		more = false
+		for i in patches.size():
+			for k in range(patches.size() - 1, i, -1):
+				if not Geometry2D.intersect_polygons(patches[i], patches[k]).is_empty():
+					patches[i] = largest(Geometry2D.merge_polygons(patches[i], patches[k]))
+					patches.remove_at(k)
+					more = true
 	return patches
 
 

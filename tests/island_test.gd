@@ -85,6 +85,7 @@ func _initialize() -> void:
 	_curled()
 	_lagoon()
 	_painted_islands()
+	_close_patches()
 	# A hilly island eases down to just under the sea at the shore.
 	var data = JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of(Tracks.all()[0])))
 	data.theme = "island"
@@ -387,3 +388,33 @@ func _painted_islands() -> void:
 			under = under and terrain.height_at(shore[i].x, shore[i].y) < level + 0.05
 	check(up and under, "on hills the islands stand out of the sea and go under it at their shores")
 	terrain.free()
+
+
+## Two strips of painted land four squares apart only just miss each other
+## before the coast wobbles, so the wobble can push them together. However
+## they come out, no two patches overlap, as inside tests count an overlap
+## as sea.
+func _close_patches() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of("peach_pit")))
+	data.theme = "island"
+	data.erase("paint")
+	var points := TrackPath.from_dict(data).points
+	var overlaps := 0
+	var joined := 0
+	for n in 24:
+		var areas := PaintedAreas.new()
+		var base: Vector3 = points[n * points.size() / 24]
+		var start := PaintedAreas.square_at(base.x, base.z)
+		for row in 12:
+			for col in [0, 5]:
+				areas.set_square(start + Vector2i(col, row), "grass")
+		data.paint = areas.to_dict()
+		var patches := Scenery._land_patches(TrackPath.from_dict(data))
+		if patches.size() == 1:
+			joined += 1
+		for i in patches.size():
+			for k in range(i + 1, patches.size()):
+				if not Geometry2D.intersect_polygons(patches[i], patches[k]).is_empty():
+					overlaps += 1
+	check(overlaps == 0, "painted land close together never overlaps after the wobble (%d overlaps)" % overlaps)
+	check(joined > 0, "and some of it is pushed together and joined (%d of 24)" % joined)
