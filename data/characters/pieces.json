@@ -659,6 +659,14 @@
 		"shield": {
 			"name": "Round shield",
 			"mass": 2.0
+		},
+		"staff": {
+			"name": "Staff",
+			"mass": 1.0
+		},
+		"sceptre": {
+			"name": "Sceptre",
+			"mass": 0.8
 		}
 	},
 	"torso": {

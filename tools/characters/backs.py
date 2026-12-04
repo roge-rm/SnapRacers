@@ -478,6 +478,57 @@ def sword(pose):
     return p.done()
 
 
+def _along(bottom, top):
+    """The way from bottom to top, and how far."""
+    d = np.asarray(top, float) - np.asarray(bottom, float)
+    n = float(np.linalg.norm(d))
+    return d / n, n
+
+
+def _gem(at, axis, r, h, sides=6):
+    """A cut gem: a short prism with a point each end, along `axis`."""
+    axis = np.asarray(axis, float)
+    side = np.cross(axis, [0.0, 0.0, 1.0])
+    side /= np.linalg.norm(side)
+    up = np.cross(side, axis)
+    pts = [tuple(np.asarray(at) + axis * t) for t in (-h * 0.5, h * 0.5)]
+    for k in range(sides):
+        a = 2.0 * math.pi * k / sides
+        for t in (-h * 0.18, h * 0.18):
+            pts.append(tuple(np.asarray(at) + axis * t + (side * math.cos(a) + up * math.sin(a)) * r))
+    return Manifold.hull_points(pts)
+
+
+def staff(pose):
+    """A long wooden staff across the back, a crystal on top in a gold
+    collar over the left shoulder."""
+    bottom, top = (0.17, -0.04, ON + 0.03), (-0.125, 0.37, ON + 0.03)
+    axis, length = _along(bottom, top)
+    top = np.asarray(top)
+    shaft = tube(bottom, top, 0.017, 0.02, 12) + ball(bottom, 0.017, 10)
+    collar = tube(top - axis * 0.016, top + axis * 0.014, 0.025, 0.029, 14)
+    p = Piece()
+    p.add("brown", shaft)
+    p.add("gold", collar)
+    p.add("main", _gem(top + axis * 0.046, axis, 0.032, 0.07))
+    return p.done()
+
+
+def sceptre(pose):
+    """A short gold sceptre across the back, a round jewel on top over the
+    left shoulder, held in a little gold crown."""
+    bottom, top = (0.08, 0.13, ON + 0.026), (-0.115, 0.37, ON + 0.026)
+    axis, length = _along(bottom, top)
+    top = np.asarray(top)
+    shaft = tube(bottom, top, 0.015, 0.015, 12) + ball(bottom, 0.021, 12)
+    rings = union([tube(np.asarray(bottom) + axis * t, np.asarray(bottom) + axis * (t + 0.014), 0.02, 0.02, 12) for t in (0.08, 0.2)])
+    cup = tube(top - axis * 0.012, top + axis * 0.02, 0.016, 0.027, 14)
+    p = Piece()
+    p.add("gold", shaft + rings + cup)
+    p.add("main", ball(top + axis * 0.04, 0.028, 14))
+    return p.done()
+
+
 def guitar(pose):
     """A guitar slung across the back, its neck up over the left
     shoulder."""
@@ -592,6 +643,8 @@ STYLES = {
     "radio": radio,
     "fox_tail": fox_tail,
     "shield": shield,
+    "staff": staff,
+    "sceptre": sceptre,
 }
 # Styles made again for each pose; the rest are squashed to fit.
 OWN_POSES = {"cape", "short_cape", "dino_tail", "fox_tail", "flag"}
@@ -602,6 +655,7 @@ SEATED_ASTRIDE = {"cape", "short_cape"}
 STRAPS = {
     "backpack": ("dark", "both"), "jet_pack": ("ink", "both"), "air_tanks": ("ink", "both"),
     "parachute": ("ink", "both"), "radio": ("ink", "both"), "sword": ("ink", "left"), "quiver": ("ink", "left"),
+    "staff": ("ink", "left"), "sceptre": ("ink", "left"),
 }
 # Styles whose own colour is shiny.
 METAL = {}

@@ -5461,10 +5461,12 @@
 					"back parachute",
 					"back quiver",
 					"back radio",
+					"back sceptre",
 					"back shell",
 					"back shield",
 					"back short_cape",
 					"back spiky_shell",
+					"back staff",
 					"back sword",
 					"neck long_scarf",
 					"neck ruff",
@@ -5669,7 +5671,9 @@
 					"back parachute",
 					"back quiver",
 					"back radio",
+					"back sceptre",
 					"back short_cape",
+					"back staff",
 					"back sword",
 					"neck lei",
 					"neck scarf",
@@ -6007,10 +6011,12 @@
 					"back parachute",
 					"back quiver",
 					"back radio",
+					"back sceptre",
 					"back shell",
 					"back shield",
 					"back short_cape",
 					"back spiky_shell",
+					"back staff",
 					"back sword",
 					"neck long_scarf",
 					"neck ruff",
@@ -6340,10 +6346,12 @@
 					"back parachute",
 					"back quiver",
 					"back radio",
+					"back sceptre",
 					"back shell",
 					"back shield",
 					"back short_cape",
 					"back spiky_shell",
+					"back staff",
 					"back sword",
 					"neck long_scarf",
 					"neck ruff",
@@ -6554,7 +6562,9 @@
 					"back parachute",
 					"back quiver",
 					"back radio",
+					"back sceptre",
 					"back short_cape",
+					"back staff",
 					"back sword",
 					"neck scarf",
 					"neck spiked_collar"
@@ -6931,10 +6941,12 @@
 					"back parachute",
 					"back quiver",
 					"back radio",
+					"back sceptre",
 					"back shell",
 					"back shield",
 					"back short_cape",
 					"back spiky_shell",
+					"back staff",
 					"back sword",
 					"neck long_scarf",
 					"neck spiked_collar"
@@ -15377,6 +15389,132 @@
 						0.154,
 						0.414,
 						0.172
+					]
+				}
+			},
+			"staff": {
+				"bone": "upper",
+				"regions": {
+					"brown": "res://characters/meshes/back_staff_brown.obj",
+					"gold": "res://characters/meshes/back_staff_gold.obj",
+					"main": "res://characters/meshes/back_staff_main.obj",
+					"ink": "res://characters/meshes/back_staff_ink.obj"
+				},
+				"box": [
+					-0.1852,
+					-0.057,
+					-0.107,
+					0.187,
+					0.4363,
+					0.161
+				],
+				"seated": {
+					"regions": {
+						"brown": "res://characters/meshes/back_staff_seated_brown.obj",
+						"gold": "res://characters/meshes/back_staff_seated_gold.obj",
+						"main": "res://characters/meshes/back_staff_seated_main.obj",
+						"ink": "res://characters/meshes/back_staff_seated_ink.obj"
+					},
+					"box": [
+						-0.1852,
+						0.09,
+						-0.107,
+						0.187,
+						0.4363,
+						0.161
+					]
+				},
+				"reclined": {
+					"regions": {
+						"brown": "res://characters/meshes/back_staff_reclined_brown.obj",
+						"gold": "res://characters/meshes/back_staff_reclined_gold.obj",
+						"main": "res://characters/meshes/back_staff_reclined_main.obj",
+						"ink": "res://characters/meshes/back_quiver_ink.obj"
+					},
+					"box": [
+						-0.1852,
+						0.2,
+						-0.107,
+						0.187,
+						0.4363,
+						0.161
+					]
+				},
+				"astride": {
+					"regions": {
+						"brown": "res://characters/meshes/back_staff_brown.obj",
+						"gold": "res://characters/meshes/back_staff_gold.obj",
+						"main": "res://characters/meshes/back_staff_main.obj",
+						"ink": "res://characters/meshes/back_staff_ink.obj"
+					},
+					"box": [
+						-0.1852,
+						-0.057,
+						-0.107,
+						0.187,
+						0.4363,
+						0.161
+					]
+				}
+			},
+			"sceptre": {
+				"bone": "upper",
+				"regions": {
+					"gold": "res://characters/meshes/back_sceptre_gold.obj",
+					"main": "res://characters/meshes/back_sceptre_main.obj",
+					"ink": "res://characters/meshes/back_sceptre_ink.obj"
+				},
+				"box": [
+					-0.1682,
+					0.109,
+					-0.107,
+					0.101,
+					0.429,
+					0.156
+				],
+				"seated": {
+					"regions": {
+						"gold": "res://characters/meshes/back_sceptre_gold.obj",
+						"main": "res://characters/meshes/back_sceptre_main.obj",
+						"ink": "res://characters/meshes/back_sceptre_ink.obj"
+					},
+					"box": [
+						-0.1682,
+						0.109,
+						-0.107,
+						0.101,
+						0.429,
+						0.156
+					]
+				},
+				"reclined": {
+					"regions": {
+						"gold": "res://characters/meshes/back_sceptre_reclined_gold.obj",
+						"main": "res://characters/meshes/back_sceptre_reclined_main.obj",
+						"ink": "res://characters/meshes/back_sceptre_reclined_ink.obj"
+					},
+					"box": [
+						-0.1682,
+						0.2,
+						-0.107,
+						0.101,
+						0.429,
+						0.156
+					]
+				},
+				"astride": {
+					"regions": {
+						"gold": "res://characters/meshes/back_sceptre_gold.obj",
+						"main": "res://characters/meshes/back_sceptre_main.obj",
+						"ink": "res://characters/meshes/back_sceptre_ink.obj"
+					},
+					"box": [
+						-0.1682,
+						0.109,
+						-0.107,
+						0.101,
+						0.429,
+						0.156
 					]
 				}
 			}

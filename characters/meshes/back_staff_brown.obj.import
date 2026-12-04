@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bgrkih0pcpyl3"
+path="res://.godot/imported/back_staff_brown.obj-c379b4261def90f4640d54fd9e23116f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/back_staff_brown.obj-c379b4261def90f4640d54fd9e23116f.mesh"]
+
+source_file="res://characters/meshes/back_staff_brown.obj"
+dest_files=["res://.godot/imported/back_staff_brown.obj-c379b4261def90f4640d54fd9e23116f.mesh", "res://.godot/imported/back_staff_brown.obj-c379b4261def90f4640d54fd9e23116f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

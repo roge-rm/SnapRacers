@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bjajs8t0nkr5a"
+path="res://.godot/imported/back_staff_seated_ink.obj-f3dbc4f3c45ea6eec59b4e8d8e976f6d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/back_staff_seated_ink.obj-f3dbc4f3c45ea6eec59b4e8d8e976f6d.mesh"]
+
+source_file="res://characters/meshes/back_staff_seated_ink.obj"
+dest_files=["res://.godot/imported/back_staff_seated_ink.obj-f3dbc4f3c45ea6eec59b4e8d8e976f6d.mesh", "res://.godot/imported/back_staff_seated_ink.obj-f3dbc4f3c45ea6eec59b4e8d8e976f6d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

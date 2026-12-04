@@ -6,7 +6,8 @@ extends SceneTree
 ## judge the shine. Like the other shots it needs a screen, and saves in
 ## build/shots/characters.
 ##   DISPLAY=:0 tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . -s tools/shots/character_shots.gd
-## Add --out=/some/folder to save them there as well, --gear=cap,crown and
+## Add --out=/some/folder to save them there as well, --backs=sword,staff for
+## which back pieces the backs sheets show, --gear=cap,crown and
 ## --hairs=short,afro for which headgear and hair headgear_hair shows, and
 ## --only=necks,faces
 ## (any of figure, looks, closeup, necks, faces, hair, facial_hair, combos,
@@ -24,6 +25,7 @@ var _only: Array = []
 var _gear_list: Array = []
 var _hair_list: Array = []
 var _side := false
+var _back_list: Array = []
 var _view: SubViewport
 var _camera: Camera3D
 var _stand: Node3D
@@ -39,6 +41,8 @@ func _initialize() -> void:
 			_only = arg.substr(7).split(",")
 		elif arg.begins_with("--gear="):
 			_gear_list = arg.substr(7).split(",")
+		elif arg.begins_with("--backs="):
+			_back_list = arg.substr(8).split(",")
 		elif arg == "--side":
 			_side = true
 		elif arg.begins_with("--hairs="):
@@ -603,15 +607,15 @@ func _legs() -> void:
 	save(sheet(shots, 4, TILE), "legs_outfits.png")
 
 
-const BACK_COLOURS := {"angel_wings": "#f2f2f2", "fairy_wings": "#d86cb0", "bat_wings": "#5a2d82", "dino_tail": "#4b9f4a", "shell": "#4b9f4a", "fox_tail": "#e8782b", "backpack": "#e8782b", "air_tanks": "#f2cd37", "guitar": "#a0703c", "parachute": "#4b9f4a", "radio": "#4b9f4a"}
+const BACK_COLOURS := {"staff": "#8fd3f4", "sceptre": "#c4281c", "angel_wings": "#f2f2f2", "fairy_wings": "#d86cb0", "bat_wings": "#5a2d82", "dino_tail": "#4b9f4a", "shell": "#4b9f4a", "fox_tail": "#e8782b", "backpack": "#e8782b", "air_tanks": "#f2cd37", "guitar": "#a0703c", "parachute": "#4b9f4a", "radio": "#4b9f4a"}
 
 
 ## Every back piece standing, from behind and from the side, then each one
 ## seated in a kart (upright seats in turn), lying back in a lay-down seat and
 ## astride a bike.
 func _backs() -> void:
-	var styles := CharacterDesign.styles("back").filter(func(s): return s != "none")
-	for view in [["behind", Vector3(-0.75, 0.3, 1.0)], ["side", Vector3(-1.0, 0.2, 0.15)]]:
+	var styles := CharacterDesign.styles("back").filter(func(s): return s != "none" and (_back_list.is_empty() or _back_list.has(s)))
+	for view in [["behind", Vector3(-0.75, 0.3, 1.0)], ["side", Vector3(-1.0, 0.2, 0.15)], ["front", Vector3(-0.6, 0.25, -1.0)]]:
 		var shots := []
 		for style in styles:
 			var design := bare()

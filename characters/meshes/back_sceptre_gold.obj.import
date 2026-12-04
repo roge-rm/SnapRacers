@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cqtcv4nnln00t"
+path="res://.godot/imported/back_sceptre_gold.obj-d09ff1d422f7acbeee0558cf711eeca9.mesh"
+
+[deps]
+
+files=["res://.godot/imported/back_sceptre_gold.obj-d09ff1d422f7acbeee0558cf711eeca9.mesh"]
+
+source_file="res://characters/meshes/back_sceptre_gold.obj"
+dest_files=["res://.godot/imported/back_sceptre_gold.obj-d09ff1d422f7acbeee0558cf711eeca9.mesh", "res://.godot/imported/back_sceptre_gold.obj-d09ff1d422f7acbeee0558cf711eeca9.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

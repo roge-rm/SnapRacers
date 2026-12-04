@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b1vf3umd7fk5m"
+path="res://.godot/imported/back_staff_seated_gold.obj-64d160c41af2d6e51681f99e1da5bd1c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/back_staff_seated_gold.obj-64d160c41af2d6e51681f99e1da5bd1c.mesh"]
+
+source_file="res://characters/meshes/back_staff_seated_gold.obj"
+dest_files=["res://.godot/imported/back_staff_seated_gold.obj-64d160c41af2d6e51681f99e1da5bd1c.mesh", "res://.godot/imported/back_staff_seated_gold.obj-64d160c41af2d6e51681f99e1da5bd1c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
