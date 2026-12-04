@@ -48,7 +48,7 @@ func _ready() -> void:
 		if previous != current:
 			changed.append([id, previous.size(), current.size()])
 		count += 1
-	check(count == 56 and changed.is_empty(), "all 56 stock courses retain the same clash results %s" % [changed])
+	check(count == 96 and changed.is_empty(), "all 96 stock courses retain the same clash results %s" % [changed])
 	print("All %d banked clearance checks passed." % checks if failures == 0 else "%d banked clearance checks failed." % failures)
 	get_tree().quit(1 if failures else 0)
 
