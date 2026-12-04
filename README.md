@@ -69,7 +69,7 @@ Use the x86_64 AppImage. In Desktop Mode, download it, right-click it and turn o
 
 ## Racing
 
-Grand Prix has 24 cups of four races, with points and trophies. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses.
+Grand Prix has 24 cups of four races, with points and trophies, on two pages: Classic cups and World cups. Turn the page with the arrows by the title, a swipe or LB and RB. A third page has your own cups. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses.
 
 Single race is one race against the AI, time trial keeps your best times and practice lets you drive on your own for as long as you like.
 
@@ -304,7 +304,7 @@ In a browser you can join a server but not host or find games. Web players need 
 
 Change the graphics in Settings under Display. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
 
-The menus play the menu tune once, then shuffle through the 14 race tunes, fading between them and playing each one before any repeat. Moving between menus and editors keeps the current tune playing. The music was made in Acidulous.
+The menus play the menu tune once, then shuffle through the 24 race tunes, fading between them and playing each one before any repeat. A race plays its cup's tune first, then shuffles the same way. Moving between menus and editors keeps the current tune playing. The music was made in Acidulous.
 
 Each engine has its own sound. Tires squeal, surfaces rumble, bricks clatter and the wind gets louder as you speed up. Drifts have their own tire sound on asphalt, dirt and snow, and a whoosh when the turbo kicks in. Effects volume is in Settings.
 
