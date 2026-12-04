@@ -242,7 +242,7 @@ Part captions show their size. Hill side views share a 6 m height scale, and loo
 
 Pick a straight to edit its Length in metres. Offsets also have a signed Sideways distance. Type a value or use −/+ for 0.25 m steps. Everything after the piece moves with it, and Undo restores the previous dimensions.
 
-Close it up tries to join the road back to the start using pieces from the drawer. If it can't, the layout stays as it was. Adjust the final bends or straights and try again. The card in the corner says what's stopping the course being raced. Pick the ground, colours, trees and hills, then place landmarks like windmills, castles and lighthouses.
+Close it up tries to join the road back to the start using pieces from the drawer. If it can't, the layout stays as it was. Adjust the final bends or straights and try again. The card in the corner says what's stopping the course being raced. Pick the ground, colours, trees and hills, then place landmarks like windmills, castles and lighthouses. The Moon base, Lunar ridge and Crater rim themes have the Moon's low gravity, so jumps go further.
 
 Join ends previews one smooth connector between ground-level ends on flat ground. Use join adds it, or Cancel leaves the layout as it was. Ends that need a turn tighter than the road can carry need more room first.
 
