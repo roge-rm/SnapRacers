@@ -1132,6 +1132,15 @@ func _pillar(k: int, across: float) -> Array:
 	var z := snappedf(top.z, 0.25)
 	var ground := ground_at(x, z)
 	var high := top.y - ground
+	# On a banked bend the flat top's low corner can come up into the deck.
+	# It sinks at most halfway in, so it's lowered when it would go further.
+	var up := track.ups[k].normalized()
+	var deepest := -INF
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+		var at := Vector3(x + corner.x * PILLAR_SIZE * 0.5, top.y, z + corner.y * PILLAR_SIZE * 0.5)
+		deepest = maxf(deepest, (at - track.points[k]).dot(up))
+	if deepest > -DECK * 0.5:
+		high -= (deepest + DECK * 0.5) / up.y
 	if high < 1.0:
 		return []
 	var where := Transform3D(Basis.IDENTITY, Vector3(x, ground + high * 0.5, z))
