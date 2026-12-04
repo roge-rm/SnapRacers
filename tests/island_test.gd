@@ -5,7 +5,8 @@ extends SceneTree
 ## the road and any landmarks, the runoff is all sand with the sea just past
 ## it, the sea covers none of the land, and it all stays small enough for a
 ## phone. A home-made course that curls round on itself gets its sea right
-## too.
+## too. Painted grass and sand out at sea make islands of their own, and
+## a course with no painted land past its shore keeps the shore it had.
 ##
 ## Run it with:
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/island_test.gd
@@ -83,6 +84,7 @@ func _initialize() -> void:
 	check(slowest < 1000, "working the island out takes at most %d ms" % slowest)
 	_curled()
 	_lagoon()
+	_painted_islands()
 	# A hilly island eases down to just under the sea at the shore.
 	var data = JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of(Tracks.all()[0])))
 	data.theme = "island"
@@ -90,7 +92,7 @@ func _initialize() -> void:
 	var hilly := TrackPath.from_dict(data)
 	var terrain := Terrain.new(hilly, Scenery.REACH + 45.0)
 	var shore := Scenery.island_shore(hilly)
-	var level := Scenery.island_level(hilly, shore)
+	var level := Scenery.island_level(hilly, Scenery.island_shores(hilly))
 	var under := true
 	for i in range(0, shore.size(), 3):
 		var p := shore[i]
@@ -103,7 +105,7 @@ func _initialize() -> void:
 	var mapped := TrackPath.from_dict(mapped_data)
 	terrain = Terrain.new(mapped, Scenery.REACH + 45.0)
 	shore = Scenery.island_shore(mapped)
-	level = Scenery.island_level(mapped, shore)
+	level = Scenery.island_level(mapped, Scenery.island_shores(mapped))
 	under = true
 	var lowest := INF
 	for i in range(0, shore.size(), 3):
@@ -274,3 +276,114 @@ func _lagoon() -> void:
 			drawn.append(child.name)
 	check(drawn == ["Paint water", "Paint water edge"], "the lagoon is drawn as one mesh and its sandy edge another (%s)" % str(drawn))
 	scenery.free()
+
+
+## Painted grass and sand out at sea are islands: land with a beach and sea
+## round it, their squares kept, with the karts able to drive on them. Paint
+## too far out for the ground is left as sea, and courses with no painted land
+## past the shore have only the road's shore.
+func _painted_islands() -> void:
+	for id in Tracks.all():
+		var own := TrackPath.from_dict(JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of(id))))
+		if own.all_paint().is_empty():
+			var shores := Scenery.island_shores(own)
+			if shores.size() != 1 or shores[0] != Scenery.island_shore(own):
+				check(false, "%s: with no paint the shore is the road's alone" % id)
+	var data = JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of("peach_pit")))
+	data.theme = "island"
+	data.hills = 0.0
+	data.erase("ground")
+	data.erase("landmarks")
+	data.erase("paint")
+	var track := TrackPath.from_dict(data)
+	var bare := Scenery.island_shore(track)
+	# Two spots 70 m out from the road on the outside, a quarter lap apart.
+	var spots: Array[Vector2] = []
+	var k := 0
+	while spots.size() < 2 and k < track.points.size():
+		for side in [-1.0, 1.0]:
+			var p: Vector3 = track.points[k] + track.rights[k] * 70.0 * side
+			var spot := Vector2(p.x, p.z)
+			var clear := not Scenery.inside(bare, spot)
+			for q in track.points:
+				clear = clear and Vector2(q.x, q.z).distance_to(spot) > 60.0
+			if clear and spots.size() < 2:
+				spots.append(spot)
+				k += track.points.size() / 4
+				break
+		k += 1
+	check(spots.size() == 2, "found two spots out at sea for islands")
+	if spots.size() < 2:
+		return
+	var areas := PaintedAreas.new()
+	for n in 2:
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				areas.set_square(PaintedAreas.square_at(spots[n].x, spots[n].y) + Vector2i(dx, dz), ["grass", "sand"][n])
+	# And grass far out past the ground, which stays sea.
+	var far := track.points[0] + track.rights[0] * 600.0
+	areas.set_square(PaintedAreas.square_at(far.x, far.z), "grass")
+	data.paint = areas.to_dict()
+	track = TrackPath.from_dict(data)
+	var shores := Scenery.island_shores(track)
+	check(shores.size() == 3 and shores[0] == bare, "a grass and a sand island make two shores of their own (%d shores)" % shores.size())
+	check(var_to_str(shores) == var_to_str(Scenery._work_out_shores(track)), "the islands come out the same every time")
+	for n in 2:
+		var on := false
+		for shore in shores:
+			on = on or Scenery.inside(shore, spots[n])
+		check(on, "the %s island is land" % ["grass", "sand"][n])
+	# The sea covers the square round them all once, less the islands.
+	var box := Rect2(shores[0][0], Vector2.ZERO)
+	for shore in shores:
+		for p in shore:
+			box = box.expand(p)
+	var far_box := box.grow(Scenery.SEA_OUT)
+	var sea := Scenery._sea_round(far_box, shores)
+	var area := 0.0
+	for i in range(0, sea.size(), 3):
+		area += absf((sea[i + 1] - sea[i]).cross(sea[i + 2] - sea[i])) * 0.5
+	var whole := far_box.get_area()
+	for shore in shores:
+		whole -= absf(Scenery._area(shore))
+	check(absf(area - whole) < whole * 0.001, "the sea round the islands has no gaps or overlaps (%.0f of %.0f m²)" % [area, whole])
+	var kept := Scenery.paint_of(track)
+	check(kept.count() == 18, "the islands keep their 18 squares and the one far out goes (kept %d)" % kept.count())
+	var scenery := Scenery.new(track, track.theme)
+	scenery._ready()
+	for n in 2:
+		var centre := PaintedAreas.middle_of(PaintedAreas.square_at(spots[n].x, spots[n].y))
+		var middle := Vector3(centre.x, 0.3, centre.y)
+		check(is_nan(scenery.water.level_at(middle)), "you can drive on the %s island" % ["grass", "sand"][n])
+		# The paint reaches 12 m out from the middle and the coast COAST past
+		# that, so 20 m out on the side away from the road is its beach and
+		# 40 m out is sea.
+		var nearest := Vector3(INF, 0.0, 0.0)
+		for q in track.points:
+			if Vector2(q.x, q.z).distance_to(centre) < Vector2(nearest.x, nearest.z).distance_to(centre):
+				nearest = q
+		var away := Vector3(centre.x - nearest.x, 0.0, centre.y - nearest.z).normalized()
+		check(is_nan(scenery.water.level_at(middle + away * 20.0)), "and on the beach round it")
+		check(not is_nan(scenery.water.level_at(middle + away * 40.0)), "with the sea round it")
+	check(not is_nan(scenery.water.level_at(Vector3(far.x, 0.3, far.z))), "paint too far out stays sea")
+	var drawn: Array[String] = []
+	for child in scenery.get_children():
+		if child is MultiMeshInstance3D and child.name.begins_with("Paint"):
+			drawn.append(child.name)
+	check("Paint grass" in drawn and "Paint sand" in drawn, "the grass and sand are drawn (%s)" % str(drawn))
+	scenery.free()
+	# On hills the island comes up out of the sea.
+	data.hills = 16.0
+	track = TrackPath.from_dict(data)
+	shores = Scenery.island_shores(track)
+	var terrain := Terrain.new(track, Scenery.REACH + 45.0)
+	var level := Scenery.island_level(track, shores)
+	var up := true
+	var under := true
+	for n in 2:
+		up = up and terrain.height_at(spots[n].x, spots[n].y) > level + 0.05
+	for shore in shores:
+		for i in range(0, shore.size(), 3):
+			under = under and terrain.height_at(shore[i].x, shore[i].y) < level + 0.05
+	check(up and under, "on hills the islands stand out of the sea and go under it at their shores")
+	terrain.free()

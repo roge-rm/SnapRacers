@@ -36,11 +36,13 @@ const MOST_SPAN := 4096
 ## a wheel on it is on (for its smoke and sound) and its grip and drag off the
 ## road, as multiples of plain road like TrackPath.OFFROAD. Mud, gravel and
 ## sand slow you more than grass (drag 8) and ice keeps your speed with very
-## little grip.
+## little grip. Grass grips like grass beside the road (TrackPath.OFFROAD)
+## and is drawn in the theme's own green (see Scenery.paint_colours()).
 const TYPES := {
 	"water": {"name": "Water", "colour": Color("#2f7fb5"), "edge": Color("#d8c88f"), "surface": "water", "effect": "sink", "offroad": ""},
 	"lava": {"name": "Lava", "colour": Color("#e8561a"), "edge": Color("#2a2220"), "surface": "glow", "effect": "burn", "offroad": ""},
 	"slime": {"name": "Slime", "colour": Color("#7fd23a"), "edge": Color("#3d6b22"), "surface": "glow", "effect": "burn", "offroad": ""},
+	"grass": {"name": "Grass", "colour": Color("#4b9f4a"), "edge": Color("#5aa858"), "surface": "plain", "effect": "", "offroad": "grass", "grip": 0.45, "drag": 8.0},
 	"mud": {"name": "Mud", "colour": Color("#6b4a2e"), "edge": Color("#8a6a45"), "surface": "plain", "effect": "", "offroad": "mud", "grip": 0.42, "drag": 21.0},
 	"ash": {"name": "Ash", "colour": Color("#4d4846"), "edge": Color("#625c58"), "surface": "plain", "effect": "", "offroad": "ash", "grip": 0.45, "drag": 12.0},
 	"gravel": {"name": "Gravel", "colour": Color("#9a9690"), "edge": Color("#b3afa8"), "surface": "plain", "effect": "", "offroad": "gravel", "grip": 0.45, "drag": 12.0},

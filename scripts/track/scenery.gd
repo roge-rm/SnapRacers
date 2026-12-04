@@ -78,6 +78,17 @@ const ISLAND_BEACH := 10.0
 const ISLAND_WET := 6.0
 const ISLAND_FILL := 50.0
 const ISLAND_RAMP := 24.0
+## Painted grass, sand, mud, gravel and ash count as land on an island, so
+## painting them out at sea makes islands of their own (see island_shores()).
+## Their coast is COAST past the squares, the beach and a little ground, with
+## bays narrower than twice COAST_FILL filled in and a wobble of up to
+## COAST_WOBBLE either way so it doesn't follow the squares.
+const LAND_PAINT := ["grass", "sand", "mud", "gravel", "ash"]
+const COAST := ISLAND_BEACH + 4.0
+const COAST_FILL := 12.0
+const COAST_WOBBLE := 2.5
+## With painted islands the sea near the land is cut in squares this wide.
+const SEA_TILE := 64.0
 ## An island's grass patches start PATCH_RINGS rings in from the beach, one
 ## every PATCH_CELL metres, with as much grass as there can be past the last.
 const PATCH_CELL := 8.0
@@ -103,10 +114,11 @@ const GLOW_LIGHT := {"lava": Color("#ff7a2e"), "slime": Color("#9cf060")}
 const PAINT_STEP := 2.0
 ## The pattern on each painted type and on its edge band (see "grain" in
 ## BrickShaders.BLOCK): 1 mud, 2 gravel, 3 sand, 4 ice, 5 crust, 6 lava,
-## 7 slime. Water has the sea's own surface.
+## 7 slime, 8 grass. Water has the sea's own surface.
 const PAINT_GRAIN := {
 	"water": [0, 3], "lava": [6, 5], "slime": [7, 5],
 	"mud": [1, 1], "gravel": [2, 2], "ash": [2, 2], "sand": [3, 3], "ice": [4, 4],
+	"grass": [8, 8],
 }
 
 ## Each theme: ground colour, curb and wall colours, the sky, its landmarks
@@ -693,10 +705,12 @@ var _placed: Array = [] # [position, radius], and how far down it reaches for sk
 ## shore out to sea.
 var _sea := Rect2()
 var _out := Vector2.ZERO
-## On an island, the shore seen from above, which cells of the distance map
-## are dry land a little inside it where things can stand, and how high the
+## On an island, the shore seen from above, then the shore of each island
+## painted out at sea (see island_shores()), which cells of the distance map
+## are dry land a little inside them where things can stand, and how high the
 ## sea is.
 var _shore := PackedVector2Array()
+var _shores: Array[PackedVector2Array] = []
 var _dry := PackedByteArray()
 var _sea_level := 0.0
 ## Only the sea and beach, for the track editor.
@@ -725,6 +739,11 @@ var _floating := false
 ## can go when the race does, and its map (see grass_patches()).
 static var _patches_of: WeakRef
 static var _patch_map: ImageTexture
+## The last course island_shores() worked out, the paint it had then and its
+## shores, as the scenery, the ground and the painted squares all ask.
+static var _shores_of: WeakRef
+static var _shores_paint := 0
+static var _shores_were: Array[PackedVector2Array] = []
 static var _patch_area := Color()
 
 
@@ -756,11 +775,12 @@ func _ready() -> void:
 	if theme.get("sea", false):
 		_plan_sea()
 	if theme.get("island", false):
-		_shore = island_shore(track)
-		var dry := largest(Geometry2D.offset_polygon(_shore, -ISLAND_BEACH * 0.5))
-		_dry = inside_grid(dry, _origin + Vector2.ONE * CELL * 0.5, _cols, _rows, CELL)
-		_sea_level = island_level(track, _shore)
-		water.set_island(_shore, _sea_level + 0.05)
+		_shores = island_shores(track)
+		if not _shores.is_empty():
+			_shore = _shores[0]
+		_dry = inside_all(shrunk(_shores, ISLAND_BEACH * 0.5), _origin + Vector2.ONE * CELL * 0.5, _cols, _rows, CELL)
+		_sea_level = island_level(track, _shores)
+		water.set_island(_shores, _sea_level + 0.05)
 	# Painted water and lava are deep water, at the level the hills give
 	# each pool (see Terrain), and nothing else stands on painted ground.
 	if not _floating:
@@ -1500,6 +1520,130 @@ static func island_shore(path: TrackPath) -> PackedVector2Array:
 	return largest(Geometry2D.offset_polygon(shore, -ISLAND_FILL, Geometry2D.JOIN_ROUND))
 
 
+## Every shore of an island course: island_shore() first, with any painted
+## land that reaches past it joined on, then each island of painted land out
+## at sea. Just island_shore() if no painted land reaches past it, and empty
+## if there's no road.
+static func island_shores(path: TrackPath) -> Array[PackedVector2Array]:
+	var painted := hash(path.all_paint().to_dict())
+	if _shores_of != null and _shores_of.get_ref() == path and _shores_paint == painted:
+		return _shores_were.duplicate()
+	var shores := _work_out_shores(path)
+	_shores_of = weakref(path)
+	_shores_paint = painted
+	_shores_were = shores.duplicate()
+	return shores
+
+
+static func _work_out_shores(path: TrackPath) -> Array[PackedVector2Array]:
+	var shores: Array[PackedVector2Array] = []
+	var main := island_shore(path)
+	if main.is_empty():
+		return shores
+	var apart: Array[PackedVector2Array] = []
+	var joined := false
+	for patch in _land_patches(path):
+		# Painted land well inside the shore changes nothing.
+		if Geometry2D.clip_polygons(patch, main).is_empty():
+			continue
+		apart.append(patch)
+	# Join on each patch that touches the shore, until none do. Filling in
+	# the shore's new bays can bring it up to another patch.
+	var more := true
+	while more:
+		more = false
+		for k in range(apart.size() - 1, -1, -1):
+			if not Geometry2D.intersect_polygons(apart[k], main).is_empty():
+				main = largest(Geometry2D.merge_polygons(main, apart[k]))
+				apart.remove_at(k)
+				joined = true
+				more = true
+		if more:
+			main = largest(Geometry2D.offset_polygon(main, COAST_FILL, Geometry2D.JOIN_ROUND))
+			main = largest(Geometry2D.offset_polygon(main, -COAST_FILL, Geometry2D.JOIN_ROUND))
+	shores.append(main)
+	shores.append_array(apart)
+	return shores
+
+
+## The outlines of a course's painted land (see LAND_PAINT), each grown out
+## by COAST, rounded and wobbled into a natural looking coast. Only squares
+## the ground under the course reaches far enough past count, as there's no
+## ground further out. In the order of their first square, row by row.
+static func _land_patches(path: TrackPath) -> Array[PackedVector2Array]:
+	var patches: Array[PackedVector2Array] = []
+	var paint := path.all_paint()
+	if paint.is_empty() or path.points.is_empty():
+		return patches
+	var ground := Rect2(Vector2(path.points[0].x, path.points[0].z), Vector2.ZERO)
+	for p in path.points:
+		ground = ground.expand(Vector2(p.x, p.z))
+	ground = ground.grow(REACH + 45.0 - COAST - COAST_WOBBLE)
+	# Each row of land squares as one box, grown round, then joined up.
+	for run: Array in paint.to_dict().runs:
+		if not run[3] in LAND_PAINT:
+			continue
+		var low := Vector2(run[1], run[0]) * PaintedAreas.CELL
+		var box := Rect2(low, Vector2(run[2], 1) * PaintedAreas.CELL).intersection(ground)
+		if box.size.x <= 0.0 or box.size.y <= 0.0:
+			continue
+		var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+		var piece := largest(Geometry2D.offset_polygon(corners, COAST, Geometry2D.JOIN_ROUND))
+		for k in range(patches.size() - 1, -1, -1):
+			if not Geometry2D.intersect_polygons(patches[k], piece).is_empty():
+				piece = largest(Geometry2D.merge_polygons(patches[k], piece))
+				patches.remove_at(k)
+		patches.append(piece)
+	for k in patches.size():
+		var patch := largest(Geometry2D.offset_polygon(patches[k], COAST_FILL, Geometry2D.JOIN_ROUND))
+		patch = largest(Geometry2D.offset_polygon(patch, -COAST_FILL, Geometry2D.JOIN_ROUND))
+		patches[k] = _wobbled(patch)
+	return patches
+
+
+## A coast with points every few metres, each moved in or out by up to
+## COAST_WOBBLE in smooth waves that go by where it is, so the same coast
+## always wobbles the same way.
+static func _wobbled(coast: PackedVector2Array) -> PackedVector2Array:
+	if coast.size() < 3:
+		return coast
+	var even := PackedVector2Array()
+	for i in coast.size():
+		var a := coast[i]
+		var b := coast[(i + 1) % coast.size()]
+		var steps := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for n in steps:
+			even.append(a.lerp(b, float(n) / steps))
+	var outward := signf(_area(even))
+	var moved := PackedVector2Array()
+	moved.resize(even.size())
+	for i in even.size():
+		var p := even[i]
+		var along := (even[(i + 1) % even.size()] - even[i - 1]).normalized()
+		var out := Vector2(along.y, -along.x) * outward
+		var wave := 0.6 * sin(p.x * 0.09 + 1.3 * sin(p.y * 0.05)) + 0.4 * sin(p.y * 0.13 - 0.7 * sin(p.x * 0.07) + 1.1)
+		moved[i] = p + out * wave * COAST_WOBBLE
+	# Clipper tidies up any corner the wobble folded over.
+	return largest(Geometry2D.merge_polygons(moved, PackedVector2Array()))
+
+
+## Each of some outlines grown in by `by`, the biggest piece of each, leaving
+## out any that vanish.
+static func shrunk(shores: Array[PackedVector2Array], by: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for shore in shores:
+		var inner := largest(Geometry2D.offset_polygon(shore, -by))
+		if not inner.is_empty():
+			out.append(inner)
+	return out
+
+
+## Which points of a grid are inside any of some outlines that don't
+## overlap (see inside_grid()).
+static func inside_all(polygons: Array[PackedVector2Array], origin: Vector2, cols: int, rows: int, cell: float) -> PackedByteArray:
+	return inside_grid(polygons, origin, cols, rows, cell)
+
+
 ## Gives an island's ground its patches of grass (see "grass" in THEMES):
 ## none on the sand by the shore, then more and more of them further in.
 ## Which spots are how far in is a small map, worked out once per course.
@@ -1510,12 +1654,13 @@ static func grass_patches(material: ShaderMaterial, path: TrackPath) -> void:
 	if _patches_of == null or _patches_of.get_ref() != path:
 		_patches_of = weakref(path)
 		_patch_map = null
-		var shore := island_shore(path)
-		if shore.is_empty():
+		var shores := island_shores(path)
+		if shores.is_empty():
 			return
-		var box := Rect2(shore[0], Vector2.ZERO)
-		for p in shore:
-			box = box.expand(p)
+		var box := Rect2(shores[0][0], Vector2.ZERO)
+		for shore in shores:
+			for p in shore:
+				box = box.expand(p)
 		box = box.grow(PATCH_CELL)
 		var cols := int(box.size.x / PATCH_CELL) + 1
 		var rows := int(box.size.y / PATCH_CELL) + 1
@@ -1523,10 +1668,10 @@ static func grass_patches(material: ShaderMaterial, path: TrackPath) -> void:
 		amount.resize(cols * rows)
 		amount.fill(0.0)
 		for j in PATCH_RINGS:
-			var ring := largest(Geometry2D.offset_polygon(shore, -(ISLAND_BEACH + 4.0 + j * PATCH_CELL)))
+			var ring := shrunk(shores, ISLAND_BEACH + 4.0 + j * PATCH_CELL)
 			if ring.is_empty():
 				break
-			var inside := inside_grid(ring, box.position, cols, rows, PATCH_CELL)
+			var inside := inside_all(ring, box.position, cols, rows, PATCH_CELL)
 			for i in inside.size():
 				amount[i] += inside[i] / float(PATCH_RINGS)
 		var image := Image.create_empty(cols, rows, false, Image.FORMAT_L8)
@@ -1545,14 +1690,15 @@ static func grass_patches(material: ShaderMaterial, path: TrackPath) -> void:
 	material.set_shader_parameter("patch_area", _patch_area)
 
 
-## How high the sea is round an island: as low as the hills get along the
-## shore, so it never floods the land.
-static func island_level(path: TrackPath, shore: PackedVector2Array) -> float:
-	if not path.has_relief() or shore.is_empty():
+## How high the sea is round an island: as low as the hills get along its
+## shores, so it never floods the land.
+static func island_level(path: TrackPath, shores: Array[PackedVector2Array]) -> float:
+	if not path.has_relief() or shores.is_empty() or shores[0].is_empty():
 		return 0.0
 	var level := INF
-	for p in shore:
-		level = minf(level, path.ground_height(p.x, p.y))
+	for shore in shores:
+		for p in shore:
+			level = minf(level, path.ground_height(p.x, p.y))
 	return level
 
 
@@ -1571,7 +1717,8 @@ static func inside(polygon: PackedVector2Array, point: Vector2) -> bool:
 ## Which points of a grid are inside a polygon, 1 for in and 0 for out, as
 ## rows of `cols`. Point (x, y) is at origin + (x, y) * cell. Each row is
 ## filled between the edges crossing it.
-static func inside_grid(polygon: PackedVector2Array, origin: Vector2, cols: int, rows: int, cell: float) -> PackedByteArray:
+## `polygon` can also be an array of outlines that don't overlap.
+static func inside_grid(polygon: Variant, origin: Vector2, cols: int, rows: int, cell: float) -> PackedByteArray:
 	var grid := PackedByteArray()
 	grid.resize(cols * rows)
 	grid.fill(0)
@@ -1579,17 +1726,18 @@ static func inside_grid(polygon: PackedVector2Array, origin: Vector2, cols: int,
 	crossings.resize(rows)
 	for y in rows:
 		crossings[y] = []
-	for i in polygon.size():
-		var a := polygon[i]
-		var b := polygon[(i + 1) % polygon.size()]
-		if a.y == b.y:
-			continue
-		# The rows this edge crosses, counting its lower end and not its upper.
-		var first := maxi(0, ceili((minf(a.y, b.y) - origin.y) / cell))
-		var last := mini(rows - 1, ceili((maxf(a.y, b.y) - origin.y) / cell) - 1)
-		for y in range(first, last + 1):
-			var z := origin.y + y * cell
-			crossings[y].append(a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x))
+	for outline: PackedVector2Array in (polygon if polygon is Array else [polygon]):
+		for i in outline.size():
+			var a := outline[i]
+			var b := outline[(i + 1) % outline.size()]
+			if a.y == b.y:
+				continue
+			# The rows this edge crosses, counting its lower end and not its upper.
+			var first := maxi(0, ceili((minf(a.y, b.y) - origin.y) / cell))
+			var last := mini(rows - 1, ceili((maxf(a.y, b.y) - origin.y) / cell) - 1)
+			for y in range(first, last + 1):
+				var z := origin.y + y * cell
+				crossings[y].append(a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x))
 	for y in rows:
 		var xs: Array = crossings[y]
 		xs.sort()
@@ -1757,23 +1905,58 @@ func _build_island() -> void:
 	var level := _sea_level
 	var centre := Vector2(track.points[0].x, track.points[0].z)
 	var box := Rect2(_shore[0], Vector2.ZERO)
-	for p in _shore:
-		box = box.expand(p)
+	for shore in _shores:
+		for p in shore:
+			box = box.expand(p)
 	var far := box.grow(SEA_OUT)
 	var sea_outline := PackedVector2Array([far.position, Vector2(far.end.x, far.position.y), far.end, Vector2(far.position.x, far.end.y)])
-	_flat_draw(_flat_mesh(_ring_triangles(sea_outline, _shore, centre), level + 0.05), Color("#1e6fb5"), SceneryKit.WATER)
+	var sea := _ring_triangles(sea_outline, _shore, centre) if _shores.size() == 1 else _sea_round(far, _shores)
 	var inland := largest(Geometry2D.offset_polygon(_shore, -ISLAND_BEACH, Geometry2D.JOIN_ROUND))
-	if not inland.is_empty():
-		_flat_draw(_flat_mesh(_ring_triangles(_shore, inland, centre), level + 0.04), Color(theme.get("beach_colour", Props.TAN.to_html())), SceneryKit.SMOOTH)
-	# Waves breaking just off the sand, one every so often round the shore.
-	# Clipper turns the shore the same way every time, so which side is out
-	# comes from which way round it goes.
-	var outward := signf(_area(_shore))
+	var beach := _ring_triangles(_shore, inland, centre) if not inland.is_empty() else PackedVector2Array()
+	# Islands of painted land out at sea: holes in the sea, each with a beach
+	# round it, all sand if it's small.
+	for k in range(1, _shores.size()):
+		var inner := largest(Geometry2D.offset_polygon(_shores[k], -ISLAND_BEACH, Geometry2D.JOIN_ROUND))
+		if inner.is_empty():
+			beach.append_array(_triangles_of(_shores[k]))
+		else:
+			var middle := Rect2(inner[0], Vector2.ZERO)
+			for p in inner:
+				middle = middle.expand(p)
+			beach.append_array(_ring_triangles(_shores[k], inner, middle.get_center()))
+	_flat_draw(_flat_mesh(sea, level + 0.05), Color("#1e6fb5"), SceneryKit.WATER)
+	if not beach.is_empty():
+		_flat_draw(_flat_mesh(beach, level + 0.04), Color(theme.get("beach_colour", Props.TAN.to_html())), SceneryKit.SMOOTH)
+	_waves(_shore, level)
+	# Boats out on the water, clear of the land.
+	var tries := 0
+	var boats := 0
+	while boats < 7 and tries < 60:
+		tries += 1
+		var from := _shore[_rng.randi() % _shore.size()]
+		var away := (from - box.get_center()).normalized()
+		var spot := from + away * _rng.randf_range(40.0, 260.0)
+		var clear := true
+		for check in [spot, spot + Vector2(8, 0), spot - Vector2(8, 0), spot + Vector2(0, 8), spot - Vector2(0, 8)]:
+			for shore in _shores:
+				clear = clear and not inside(shore, check)
+		if clear:
+			_boat(Vector3(spot.x, level, spot.y), _rng.randf() * TAU)
+			boats += 1
+	for k in range(1, _shores.size()):
+		_waves(_shores[k], level)
+
+
+## Waves breaking just off the sand, one every so often round a shore.
+## Clipper turns the shore the same way every time, so which side is out
+## comes from which way round it goes.
+func _waves(shore: PackedVector2Array, level: float) -> void:
+	var outward := signf(_area(shore))
 	var next := 0.0
 	var gone := 0.0
-	for i in _shore.size():
-		var a := _shore[i]
-		var b := _shore[(i + 1) % _shore.size()]
+	for i in shore.size():
+		var a := shore[i]
+		var b := shore[(i + 1) % shore.size()]
 		var length := a.distance_to(b)
 		while next < gone + length:
 			var along := (b - a) / maxf(length, 0.001)
@@ -1785,20 +1968,90 @@ func _build_island() -> void:
 			_kit.turned_box(Vector3(spot.x, level + 0.14, spot.y), size, turn, Props.WHITE, SceneryKit.SMOOTH)
 			next += _rng.randf_range(14.0, 22.0)
 		gone += length
-	# Boats out on the water, clear of the land.
-	var tries := 0
-	var boats := 0
-	while boats < 7 and tries < 60:
-		tries += 1
-		var from := _shore[_rng.randi() % _shore.size()]
-		var away := (from - box.get_center()).normalized()
-		var spot := from + away * _rng.randf_range(40.0, 260.0)
-		var clear := true
-		for check in [spot, spot + Vector2(8, 0), spot - Vector2(8, 0), spot + Vector2(0, 8), spot - Vector2(0, 8)]:
-			clear = clear and not inside(_shore, check)
-		if clear:
-			_boat(Vector3(spot.x, level, spot.y), _rng.randf() * TAU)
-			boats += 1
+
+
+## Triangles covering `far` less some islands that don't overlap. Round the
+## islands it's cut in SEA_TILE squares, each less the islands that reach
+## it, so no piece is ever big.
+static func _sea_round(far: Rect2, shores: Array[PackedVector2Array]) -> PackedVector2Array:
+	var outline := PackedVector2Array([far.position, Vector2(far.end.x, far.position.y), far.end, Vector2(far.position.x, far.end.y)])
+	var outline_way := Geometry2D.is_polygon_clockwise(largest(Geometry2D.intersect_polygons(outline, outline)))
+	var boxes: Array[Rect2] = []
+	var land := Rect2(shores[0][0], Vector2.ZERO)
+	for shore in shores:
+		var box := Rect2(shore[0], Vector2.ZERO)
+		for p in shore:
+			box = box.expand(p)
+		boxes.append(box)
+		land = land.merge(box)
+	land = land.grow(1.0)
+	var out := PackedVector2Array()
+	# The open sea round the tiles, in four strips.
+	for strip in [Rect2(far.position, Vector2(far.size.x, land.position.y - far.position.y)), Rect2(Vector2(far.position.x, land.end.y), Vector2(far.size.x, far.end.y - land.end.y)), Rect2(Vector2(far.position.x, land.position.y), Vector2(land.position.x - far.position.x, land.size.y)), Rect2(Vector2(land.end.x, land.position.y), Vector2(far.end.x - land.end.x, land.size.y))]:
+		out.append_array(_rect_triangles(strip))
+	var cols := ceili(land.size.x / SEA_TILE)
+	var rows := ceili(land.size.y / SEA_TILE)
+	for z in rows:
+		for x in cols:
+			var tile := Rect2(land.position + Vector2(x, z) * SEA_TILE, Vector2.ONE * SEA_TILE).intersection(land)
+			var pieces: Array[PackedVector2Array] = [PackedVector2Array([tile.position, Vector2(tile.end.x, tile.position.y), tile.end, Vector2(tile.position.x, tile.end.y)])]
+			var cut := false
+			for k in shores.size():
+				if not boxes[k].intersects(tile):
+					continue
+				cut = true
+				var left: Array[PackedVector2Array] = []
+				for piece in pieces:
+					left.append_array(_cut_out(piece, shores[k], outline_way))
+				pieces = left
+			if not cut:
+				out.append_array(_rect_triangles(tile))
+				continue
+			for piece in pieces:
+				out.append_array(_triangles_of(piece))
+	return out
+
+
+## Two triangles covering a box.
+static func _rect_triangles(box: Rect2) -> PackedVector2Array:
+	var a := box.position
+	var b := Vector2(box.end.x, box.position.y)
+	var c := box.end
+	var d := Vector2(box.position.x, box.end.y)
+	return PackedVector2Array([a, b, c, a, c, d])
+
+
+## The pieces of `piece`, which has no hole, left once `hole` is cut out of
+## it, none with a hole: one that would have is cut in two across it first,
+## like _less_hole().
+static func _cut_out(piece: PackedVector2Array, hole: PackedVector2Array, outline_way: bool, depth := 0) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var parts := Geometry2D.clip_polygons(piece, hole)
+	var holes := parts.filter(func(part): return Geometry2D.is_polygon_clockwise(part) != outline_way)
+	if holes.is_empty() or depth >= 8:
+		for part in parts:
+			if Geometry2D.is_polygon_clockwise(part) == outline_way:
+				out.append(part)
+		return out
+	var inner := Rect2(holes[0][0], Vector2.ZERO)
+	for p in holes[0]:
+		inner = inner.expand(p)
+	var box := Rect2(piece[0], Vector2.ZERO)
+	for p in piece:
+		box = box.expand(p)
+	box = box.grow(1.0)
+	var middle := inner.get_center()
+	var halves: Array[Rect2] = []
+	if inner.size.x > inner.size.y:
+		halves = [Rect2(box.position, Vector2(middle.x - box.position.x, box.size.y)), Rect2(Vector2(middle.x, box.position.y), Vector2(box.end.x - middle.x, box.size.y))]
+	else:
+		halves = [Rect2(box.position, Vector2(box.size.x, middle.y - box.position.y)), Rect2(Vector2(box.position.x, middle.y), Vector2(box.size.x, box.end.y - middle.y))]
+	for half in halves:
+		var cut := PackedVector2Array([half.position, Vector2(half.end.x, half.position.y), half.end, Vector2(half.position.x, half.end.y)])
+		for bit in Geometry2D.intersect_polygons(cut, piece):
+			if Geometry2D.is_polygon_clockwise(bit) == outline_way:
+				out.append_array(_cut_out(bit, hole, outline_way, depth + 1))
+	return out
 
 
 # Painted ground.
@@ -1809,18 +2062,19 @@ static func paint_of(path: TrackPath) -> PaintedAreas:
 	var all := path.all_paint()
 	if all.is_empty() or not theme_named(path.theme).get("island", false):
 		return all
-	var shore := island_shore(path)
+	var shores := island_shores(path)
 	var kept := PaintedAreas.new()
-	if shore.is_empty():
+	if shores.is_empty():
 		return kept
-	# The grid only covers the island, so its size goes by the course.
-	var reach := Rect2(shore[0], Vector2.ZERO)
-	for p in shore:
-		reach = reach.expand(p)
+	# The grid only covers the islands, so its size goes by the course.
+	var reach := Rect2(shores[0][0], Vector2.ZERO)
+	for shore in shores:
+		for p in shore:
+			reach = reach.expand(p)
 	var lo := PaintedAreas.square_at(reach.position.x, reach.position.y)
 	var hi := PaintedAreas.square_at(reach.end.x, reach.end.y)
 	var cols := hi.x - lo.x + 1
-	var land := inside_grid(shore, PaintedAreas.middle_of(lo), cols, hi.y - lo.y + 1, PaintedAreas.CELL)
+	var land := inside_all(shores, PaintedAreas.middle_of(lo), cols, hi.y - lo.y + 1, PaintedAreas.CELL)
 	for square: Vector2i in all.squares:
 		if square.x < lo.x or square.y < lo.y or square.x > hi.x or square.y > hi.y:
 			continue
@@ -1972,12 +2226,27 @@ func _build_paint() -> void:
 					from = xs[k + 1]
 		var grain: Array = PAINT_GRAIN[type]
 		var surface := SceneryKit.WATER if info.surface == "water" else SceneryKit.GROUND
+		var colours := paint_colours(type, theme)
 		var mesh := _paint_mesh(middle, pool)
 		if mesh != null:
-			_flat_draw(mesh, info.colour, surface, grain[0]).name = "Paint %s" % type
+			_flat_draw(mesh, colours[0], surface, grain[0]).name = "Paint %s" % type
 		mesh = _paint_mesh(band, false)
 		if mesh != null:
-			_flat_draw(mesh, info.edge, SceneryKit.GROUND, grain[1]).name = "Paint %s edge" % type
+			_flat_draw(mesh, colours[1], SceneryKit.GROUND, grain[1]).name = "Paint %s edge" % type
+
+
+## A painted type's colour and its edge's on a theme. Grass is the theme's
+## own: its island grass, or its ground where that's grass.
+static func paint_colours(type: String, looks: Dictionary) -> Array[Color]:
+	var info: Dictionary = PaintedAreas.TYPES[type]
+	if type != "grass":
+		return [info.colour, info.edge]
+	var green: Color = info.colour
+	if looks.has("grass"):
+		green = Color(looks.grass)
+	elif looks.get("floor", "grass") == "grass" and not looks.get("indoor", false) and looks.has("ground"):
+		green = Color(looks.ground)
+	return [green, green.lightened(0.08)]
 
 
 ## Each lake and river: a flat lake and a ribbon of river at their surface

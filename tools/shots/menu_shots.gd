@@ -239,6 +239,17 @@ func _screens(only: Array) -> void:
 		await frames(40)
 		await save(pair[0])
 		GrandPrix._cups = was
+	# The cup maker scrolled down to the last rows of trophies.
+	if want.call("cup_builder_trophies"):
+		Game.show_cup_builder("")
+		await ready_pictures()
+		await frames(60)
+		var builder: CupBuilder = host.get_child(-1)
+		var last: Control = builder._trophies.get_child(-1)
+		for node in builder.find_children("*", "ScrollContainer", true, false):
+			node.scroll_vertical += roundi(last.global_position.y + last.size.y - node.global_position.y - node.size.y) + 16
+		await frames(10)
+		await save("cup_builder_trophies")
 	if want.call("settings"):
 		Game.show_settings()
 		await frames(10)
