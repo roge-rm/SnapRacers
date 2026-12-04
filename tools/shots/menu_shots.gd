@@ -1,7 +1,8 @@
 extends Node
 
 ## Retakes the main menu and the README's builder and kart-picker screens at
-## 1280 x 720, or at SHOT_SIZE=2340x1080 when set.
+## 1280 x 720, or at SHOT_SIZE=1920x886 when set. The window can't be bigger
+## than the screen, so pick a size that fits it.
 ## Run with a separate XDG_DATA_HOME so editor autosaves stay in that profile:
 ##   xvfb-run -a -s '-screen 0 1280x720x24' tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . --fixed-fps 60 --disable-render-loop res://tools/shots/menu_shots.tscn
 ## With `-- screens FOLDER WIDTH HEIGHT` it shoots every menu and popup
@@ -21,11 +22,14 @@ func _ready() -> void:
 		_size = Vector2i(int(args[2]), int(args[3]))
 		await _screens(args.slice(4))
 		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	if OS.has_environment("SHOT_SIZE"):
 		var n := OS.get_environment("SHOT_SIZE").split("x")
 		_size = Vector2i(int(n[0]), int(n[1]))
-	DisplayServer.window_set_size(_size)
+	# The window ignores a new size until it has been shown.
+	get_window().mode = Window.MODE_WINDOWED
+	await frames(5)
+	get_window().size = _size
+	await frames(5)
 	DirAccess.make_dir_recursive_absolute(OUT)
 	host = Node.new()
 	add_child(host)

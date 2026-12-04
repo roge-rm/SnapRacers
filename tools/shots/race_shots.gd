@@ -4,7 +4,8 @@ extends Node
 ## weather and at the time of day asked for. It needs a screen, and saves in
 ## build/shots.
 ##   DISPLAY=:0 tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . res://tools/shots/race_shots.tscn -- peach_pit rain night [name] [seconds ...]
-## SHOT_SIZE=2340x1080 takes them at that size instead of 1280 x 720.
+## SHOT_SIZE=1920x886 takes them at that size instead of 1280 x 720. The
+## window can't be bigger than the screen, so pick a size that fits it.
 
 const OUT := "res://build/shots"
 ## When to take them, in seconds of race time.
@@ -19,8 +20,13 @@ func _ready() -> void:
 	var weather: String = args[1] if args.size() > 1 else "rain"
 	var time: String = args[2] if args.size() > 2 else "night"
 	var name: String = args[3] if args.size() > 3 else "%s_%s_%s" % [course.get_file().get_basename(), weather, time]
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_size(_size())
+	# The window ignores a new size until it has been shown.
+	get_window().mode = Window.MODE_WINDOWED
+	for i in 5:
+		await get_tree().process_frame
+	get_window().size = _size()
+	for i in 5:
+		await get_tree().process_frame
 	seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1)
 	host = Node.new()
 	add_child(host)
@@ -38,7 +44,14 @@ func _ready() -> void:
 	Game.settings.set_value("race", "split", split)
 	if OS.has_environment("KART2"):
 		Game.settings.set_value("race", "player_two", OS.get_environment("KART2"))
-	Game.settings.set_value("controls", "player_1", "buttons")
+	# STEERING=stick shows the steering stick instead of the left and right
+	# buttons, and STEERING2 does the same for player 2.
+	var steering := OS.get_environment("STEERING") if OS.has_environment("STEERING") else "buttons"
+	Game.settings.set_value("controls", "player_1", steering)
+	Game.settings.set_value("controls", "player_2", OS.get_environment("STEERING2") if OS.has_environment("STEERING2") else steering)
+	# CAMERA=tv takes them from that camera view (see RaceCamera.VIEWS).
+	if OS.has_environment("CAMERA"):
+		Game.settings.set_value("camera", "player_1", OS.get_environment("CAMERA"))
 	# DIFFICULTY=easy lets the player's AI catch the pack.
 	if OS.has_environment("DIFFICULTY"):
 		Game.settings.set_value("race", "difficulty", OS.get_environment("DIFFICULTY"))
@@ -105,9 +118,15 @@ func _save(name: String, i: int) -> void:
 	RenderingServer.force_draw.call_deferred()
 	await RenderingServer.frame_post_draw
 	# On a big screen the window can come out bigger than asked; the UI
-	# scales with it, so a smaller copy looks the same as 1280 x 720.
+	# scales with it, so a smaller copy looks the same as 1280 x 720. A
+	# window clamped to the screen comes out a different shape, so stop
+	# rather than stretch it.
 	var picture := get_viewport().get_texture().get_image()
 	if picture.get_size() != _size():
+		if picture.get_width() * _size().y != picture.get_height() * _size().x:
+			push_error("The window came out %s, not %s" % [picture.get_size(), _size()])
+			get_tree().quit(1)
+			return
 		picture.resize(_size().x, _size().y, Image.INTERPOLATE_LANCZOS)
 	picture.save_png("%s/race_%s_%d.png" % [OUT, name, i])
 

@@ -10,20 +10,24 @@ You can race the AI, play with a friend on a split screen or race online. There 
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/race.png" width="400" height="185" alt="A bike in the pack at Drawbridge Dash in the Harbour Cup"></td>
-    <td align="center"><img src="screenshots/moon.png" width="400" height="185" alt="Bricks floating in low gravity at Rocket Rim in the Moon Cup"></td>
+    <td align="center"><img src="screenshots/race.png" width="400" height="185" alt="A bike in the pack at Drawbridge Dash in the Harbour Cup, steering with the buttons"></td>
+    <td align="center"><img src="screenshots/moon.png" width="400" height="185" alt="A bike in the air in low gravity at Lunar Leap in the Moon Cup, steering with the stick"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/coaster.png" width="400" height="185" alt="Coming up to the loop at Rollercoaster Rush at dusk"></td>
-    <td align="center"><img src="screenshots/volcano.png" width="400" height="185" alt="Lava by the road at Basalt Bluffs in the Volcano Cup"></td>
+    <td align="center"><img src="screenshots/coaster.png" width="400" height="185" alt="Coming up to the loop at Rollercoaster Rush"></td>
+    <td align="center"><img src="screenshots/volcano.png" width="400" height="185" alt="Lava in the crater beside the road at Basalt Bluffs in the Volcano Cup"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/split.png" width="400" height="185" alt="Two players on a split screen under the aurora at Aurora Avenue"></td>
+    <td align="center"><img src="screenshots/fair.png" width="400" height="185" alt="Up the wall ride round the Waltzer at Waltzer Whirl, by the Ferris wheel"></td>
+    <td align="center"><img src="screenshots/split.png" width="400" height="185" alt="Two players on a split screen under the aurora at Aurora Avenue, one with buttons and one with the stick"></td>
+  </tr>
+  <tr>
     <td align="center"><img src="screenshots/garage.png" width="400" height="185" alt="A fire truck in the garage"></td>
+    <td align="center"><img src="screenshots/driver.png" width="400" height="185" alt="Picking a driver's hair in the driver editor"></td>
   </tr>
   <tr>
     <td align="center"><img src="screenshots/cups.png" width="400" height="185" alt="The World cups page"></td>
-    <td align="center"><img src="screenshots/editor.png" width="400" height="185" alt="Haybale Hustle in the track editor, with a river and hills"></td>
+    <td align="center"><img src="screenshots/editor.png" width="400" height="185" alt="Helter Skelter in the track editor, with its rides and stalls"></td>
   </tr>
 </table>
 
