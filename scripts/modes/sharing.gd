@@ -16,7 +16,7 @@ const DRIVER := "driver"
 const KART := "kart"
 const KINDS := [COURSE, CUP, DRIVER, KART]
 const MOST_PIECES := 200
-const MOST_LANDMARKS := 100
+const MOST_LANDMARKS := 300
 ## Bound model creation and connector comparisons before opening an import.
 const MOST_PARTS := 256
 const MOST_CONNECTORS := 4096
