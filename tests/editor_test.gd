@@ -124,10 +124,10 @@ func _ready() -> void:
 	# It shows up in the course lists.
 	Game.show_tracks(Game.MODE_TIME_TRIAL)
 	await frames(2)
-	var mine := screen().find_children("*", "Button", true, false).filter(func(b): return b.has_meta("yours"))
-	check(mine.size() == 1, "there's a page for your courses with the cups")
-	if not mine.is_empty():
-		mine[0].pressed.emit()
+	var grid := screen() as CupGrid
+	check(grid != null and CupGrid.YOURS in grid._pages() and grid._page_title(CupGrid.YOURS) == "Your courses", "there's a page for your courses with the cups")
+	if grid != null:
+		grid._turn(CupGrid.YOURS)
 		await frames(2)
 	var listed := screen().find_children("*", "Button", true, false).filter(func(b): return b.get_meta("track", "") == path)
 	check(screen() is CupGrid and screen().page == CupGrid.YOURS and listed.size() == 1, "and it's there on that page")
