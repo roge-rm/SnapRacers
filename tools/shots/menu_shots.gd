@@ -302,6 +302,8 @@ func _screens(only: Array) -> void:
 		await _driver_drawer("headgear", "driver_hats")
 	if only.has("driver_backs"):
 		await _driver_drawer("back", "driver_backs")
+	if only.has("driver_torsos"):
+		await _driver_drawer("torso", "driver_torsos")
 	if want.call("track_editor"):
 		await _track_editor_shots()
 	# Frames mid-way through the menus' motion, slowed down, only when asked.

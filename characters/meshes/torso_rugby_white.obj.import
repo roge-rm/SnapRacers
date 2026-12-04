@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c0ns0nrig1h5p"
+path="res://.godot/imported/torso_rugby_white.obj-3662cd1c6c9c7e58874fa2a2c9c3cd26.mesh"
+
+[deps]
+
+files=["res://.godot/imported/torso_rugby_white.obj-3662cd1c6c9c7e58874fa2a2c9c3cd26.mesh"]
+
+source_file="res://characters/meshes/torso_rugby_white.obj"
+dest_files=["res://.godot/imported/torso_rugby_white.obj-3662cd1c6c9c7e58874fa2a2c9c3cd26.mesh", "res://.godot/imported/torso_rugby_white.obj-3662cd1c6c9c7e58874fa2a2c9c3cd26.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

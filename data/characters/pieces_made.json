@@ -73,6 +73,10 @@
 			"#6b4430",
 			0.0
 		],
+		"navy": [
+			"#1b2a4a",
+			0.0
+		],
 		"boot": [
 			"#2a2a2a",
 			0.0
@@ -974,6 +978,87 @@
 					"main": "res://characters/meshes/torso_dino_belly_main.obj",
 					"light": "res://characters/meshes/torso_dino_belly_light.obj",
 					"dark": "res://characters/meshes/torso_dino_belly_dark.obj"
+				},
+				"box": [
+					-0.1991,
+					0.08,
+					-0.1,
+					0.1991,
+					0.426,
+					0.1
+				]
+			},
+			"polo": {
+				"bone": "upper",
+				"regions": {
+					"main": "res://characters/meshes/torso_polo_main.obj",
+					"dark": "res://characters/meshes/torso_polo_dark.obj",
+					"white": "res://characters/meshes/torso_polo_white.obj"
+				},
+				"box": [
+					-0.1991,
+					0.08,
+					-0.1,
+					0.1991,
+					0.426,
+					0.1
+				]
+			},
+			"sweater": {
+				"bone": "upper",
+				"regions": {
+					"main": "res://characters/meshes/torso_sweater_main.obj",
+					"light": "res://characters/meshes/torso_sweater_light.obj",
+					"white": "res://characters/meshes/torso_sweater_white.obj",
+					"dark": "res://characters/meshes/torso_sweater_dark.obj"
+				},
+				"box": [
+					-0.1991,
+					0.08,
+					-0.1,
+					0.1991,
+					0.426,
+					0.1
+				]
+			},
+			"rugby": {
+				"bone": "upper",
+				"regions": {
+					"main": "res://characters/meshes/torso_rugby_main.obj",
+					"white": "res://characters/meshes/torso_rugby_white.obj",
+					"dark": "res://characters/meshes/torso_rugby_dark.obj"
+				},
+				"box": [
+					-0.1991,
+					0.08,
+					-0.1,
+					0.1991,
+					0.426,
+					0.1
+				]
+			},
+			"chef": {
+				"bone": "upper",
+				"regions": {
+					"main": "res://characters/meshes/torso_chef_main.obj",
+					"dark": "res://characters/meshes/torso_chef_dark.obj"
+				},
+				"box": [
+					-0.1991,
+					0.08,
+					-0.1,
+					0.1991,
+					0.426,
+					0.1
+				]
+			},
+			"sailor": {
+				"bone": "upper",
+				"regions": {
+					"main": "res://characters/meshes/torso_sailor_main.obj",
+					"navy": "res://characters/meshes/torso_sailor_navy.obj",
+					"white": "res://characters/meshes/torso_sailor_white.obj",
+					"red": "res://characters/meshes/torso_sailor_red.obj"
 				},
 				"box": [
 					-0.1991,

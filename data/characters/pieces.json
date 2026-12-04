@@ -757,6 +757,26 @@
 		"dino_belly": {
 			"name": "Dinosaur belly",
 			"mass": 14.0
+		},
+		"polo": {
+			"name": "Polo shirt",
+			"mass": 12.0
+		},
+		"sweater": {
+			"name": "Knit sweater",
+			"mass": 13.0
+		},
+		"rugby": {
+			"name": "Rugby shirt",
+			"mass": 12.0
+		},
+		"chef": {
+			"name": "Chef's jacket",
+			"mass": 12.5
+		},
+		"sailor": {
+			"name": "Sailor top",
+			"mass": 12.0
 		}
 	},
 	"arms": {

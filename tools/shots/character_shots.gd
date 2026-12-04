@@ -13,7 +13,7 @@ extends SceneTree
 ## (any of figure, looks, closeup, necks, faces, hair, facial_hair, combos,
 ## headgear, headgear_hair, headgear_karts, torsos, arms, arm_closeups,
 ## outfits, legs, backs, long_hair, seam, pieces_check, roster, and
-## headgear_close only when asked for)
+## headgear_close and shirts only when asked for)
 ## for just those sheets.
 
 const OUT := "res://build/shots/characters"
@@ -172,6 +172,8 @@ func _run() -> void:
 		await _headgear_karts()
 	if wanted("torsos"):
 		await _torsos()
+	if _only.has("shirts"):
+		await _shirts()
 	if wanted("arms"):
 		await _arms()
 	if wanted("arm_closeups"):
@@ -490,6 +492,39 @@ func _torsos() -> void:
 		back.append(await snap(style + " behind", middle + Vector3(0.45, 0.2, 1.0).normalized() * 2.3, middle))
 	save(sheet(front, 6, TILE), "torsos.png")
 	save(sheet(back, 6, TILE), "torsos_back.png")
+
+
+const SHIRTS := [["polo", "#4b9f4a", "short_sleeves"], ["sweater", "#c4281c", "long_sleeves"], ["rugby", "#0d69ab", "long_sleeves"], ["chef", "#f2f2f2", "long_sleeves"], ["sailor", "#f2f2f2", "short_sleeves"]]
+
+
+## The shirts from the front and behind with their sleeves, then each in a
+## kart.
+func _shirts() -> void:
+	var shots := []
+	var middle := Vector3(0.0, 0.62, 0.0)
+	for view in [["", Vector3(-0.35, 0.15, -1.0)], [" behind", Vector3(0.35, 0.2, 1.0)]]:
+		for shirt in SHIRTS:
+			var design := bare()
+			design.set_piece("torso", shirt[0], Color(shirt[1]))
+			design.set_piece("arms", shirt[2], Color(shirt[1]))
+			rig(design, false)
+			shots.append(await snap(shirt[0] + view[0], middle + (view[1] as Vector3).normalized() * 2.0, middle))
+	for shirt in SHIRTS:
+		var design := bare()
+		design.set_piece("torso", shirt[0], Color(shirt[1]))
+		design.set_piece("arms", shirt[2], Color(shirt[1]))
+		clear()
+		var model := KartModel.make(KartDesign.load_file("res://data/karts/stock/kart_kid.json"), design)
+		_stand.add_child(model)
+		await process_frame
+		var seat := Vector3(0.0, 0.6, 0.0)
+		var found := model.find_children("*", "CharacterRig", true, false)
+		if not found.is_empty():
+			seat = (found[0] as Node3D).global_position + Vector3(0.0, 0.25, 0.0)
+		for frame in 10:
+			await process_frame
+		shots.append(await snap(shirt[0] + " in a kart", seat + Vector3(-0.5, 0.45, -1.0).normalized() * 2.6, seat))
+	save(sheet(shots, 5, TILE), "shirts.png")
 
 
 ## Every arm style, on a plain torso, from the front three quarters.

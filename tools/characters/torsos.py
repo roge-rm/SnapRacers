@@ -23,6 +23,7 @@ COLOURS = {
     "denim": ["#1f4e8c", 0.0],
     "denim_dark": ["#173c6c", 0.0],
     "brown": ["#6b4430", 0.0],
+    "navy": ["#1b2a4a", 0.0],
 }
 
 
@@ -442,6 +443,89 @@ def dino_belly():
     return p.done()
 
 
+def placket(y0, buttons):
+    """A short strip down the front from the collar with buttons on it."""
+    p = [("dark", front(rect(-0.013, y0, 0.013, TOP + 0.01)))]
+    for k in range(buttons):
+        y = TOP - 0.035 - k * (TOP - 0.035 - y0 - 0.02) / max(1, buttons - 1)
+        p.append(("white", front(circle(0.0, y, 0.006, 8), 0.03)))
+    return p
+
+
+def shirt_collar(name, p):
+    """A turned down collar: the ring round the neck and two points on the
+    front."""
+    p.paint(name, collar(0.082))
+    for s in (-1.0, 1.0):
+        p.paint(name, front([(0.012 * s, TOP + 0.01), (0.088 * s, TOP + 0.01), (0.078 * s, TOP - 0.045), (0.022 * s, TOP - 0.068)]))
+
+
+def polo():
+    p = Paint()
+    for name, prism in placket(0.31, 2):
+        p.paint(name, prism)
+    shirt_collar("dark", p)
+    return p.done()
+
+
+def sweater():
+    p = Paint()
+    # A pattern band across the chest and back with a row of diamonds.
+    p.paint("light", band(0.27, 0.33))
+    for k in range(-3, 4):
+        x = k * 0.042
+        p.paint("white", both([(x, 0.284), (x + 0.016, 0.3), (x, 0.316), (x - 0.016, 0.3)]))
+    # A chunky ribbed hem and neck.
+    p.paint("dark", band(BOTTOM, BOTTOM + 0.045))
+    p.paint("dark", collar(0.084))
+    for k in range(-4, 5):
+        x = k * 0.04
+        p.paint("main", strip(x - 0.003, x + 0.003, BOTTOM + 0.006, BOTTOM + 0.04))
+    return p.done()
+
+
+def rugby():
+    p = Paint()
+    for k in range(4):
+        y = BOTTOM + 0.03 + k * 0.08
+        p.paint("white", band(y, y + 0.04))
+    for name, prism in placket(0.3, 2):
+        p.paint(name, prism)
+    shirt_collar("white", p)
+    return p.done()
+
+
+def chef():
+    p = Paint()
+    # The front folds over to the right, with two rows of buttons.
+    p.paint("dark", front(slant(0.085, TOP - 0.01, 0.085, BOTTOM, 0.006)))
+    for s in (-1.0, 1.0):
+        for k in range(4):
+            p.paint("dark", front(circle(0.05 * s + 0.01, 0.34 - k * 0.06, 0.009, 8), 0.03))
+    p.paint("dark", collar(0.08))
+    p.paint("dark", front(rect(-0.075, TOP - 0.03, 0.075, TOP + 0.01)))
+    return p.done()
+
+
+def sailor():
+    p = Paint()
+    # The square collar hanging down the back and over the shoulders into
+    # a V on the front, with white stripes round its edge.
+    p.paint("navy", back(rect(-0.125, 0.26, 0.125, TOP + 0.02)))
+    p.paint("navy", strip(-0.125, 0.125, TOP - 0.02, 1.0))
+    for x0, y0, x1, y1 in ((-0.105, 0.28, 0.105, 0.28), (-0.105, 0.28, -0.105, TOP + 0.02), (0.105, 0.28, 0.105, TOP + 0.02)):
+        p.paint("white", back(slant(x0, y0, x1 + 0.0001, y1, 0.008)))
+    p.paint("navy", front([(-0.125, TOP + 0.02), (0.125, TOP + 0.02), (0.0, 0.24)]))
+    p.paint("main", front([(-0.06, TOP + 0.03), (0.06, TOP + 0.03), (0.0, 0.32)]))
+    for s in (-1.0, 1.0):
+        p.paint("white", front(slant(0.105 * s, TOP + 0.02, 0.0, 0.265, 0.008)))
+    # A small tie where the V meets.
+    p.paint("red", front([(-0.016, 0.3), (0.016, 0.3), (0.012, 0.28), (-0.012, 0.28)], 0.03))
+    for s in (-1.0, 1.0):
+        p.paint("red", front([(0.004 * s, 0.282), (0.014 * s, 0.282), (0.03 * s, 0.22), (0.016 * s, 0.215)], 0.03))
+    return p.done()
+
+
 STYLES = {
     "racing_suit": racing_suit,
     "jacket": jacket,
@@ -465,6 +549,11 @@ STYLES = {
     "robot": robot,
     "jersey": jersey,
     "dino_belly": dino_belly,
+    "polo": polo,
+    "sweater": sweater,
+    "rugby": rugby,
+    "chef": chef,
+    "sailor": sailor,
 }
 # Styles whose own colour is shiny.
 METAL = {"armour": 0.45, "robot": 0.35}
