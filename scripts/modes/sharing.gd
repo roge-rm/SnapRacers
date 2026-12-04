@@ -158,6 +158,8 @@ static func _validate(kind: String, data: Dictionary, saved := false) -> Diction
 			var cup := {"name": data.get("name", "My cup"), "made_by": data.get("made_by", ""), "races": []}
 			if data.get("trophy") is String and _text(data.trophy, MOST_NAME):
 				cup["trophy"] = data.trophy
+			if data.get("items") is Array and Powerups.choice_of(data.items) != Powerups.ALL_ITEMS:
+				cup["items"] = Array(Powerups.clean(data.items))
 			for race in data.races:
 				if not race is Dictionary or not race.get("course") is Dictionary or not _text(race.get("from", ""), 4096):
 					return {"why": "That cup has an invalid race."}
@@ -503,6 +505,8 @@ static func cup_from_online(cup: Dictionary) -> Dictionary:
 	var out := {"name": str(cup.get("name", "A cup")), "made_by": str(cup.get("made_by", "")), "races": races}
 	if cup.get("trophy") is String and cup.trophy != "":
 		out["trophy"] = cup.trophy
+	if cup.get("items") is Array and Powerups.choice_of(cup.items) != Powerups.ALL_ITEMS:
+		out["items"] = Array(Powerups.clean(cup.items))
 	return out
 
 

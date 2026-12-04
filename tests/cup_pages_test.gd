@@ -343,7 +343,7 @@ func _header_fits() -> void:
 			var room := Rect2(Vector2.ZERO, cups.size)
 			var outside := []
 			var back: Control = cups._header.get_child(cups._header.get_child_count() - 1)
-			var watch: Array = [back, cups._weather, cups._time, cups._reversed, cups._mirrored, cups._difficulty]
+			var watch: Array = [back, cups._options, cups._reversed, cups._mirrored]
 			watch.append_array([cups._back_arrow, cups._next_arrow])
 			for c in watch:
 				if c != null and not room.encloses(c.get_global_rect().grow(-1.0)):

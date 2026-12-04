@@ -1,8 +1,8 @@
 class_name CupBuilder
 extends Control
 
-## Make a Grand Prix cup of your own or change one, with a name and its races
-## in order, from the courses you've built.
+## Make a Grand Prix cup of your own or change one, with a name, its trophy,
+## its items and its races in order, from the courses you've built.
 
 ## A trophy tile's size.
 const TILE := Vector2(96.0, 120.0)
@@ -15,6 +15,8 @@ var back := Callable()
 var cup: CupDesign
 var _name: LineEdit
 var _trophies: HFlowContainer
+## All items, No items and Some items, by their choice.
+var _item_buttons := {}
 ## The trophy tiles' pictures by their key, filled in as they're taken.
 var _tiles := {}
 var _list: VBoxContainer
@@ -55,6 +57,17 @@ func _ready() -> void:
 	column.add_child(_trophies)
 	Game.trophy_pictures().ready_for.connect(_on_picture)
 	_show_trophies()
+
+	column.add_child(MenuStyle.heading("Items"))
+	var items_row := HBoxContainer.new()
+	items_row.add_theme_constant_override("separation", UiKit.GAP_M)
+	column.add_child(items_row)
+	for pick in Powerups.ITEM_PICKS:
+		var b := MenuStyle.button(Powerups.choice_label(pick), _pick_items.bind(pick))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		items_row.add_child(b)
+		_item_buttons[pick] = b
+	_show_items()
 
 	column.add_child(MenuStyle.heading("Races"))
 	_list = VBoxContainer.new()
@@ -159,6 +172,29 @@ func _show_trophies() -> void:
 		_trophies.add_child(tile)
 		_tiles[key] = _tiles.get(key, []) + [tile]
 		Game.trophy_pictures().take(spec, colour, "gold")
+
+
+## All items and No items are set at once, and Some items opens the
+## power-ups to turn on and off.
+func _pick_items(pick: String) -> void:
+	match pick:
+		Powerups.ALL_ITEMS:
+			cup.set_items(null)
+		Powerups.NO_ITEMS:
+			cup.set_items([])
+		Powerups.SOME_ITEMS:
+			var on: Array = cup.items if cup.items is Array and not cup.items.is_empty() else Array(Game.items_picked())
+			ItemsWindow.open(self, on).done.connect(func(kinds: Array[String]) -> void:
+				cup.set_items(kinds)
+				_show_items()
+				_item_buttons[Powerups.choice_of(cup.items_on())].grab_focus())
+	_show_items()
+
+
+func _show_items() -> void:
+	var now := Powerups.choice_of(cup.items_on())
+	for pick in _item_buttons:
+		MenuStyle.mark(_item_buttons[pick], pick == now)
 
 
 func _pick_trophy(id: String) -> void:

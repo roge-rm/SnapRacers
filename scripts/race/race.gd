@@ -113,6 +113,9 @@ var difficulty := Difficulty.DEFAULT
 ## The weather and time of day, the same all race (see Conditions). Set it
 ## before the race starts to choose them, like the splash does.
 var conditions: Conditions
+## The power-ups on the course's boxes, or null to take them from the host,
+## the cup or the player's pick. Empty is no items, and no boxes.
+var items: Variant = null
 ## The course as built, with its sky and sun.
 var builder: TrackBuilder
 ## The course's id, for records.
@@ -196,6 +199,8 @@ func _ready() -> void:
 	difficulty = Game.grand_prix.difficulty if mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null else Game.difficulty()
 	if conditions == null:
 		conditions = _conditions()
+	if items == null:
+		items = _items()
 	builder = TrackBuilder.new(track, conditions)
 	add_child(builder)
 	dropped = DropKeeper.new()
@@ -311,6 +316,7 @@ func _finish_setting_up(people: int) -> void:
 	if mode != Game.MODE_TIME_TRIAL:
 		boxes = PowerupField.new(track)
 		boxes.race = self
+		boxes.items = items
 		for human in humans:
 			boxes.viewers.append(human.kart)
 		add_child(boxes)
@@ -368,6 +374,21 @@ func _conditions() -> Conditions:
 		Game.grand_prix.weather if gp else Game.weather(),
 		Game.grand_prix.time if gp else Game.time_of_day(),
 		track.weather, track.time, track.fixed_time, randi(), mode == Game.MODE_TIME_TRIAL)
+
+
+## Whether this race has power-up boxes to drive through.
+func has_items() -> bool:
+	return boxes != null and not boxes.spots.is_empty()
+
+
+## The power-ups for this race: online the host's, in a Grand Prix the cup's,
+## otherwise the player's pick.
+func _items() -> Array[String]:
+	if Game.net.is_online():
+		return Powerups.clean(Game.net.setup.get("items"))
+	if mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null:
+		return Game.grand_prix.items
+	return Game.items()
 
 
 func _ready_online() -> void:

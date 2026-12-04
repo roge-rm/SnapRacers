@@ -8,9 +8,10 @@ extends Control
 ## Q/E, a swipe or the d-pad off the edge of the cards turn the page. The
 ## trophy's light grey until you finish the cup in the top three, then it's
 ## gold, silver or bronze for your best place in the layout Reverse and
-## Mirrored currently pick. Weather, Time, Reverse and Mirrored sit between
-## the title and Back, and for two on one phone the AI's difficulty too
-## (not in Versus, which has no AI).
+## Mirrored currently pick. Race options, Reverse and Mirrored sit between
+## the title and Back. Race options opens the weather, time and items, and
+## for two on one phone the AI's difficulty too (not in Versus, which has no
+## AI), see RaceOptionsWindow.
 ##
 ## In a Grand Prix you pick a cup to race. For a single race, a time trial,
 ## practice or a race for two you pick a cup and then one of its courses (see
@@ -71,12 +72,10 @@ var _header: HBoxContainer
 var _under_header: HBoxContainer
 ## Keeps Back on the right while the conditions are under the title.
 var _spacer: Control
-var _weather: Button
-var _time: Button
+## Opens RaceOptionsWindow.
+var _options: Button
 var _reversed: Button
 var _mirrored: Button
-## Cycles the AI difficulty, for two on one phone only.
-var _difficulty: Button
 var _trophies := {}
 ## Each card's trophy picture.
 var _pictures: Array[TextureRect] = []
@@ -445,30 +444,18 @@ static func _starter(mine: CupDesign, id: String, two: bool) -> Callable:
 	return func() -> void: Game.start_grand_prix(mine.to_cup(id), two)
 
 
-## Weather, time, reverse and mirrored, in the header between the title and Back.
+## Race options, reverse and mirrored, in the header between the title and Back.
 func _make_conditions_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	_weather = MenuStyle.button("", func() -> void:
-		Game.set_weather(Conditions.next_pick(Game.weather(), Conditions.WEATHER_PICKS))
-		_show_conditions())
-	_time = MenuStyle.button("", func() -> void:
-		Game.set_time_of_day(Conditions.next_pick(Game.time_of_day(), Conditions.TIME_PICKS))
-		_show_conditions())
-	_reversed = MenuStyle.button("", func() -> void:
+	_options = MenuStyle.button("Race options", open_options)
+	_reversed = MenuStyle.button("Reverse", func() -> void:
 		Game.set_reversed(not Game.reversed())
 		_show_conditions())
-	_mirrored = MenuStyle.button("", func() -> void:
+	_mirrored = MenuStyle.button("Mirrored", func() -> void:
 		Game.set_mirrored(not Game.mirrored())
 		_show_conditions())
-	var buttons := [_weather, _time, _reversed, _mirrored]
-	if _for_two_players() and not (mode == Game.MODE_RACE and Game.versus):
-		_difficulty = MenuStyle.button("", func() -> void:
-			var at := Difficulty.LEVELS.find(Game.difficulty())
-			Game.set_difficulty(Difficulty.LEVELS[(at + 1) % Difficulty.LEVELS.size()])
-			_show_conditions())
-		buttons.append(_difficulty)
-	for button in buttons:
+	for button in [_options, _reversed, _mirrored]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.size_flags_vertical = SIZE_SHRINK_CENTER
 		row.add_child(button)
@@ -477,34 +464,33 @@ func _make_conditions_row() -> HBoxContainer:
 	return row
 
 
+## Opens the weather, time, items and, for two on one phone, difficulty.
+func open_options() -> RaceOptionsWindow:
+	var window := RaceOptionsWindow.open(self, with_difficulty())
+	window.finished.connect(func() -> void:
+		if is_instance_valid(_options) and _options.is_visible_in_tree():
+			_options.grab_focus())
+	return window
+
+
+## Whether Race options has the AI's difficulty: for two on one phone,
+## but not in Versus, which has no AI.
+func with_difficulty() -> bool:
+	return _for_two_players() and not (mode == Game.MODE_RACE and Game.versus)
+
+
 ## Whether this is the list for two on one phone, a Grand Prix or a single race.
 func _for_two_players() -> bool:
 	return (mode == Game.MODE_GRAND_PRIX and Game.cups_for_two) or (mode == Game.MODE_RACE and not alone)
 
 
-## Makes Weather, Time and Difficulty as wide as their longest name, so
-## picking another doesn't move everything else.
+## Makes the header's buttons all as wide as the widest, so they line up
+## however long their names are.
 func _hold_widths() -> void:
-	var weather_names := []
-	for pick in Conditions.WEATHER_PICKS:
-		weather_names.append(Conditions.race_pick_label(pick, true))
-	var time_names := []
-	for pick in Conditions.TIME_PICKS:
-		time_names.append(Conditions.race_pick_label(pick, false))
-	var pairs := [[_weather, weather_names], [_time, time_names]]
-	if _difficulty != null:
-		var names := []
-		for level in Difficulty.LEVELS:
-			names.append(Difficulty.name_of(level))
-		pairs.append([_difficulty, names])
-	for pair in pairs:
-		var button: Button = pair[0]
-		var shown := button.text
-		var widest := 0.0
-		for name in pair[1]:
-			button.text = name
-			widest = maxf(widest, button.get_combined_minimum_size().x)
-		button.text = shown
+	var widest := 0.0
+	for button in [_options, _reversed, _mirrored]:
+		widest = maxf(widest, button.get_combined_minimum_size().x)
+	for button in [_options, _reversed, _mirrored]:
 		button.custom_minimum_size.x = widest
 	_fit_header()
 
@@ -591,14 +577,8 @@ func _fit_header() -> void:
 
 
 func _show_conditions() -> void:
-	_weather.text = Conditions.race_pick_label(Game.weather(), true)
-	_time.text = Conditions.race_pick_label(Game.time_of_day(), false)
-	_reversed.text = "Reverse"
-	_mirrored.text = "Mirrored"
 	MenuStyle.mark(_reversed, Game.reversed())
 	MenuStyle.mark(_mirrored, Game.mirrored())
-	if _difficulty != null:
-		_difficulty.text = Difficulty.name_of(Game.difficulty())
 	if _grid != null:
 		_paint_all()
 

@@ -181,6 +181,7 @@ func start(host: Node, splash := true) -> void:
 		settings.set_value("race", "time", "day")
 		settings.set_value("race", "reversed", false)
 		settings.set_value("race", "mirrored", false)
+		settings.set_value("race", "items", Powerups.ALL_ITEMS)
 		settings.set_value("display", "graphics", Graphics.DEFAULT)
 	set_graphics(graphics())
 	if splash:
@@ -465,6 +466,8 @@ func start_grand_prix(which: Variant, two := false) -> void:
 	grand_prix.difficulty = difficulty()
 	grand_prix.weather = weather()
 	grand_prix.time = time_of_day()
+	# A cup of yours keeps the items it was made with.
+	grand_prix.items = Powerups.clean(which.items) if which is Dictionary and which.has("items") else items()
 	grand_prix.reversed = reversed()
 	grand_prix.mirrored = mirrored()
 	show_race(grand_prix.track_path())
@@ -1040,6 +1043,35 @@ func time_of_day() -> String:
 
 func set_time_of_day(pick: String) -> void:
 	set_setting("race", "time", pick)
+
+
+## The items choice for races (see Powerups.ITEM_PICKS).
+func items_choice() -> String:
+	var pick := str(settings.get_value("race", "items", Powerups.ALL_ITEMS))
+	return pick if Powerups.ITEM_PICKS.has(pick) else Powerups.ALL_ITEMS
+
+
+func set_items_choice(pick: String) -> void:
+	set_setting("race", "items", pick)
+
+
+## The power-ups turned on for Some items, all of them until some are picked.
+func items_picked() -> Array[String]:
+	return Powerups.clean(settings.get_value("race", "items_picked", Powerups.kinds()))
+
+
+func set_items_picked(kinds: Array) -> void:
+	set_setting("race", "items_picked", Array(Powerups.clean(kinds)))
+
+
+## The power-ups races have, from the items choice. Empty is no items.
+func items() -> Array[String]:
+	match items_choice():
+		Powerups.NO_ITEMS:
+			return []
+		Powerups.SOME_ITEMS:
+			return items_picked()
+	return Powerups.kinds()
 
 
 ## Reverse and mirrored, for races and the whole cup.

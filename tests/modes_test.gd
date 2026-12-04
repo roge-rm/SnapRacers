@@ -255,7 +255,7 @@ func _grand_prix_for_two() -> void:
 			screen()._go.call()
 		await frames(2)
 	check(screen() is CupGrid and screen().mode == Game.MODE_GRAND_PRIX and Game.cups_for_two, "then the cups for two")
-	check(screen()._difficulty != null, "with the difficulty in the header")
+	check(screen().with_difficulty(), "with the difficulty in Race options")
 	Game._go_back()
 	await frames(2)
 	check(screen() is KartPicker and screen().player == 2, "back from the cups goes to player 2's kart")
@@ -267,7 +267,7 @@ func _grand_prix_for_two() -> void:
 	Game.grand_prix = null
 	Game.show_cups()
 	await frames(2)
-	check(screen() is CupGrid and screen()._difficulty == null, "Single player's cups have no difficulty button")
+	check(screen() is CupGrid and not screen().with_difficulty(), "Single player's cups have no difficulty button")
 	Game.show_course_grid(Game.MODE_RACE, false, "baseplate")
 	await frames(2)
 	screen().find_children("*", "Button", true, false).filter(func(b): return b.has_meta("track"))[0].pressed.emit()
