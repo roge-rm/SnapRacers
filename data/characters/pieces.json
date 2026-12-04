@@ -455,6 +455,46 @@
 		"horns": {
 			"name": "Horns",
 			"mass": 0.6
+		},
+		"head_bow": {
+			"name": "Head bow",
+			"mass": 0.1
+		},
+		"big_head_bow": {
+			"name": "Big head bow",
+			"mass": 0.2
+		},
+		"sideways_cap": {
+			"name": "Sideways cap",
+			"mass": 0.4
+		},
+		"tilted_cap": {
+			"name": "Tilted cap",
+			"mass": 0.4
+		},
+		"tipped_beret": {
+			"name": "Tipped beret",
+			"mass": 0.3
+		},
+		"backwards_cap": {
+			"name": "Backwards cap",
+			"mass": 0.4
+		},
+		"jester": {
+			"name": "Jester hat",
+			"mass": 0.4
+		},
+		"cat_ears": {
+			"name": "Cat ears",
+			"mass": 0.2
+		},
+		"bunny_ears": {
+			"name": "Bunny ears",
+			"mass": 0.3
+		},
+		"wreath": {
+			"name": "Head wreath",
+			"mass": 0.2
 		}
 	},
 	"neck": {

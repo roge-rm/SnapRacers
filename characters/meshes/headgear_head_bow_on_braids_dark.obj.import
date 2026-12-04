@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bgjomr13btmm2"
+path="res://.godot/imported/headgear_head_bow_on_braids_dark.obj-e2dbbeb76fd0886f752b7951b05c42eb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_head_bow_on_braids_dark.obj-e2dbbeb76fd0886f752b7951b05c42eb.mesh"]
+
+source_file="res://characters/meshes/headgear_head_bow_on_braids_dark.obj"
+dest_files=["res://.godot/imported/headgear_head_bow_on_braids_dark.obj-e2dbbeb76fd0886f752b7951b05c42eb.mesh", "res://.godot/imported/headgear_head_bow_on_braids_dark.obj-e2dbbeb76fd0886f752b7951b05c42eb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

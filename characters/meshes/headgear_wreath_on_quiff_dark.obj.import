@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c83t7lgkunbyc"
+path="res://.godot/imported/headgear_wreath_on_quiff_dark.obj-5347cbb8c9b9fbc297590ef999fcefb3.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_wreath_on_quiff_dark.obj-5347cbb8c9b9fbc297590ef999fcefb3.mesh"]
+
+source_file="res://characters/meshes/headgear_wreath_on_quiff_dark.obj"
+dest_files=["res://.godot/imported/headgear_wreath_on_quiff_dark.obj-5347cbb8c9b9fbc297590ef999fcefb3.mesh", "res://.godot/imported/headgear_wreath_on_quiff_dark.obj-5347cbb8c9b9fbc297590ef999fcefb3.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

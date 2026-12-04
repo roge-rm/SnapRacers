@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://chq0a6j2xi7lb"
+path="res://.godot/imported/headgear_bunny_ears_on_ponytail_pink.obj-84bdd4532d7947db55f5cb501c6e3f37.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_bunny_ears_on_ponytail_pink.obj-84bdd4532d7947db55f5cb501c6e3f37.mesh"]
+
+source_file="res://characters/meshes/headgear_bunny_ears_on_ponytail_pink.obj"
+dest_files=["res://.godot/imported/headgear_bunny_ears_on_ponytail_pink.obj-84bdd4532d7947db55f5cb501c6e3f37.mesh", "res://.godot/imported/headgear_bunny_ears_on_ponytail_pink.obj-84bdd4532d7947db55f5cb501c6e3f37.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

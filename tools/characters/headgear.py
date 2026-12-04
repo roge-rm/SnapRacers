@@ -18,7 +18,7 @@ What each does with the hair is in HAIR:
 import math
 
 import numpy as np
-from manifold3d import Manifold
+from manifold3d import CrossSection, JoinType, Manifold
 
 import hair as H
 from hair import around, face_line, lobe, tuft, union
@@ -293,12 +293,43 @@ def open_helmet():
     return {"main": shell, "ink": frames + strap, "glass": lenses}
 
 
-def cap_hat():
-    """A round cap with a peak and a button on top."""
+def cap_hat(turn=0.0):
+    """A round cap with a peak and a button on top, its peak turned `turn`
+    degrees round from the front towards +x."""
     crown = hat(top=0.152, dome=0.018, corner=0.055)
     peak = blob((0.0, 0.081, -0.15), (0.11, 0.011, 0.08), 20) ^ Manifold.cube([0.4, 0.2, 0.17]).translate([-0.2, 0.0, -0.3])
     button = ball((0.0, 0.171, 0.0), 0.016, 12)
+    return {"main": crown + peak.rotate([0.0, -turn, 0.0]), "dark": button}
+
+
+def sideways_cap():
+    """The cap with its peak turned off to the side."""
+    return cap_hat(-45.0)
+
+
+def _tip(solid, slope, y0, y1):
+    """A hat tipped to one side: lifted by `slope` times x, up on +x and down
+    on -x, fully from y1 up and not at all below y0, so its rim stays put."""
+    def f(v):
+        t = np.clip((v[:, 1] - y0) / (y1 - y0), 0.0, 1.0)
+        lift = slope * v[:, 0] * t * t * (3.0 - 2.0 * t)
+        return v + np.stack([np.zeros(len(v)), lift, np.zeros(len(v))], 1)
+    return solid.warp_batch(f)
+
+
+def tilted_cap():
+    """The cap tipped over to one side, its crown higher to start with so
+    the low side stays off the head, and its peak rolled with it."""
+    crown = _tip(hat(top=0.172, dome=0.016, corner=0.055, step=20.0), 0.3, 0.075, 0.15)
+    peak = blob((0.0, 0.098, -0.15), (0.11, 0.011, 0.08), 20) ^ Manifold.cube([0.4, 0.2, 0.17]).translate([-0.2, 0.0, -0.3])
+    peak = _tip(peak, 0.15, -1.0, -0.9)
+    button = _tip(ball((0.0, 0.19, 0.0), 0.016, 12), 0.3, 0.075, 0.15)
     return {"main": crown + peak, "dark": button}
+
+
+def backwards_cap():
+    """The cap with its peak at the back."""
+    return cap_hat(180.0)
 
 
 def beanie():
@@ -502,6 +533,15 @@ def propeller():
     return finish({"main": crown, "grey": post + hub, "red": blades[0], "blue": blades[1]}, [("yellow", union(quarters))])
 
 
+def tipped_beret():
+    """A beret pulled down on one side: one puffed shape, wider and higher
+    on +x, tipped down towards -x, with a little stalk."""
+    rim = rim_line(0.072, 0.046, 0.044)
+    puff = hat(rim, radius=lambda a: 0.178 + 0.012 * math.sin(a), top=0.172, dome=0.014, corner=0.05, lip=0.014, bulge=0.005, under=0.02, step=15.0)
+    stalk = tube((0.0, 0.18, 0.0), (0.004, 0.212, 0.0), 0.006, 0.005, 10)
+    return {"main": _tip(puff, 0.24, 0.08, 0.16), "dark": _tip(stalk, 0.24, 0.08, 0.16)}
+
+
 def beret():
     """A soft flat beret, one puffed shape over the head, a little higher on
     one side, with a little stalk."""
@@ -546,6 +586,7 @@ class Surface:
             # Wide enough that chords between a band's sections stay clear.
             rows.append(_window(reach, 2, np.max))
         self.rows = np.array(rows)
+        self.solid = solid
 
     def reach(self, bottom, height):
         """How far out it reaches at each bin between `bottom` and `bottom`
@@ -577,7 +618,7 @@ def _ring_fn(values):
     return f
 
 
-def fit_band(on, front, height):
+def fit_band(on, front, height, tilts=(0.0, 0.01, 0.02, 0.03)):
     """Where a band `height` tall sits on a hairdo: its bottom `front` high
     at the front, rising towards the back if that keeps it snugger, and how
     far out its inside is round the head. Narrow bits standing out (a
@@ -585,7 +626,7 @@ def fit_band(on, front, height):
     them."""
     tall = _v(height)
     best = None
-    for tilt in (0.0, 0.01, 0.02, 0.03):
+    for tilt in tilts:
         bottom = (lambda t: lambda a: front + t * (1.0 - math.cos(a)) * 0.5)(tilt)
         reach = on.reach(bottom, tall)
         opened = _window(_window(reach, 4, np.min), 4, np.max)
@@ -655,6 +696,206 @@ def horns(on):
     return {"main": out - band, "dark": band - out}
 
 
+def jester():
+    """A jester's hat in two halves of colour, with three floppy points
+    curling down to gold bells."""
+    rim = rim_line(0.072, 0.046, 0.044)
+    crown = hat(rim, top=0.158, dome=0.024, corner=0.065, step=32.0)
+    points, bells = [], []
+    for s in (-1.0, 1.0):
+        pts = [(0.07 * s, 0.15, 0.0), (0.15 * s, 0.205, 0.0), (0.225 * s, 0.215, 0.01), (0.265 * s, 0.16, 0.02)]
+        points.append(H.chain(pts, [0.05, 0.034, 0.022, 0.012], 8))
+        bells.append(ball((0.268 * s, 0.128, 0.022), 0.023, 8))
+    pts = [(0.0, 0.15, 0.06), (0.0, 0.225, 0.1), (0.0, 0.245, 0.175), (0.0, 0.19, 0.215)]
+    points.append(H.chain(pts, [0.05, 0.034, 0.022, 0.012], 8))
+    bells.append(ball((0.0, 0.158, 0.222), 0.023, 8))
+    bells = union(bells)
+    half = Manifold.cube([0.5, 0.6, 0.6]).translate([0.0, 0.0, -0.3])
+    return finish({"main": crown + union(points) - bells, "gold": bells}, [("light", half)])
+
+
+def _ray_out(section, at, direction, far=0.4):
+    """Where a ray from `at` going this way leaves a cross section."""
+    at, d = np.asarray(at, float), np.asarray(direction, float)
+    lo, hi = 0.0, far
+    for _ in range(18):
+        mid = (lo + hi) * 0.5
+        p = at + d * mid
+        dot = CrossSection.square([0.0006, 0.0006], True).translate([float(p[0]), float(p[1])])
+        lo, hi = (mid, hi) if (section ^ dot).area() > 0.0 else (lo, mid)
+    return at + d * hi
+
+
+def outline(solid, z0, half, opening=0.012):
+    """The outline of a solid seen from the front, of only what's between
+    z0 - half and z0 + half, with narrow bits like spikes left out."""
+    slab = solid ^ Manifold.cube([0.8, 0.7, half * 2.0]).translate([-0.4, -0.2, z0 - half])
+    section = slab.project()
+    return section.offset(-opening, JoinType.Round).offset(opening, JoinType.Round) if opening else section
+
+
+def seat(piece, solid, direction, back=0.03, gap=0.0015):
+    """A piece moved along `direction` till it just clears `solid`: in by
+    up to `back` if it's clear already, out as far as it needs."""
+    d = np.asarray(direction, float)
+    d /= np.linalg.norm(d)
+
+    def clear(t):
+        return (piece.translate(list(d * t)) ^ solid).volume() < 1e-9
+
+    lo, hi = -back, 0.25
+    if clear(lo):
+        return piece.translate(list(d * lo))
+    for _ in range(14):
+        mid = (lo + hi) * 0.5
+        lo, hi = (lo, mid) if clear(mid) else (mid, hi)
+    return piece.translate(list(d * (hi + gap)))
+
+
+# Hair bands over the top of the head lean back by TILT degrees, so they
+# come down behind the face at the sides. Turned up straight by it, they sit
+# at OVER_Z, in front of the stud, and come down to OVER_LOW.
+TILT = 15.0
+OVER_Z = -0.047
+OVER_LOW = 0.072
+
+
+def over_band(solid, thick=0.012, width=0.022, gap=0.0015):
+    """A hair band over the top of a head turned up straight by TILT, from
+    side to side, snug on its hair, and the outline it sits on."""
+    section = outline(solid, OVER_Z, width * 0.5 + 0.006)
+    ring2d = section.offset(gap + thick, JoinType.Round) - section.offset(gap, JoinType.Round)
+    ring2d = (ring2d ^ CrossSection.square([0.8, 0.6]).translate([-0.4, OVER_LOW])).simplify(0.0006)
+    band = ring2d.extrude(width).translate([0.0, 0.0, OVER_Z - width * 0.5])
+    return band, section
+
+
+def _ear_frame(degrees, lean=0.0):
+    """The way out from the middle of the head at this angle from straight
+    up (towards +x), and an ear's up and across leant out by `lean`."""
+    t = math.radians(degrees)
+    out = np.array([math.sin(t), math.cos(t), 0.0])
+    u = math.radians(degrees + lean)
+    up = np.array([math.sin(u), math.cos(u), 0.0])
+    across = np.array([math.cos(u), -math.sin(u), 0.0])
+    return out, up, across
+
+
+def _ears(on, degrees, lean, make):
+    """Two ears on a hair band, each made by `make(base, up, across)` as
+    (ear, inside print), seated on the hair. The band in dark, the ears and
+    their insides cut back from each other."""
+    solid = on.solid.rotate([TILT, 0.0, 0.0])
+    band, section = over_band(solid)
+    ears, insides = [], []
+    for s in (-1.0, 1.0):
+        out, up, across = _ear_frame(degrees * s, lean * s)
+        base = _ray_out(section, (0.0, 0.0), out[:2])
+        base = np.array([base[0], base[1], OVER_Z]) + out * 0.004
+        ear, inside = make(base, up, across)
+        moved = _moved_like({"ear": ear, "inside": inside}, lambda w: seat(w, solid, out, 0.0))
+        ears.append(moved["ear"])
+        insides.append(moved["inside"])
+    ears, insides = union(ears), union(insides)
+    regions = {"main": ears - insides - band, "pink": insides - band, "dark": band - ears - insides}
+    regions = {k: v.rotate([-TILT, 0.0, 0.0]) for k, v in regions.items()}
+    # Its ends kept out from in front of the face.
+    face = wedge(0.0, H.FACE_ANGLE + 3.0) ^ Manifold.cube([1.0, 0.5, 1.0]).translate([-0.5, H.FACE_TOP + 0.004 - 0.5, -0.5])
+    regions["dark"] = regions["dark"] - face
+    return regions
+
+
+def cat_ears(on):
+    """Two pointy cat ears with pink insides on a hair band."""
+    def make(base, up, across):
+        corners = [base - across * 0.04, base + across * 0.04, base + up * 0.085 - across * 0.006]
+        ear = Manifold.batch_hull([blob(c, (r, r, 0.013), 10) for c, r in zip(corners, (0.015, 0.015, 0.007))])
+        front = np.array([0.0, 0.0, -0.009])
+        small = [base - across * 0.024 + up * 0.018, base + across * 0.024 + up * 0.018, base + up * 0.068 - across * 0.005]
+        zone = Manifold.batch_hull([blob(c + front, (0.006, 0.006, 0.006), 8) for c in small] + [blob(c + front * 3.0, (0.006, 0.006, 0.006), 8) for c in small])
+        return ear - zone, ear ^ zone
+    return _ears(on, 38.0, 8.0, make)
+
+
+def bunny_ears(on):
+    """Two tall bunny ears with pink insides on a hair band, leaning out a
+    little."""
+    def make(base, up, across):
+        turn = np.column_stack([across, up, [0.0, 0.0, 1.0]])
+        mid = base + up * 0.085
+        ear = Manifold.batch_hull([blob(mid, (0.027, 0.09, 0.011), 14, turn), ball(base, 0.016, 10)])
+        zone = blob(mid + up * 0.004 + np.array([0.0, 0.0, -0.011]), (0.016, 0.07, 0.008), 12, turn)
+        return ear - zone, ear ^ zone
+    return _ears(on, 24.0, 12.0, make)
+
+
+def bow(at, size, facing, tails=0.0):
+    """A bow: two puffed loops either side of a round knot, the knot at
+    `at`, facing `facing` (+1 for -z, the front, -1 for the back), and two
+    short tails hanging down if `tails` is more than 0."""
+    at = np.asarray(at, float)
+    k = size / 0.03
+    toward = np.array([0.0, 0.0, -facing])
+    loops = []
+    for s in (-1.0, 1.0):
+        end = at + np.array([0.033 * s, 0.006, 0.0]) * k - toward * 0.006 * k
+        loops.append(Manifold.batch_hull([blob(at, (0.006 * k, 0.012 * k, 0.008 * k), 10), blob(end, (0.013 * k, 0.018 * k, 0.009 * k), 12)]))
+    knot = blob(at + toward * 0.006 * k, (0.011 * k, 0.012 * k, 0.009 * k), 12)
+    parts = loops
+    if tails > 0.0:
+        for s in (-1.0, 1.0):
+            tip = at + np.array([0.018 * s, -tails, 0.0]) * k
+            parts.append(H.tuft(at, tip, 0.008 * k, 0.006 * k, 8))
+    return union(parts) - knot, knot
+
+
+def head_bow(on):
+    """A small bow on the hair, at the front of the head on its left."""
+    z, turn, middle = -0.08, -36.0, np.array([0.0, 0.03])
+    out, _, _ = _ear_frame(turn)
+    edge = _ray_out(outline(on.solid, z, 0.02), middle, out[:2])
+    # Lying along the head's curve there, then seated on the hair.
+    place = lambda m: m.rotate([0.0, 0.0, -turn]).translate([edge[0] + out[0] * 0.02, edge[1] + out[1] * 0.02, z])
+    loops, knot = (place(m) for m in bow((0.0, 0.0, 0.0), 0.042, 1.0))
+    return _moved_like({"main": loops, "dark": knot}, lambda w: seat(w, on.solid, out))
+
+
+def _moved_like(regions, move):
+    """Regions moved together the way `move` moves all of them at once."""
+    whole = union(list(regions.values()))
+    shift = np.array(move(whole).bounding_box()[:3]) - np.array(whole.bounding_box()[:3])
+    return {k: v.translate(list(shift)) for k, v in regions.items()}
+
+
+def big_head_bow(on):
+    """A big bow on the back of the head with two short tails."""
+    loops, knot = bow((0.0, 0.09, 0.05), 0.064, -1.0, 0.04)
+    return _moved_like({"main": loops, "dark": knot}, lambda w: seat(w, on.solid, (0.0, 0.0, 1.0), 0.0))
+
+
+def wreath(on):
+    """A ring of pointed leaves round the head, above the brows, every other
+    one a darker green."""
+    bottom, inside = fit_band(on, 0.08, 0.018, (0.0,))
+    # Out by the sag of its flat faces between sections 20 degrees apart.
+    band = ring(bottom, 0.012, lambda a: inside(a) * 1.016 + 0.002, lambda a: inside(a) * 1.016 + 0.006, 0.002, 20.0, ())
+    leaves = [[], []]
+    n = 16
+    for k in range(n):
+        d = 360.0 * k / n
+        a = math.radians(d)
+        tilt = math.radians(28.0 if k % 2 else -28.0)
+        normal = np.array([math.sin(a), 0.0, -math.cos(a)])
+        tangent = np.array([math.cos(a), 0.0, math.sin(a)])
+        along = tangent * math.cos(tilt) + np.array([0.0, 1.0, 0.0]) * math.sin(tilt)
+        across = np.cross(normal, along)
+        at = around(inside(a) * 1.016 + 0.0105, d, bottom(a) + 0.008)
+        tips = [ball(at + along * 0.024 * s, 0.003, 6) for s in (-1.0, 1.0)]
+        leaves[k % 2].append(Manifold.batch_hull(tips + [blob(at, (0.014, 0.0055, 0.014), 8, np.column_stack([along, normal, across]))]))
+    main = union(leaves[0])
+    return {"main": main, "dark": union(leaves[1]) + band - main}
+
+
 STYLES = {
     "racing_helmet": racing_helmet,
     "open_helmet": open_helmet,
@@ -677,11 +918,22 @@ STYLES = {
     "party": party,
     "beret": beret,
     "horns": horns,
+    "head_bow": head_bow,
+    "big_head_bow": big_head_bow,
+    "sideways_cap": sideways_cap,
+    "tilted_cap": tilted_cap,
+    "tipped_beret": tipped_beret,
+    "backwards_cap": backwards_cap,
+    "jester": jester,
+    "cat_ears": cat_ears,
+    "bunny_ears": bunny_ears,
+    "wreath": wreath,
 }
 
 HAIR = {k: "cut" for k in STYLES}
 HAIR.update({"racing_helmet": "hidden", "open_helmet": "hidden", "dino_hood": "hidden", "aviator": "hidden"})
 HAIR.update({"headband": "full", "tiara": "full", "party": "full", "horns": "full"})
+HAIR.update({k: "full" for k in ("head_bow", "big_head_bow", "cat_ears", "bunny_ears", "wreath")})
 
 # How a piece worn on the hair is fitted to each hairdo: "around" grows it
 # out round the hair (and may lift it a little and move it back), "over"
@@ -689,7 +941,7 @@ HAIR.update({"headband": "full", "tiara": "full", "party": "full", "horns": "ful
 FIT = {"party": "on"}
 
 # Made for each hairdo, from the Surface of the head and that hair.
-BANDS = ("headband", "tiara", "horns")
+BANDS = ("headband", "tiara", "horns", "head_bow", "big_head_bow", "cat_ears", "bunny_ears", "wreath")
 
 
 def placed(solid, fit):

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c552ebus3p6et"
+path="res://.godot/imported/headgear_wreath_on_long_swept_light.obj-19d9c1bfbd46d5798ae575b3d318b4af.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_wreath_on_long_swept_light.obj-19d9c1bfbd46d5798ae575b3d318b4af.mesh"]
+
+source_file="res://characters/meshes/headgear_wreath_on_long_swept_light.obj"
+dest_files=["res://.godot/imported/headgear_wreath_on_long_swept_light.obj-19d9c1bfbd46d5798ae575b3d318b4af.mesh", "res://.godot/imported/headgear_wreath_on_long_swept_light.obj-19d9c1bfbd46d5798ae575b3d318b4af.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

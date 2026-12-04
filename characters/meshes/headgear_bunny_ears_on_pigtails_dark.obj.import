@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d3qawj8nf8x8n"
+path="res://.godot/imported/headgear_bunny_ears_on_pigtails_dark.obj-316a00fee5f17768168e53cbb33a03aa.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_bunny_ears_on_pigtails_dark.obj-316a00fee5f17768168e53cbb33a03aa.mesh"]
+
+source_file="res://characters/meshes/headgear_bunny_ears_on_pigtails_dark.obj"
+dest_files=["res://.godot/imported/headgear_bunny_ears_on_pigtails_dark.obj-316a00fee5f17768168e53cbb33a03aa.mesh", "res://.godot/imported/headgear_bunny_ears_on_pigtails_dark.obj-316a00fee5f17768168e53cbb33a03aa.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

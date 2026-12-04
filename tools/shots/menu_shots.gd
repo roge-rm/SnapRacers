@@ -298,6 +298,8 @@ func _screens(only: Array) -> void:
 		await _garage_shots()
 	if want.call("driver"):
 		await _driver_shots()
+	if only.has("driver_hats"):
+		await _driver_hats()
 	if want.call("track_editor"):
 		await _track_editor_shots()
 	# Frames mid-way through the menus' motion, slowed down, only when asked.
@@ -416,6 +418,21 @@ func _driver_shots() -> void:
 	await save("driver_load")
 	driver.ui._load_popup.hide()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(shot_path))
+
+
+## The driver screen's headgear drawer scrolled to its end, where the newest
+## pieces are, only when asked for.
+func _driver_hats() -> void:
+	Game.character = Game.roster_driver("fizz").duplicate_design()
+	Game.show_driver()
+	var driver: DriverBuilder = await screen_of(DriverBuilder)
+	driver.ui.show_slot("headgear")
+	await ready_pictures()
+	var scroll: ScrollContainer = driver.ui._drawer.find_children("*", "ScrollContainer", true, false)[0]
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+	await ready_pictures()
+	driver._last_touch = 0.0
+	await save("driver_hats")
 
 
 ## The track editor, with its card open, a piece picked out (with and

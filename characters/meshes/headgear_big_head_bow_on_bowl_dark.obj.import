@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bhkti6vjrrece"
+path="res://.godot/imported/headgear_big_head_bow_on_bowl_dark.obj-d6e6a99278579e8d0ba1d9baa86cd53f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_big_head_bow_on_bowl_dark.obj-d6e6a99278579e8d0ba1d9baa86cd53f.mesh"]
+
+source_file="res://characters/meshes/headgear_big_head_bow_on_bowl_dark.obj"
+dest_files=["res://.godot/imported/headgear_big_head_bow_on_bowl_dark.obj-d6e6a99278579e8d0ba1d9baa86cd53f.mesh", "res://.godot/imported/headgear_big_head_bow_on_bowl_dark.obj-d6e6a99278579e8d0ba1d9baa86cd53f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

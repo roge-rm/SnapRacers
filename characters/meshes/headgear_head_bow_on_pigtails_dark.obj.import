@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c5d7385f1lbaa"
+path="res://.godot/imported/headgear_head_bow_on_pigtails_dark.obj-d5f7674f8ac0fc1af2f0c2e3160f6f15.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_head_bow_on_pigtails_dark.obj-d5f7674f8ac0fc1af2f0c2e3160f6f15.mesh"]
+
+source_file="res://characters/meshes/headgear_head_bow_on_pigtails_dark.obj"
+dest_files=["res://.godot/imported/headgear_head_bow_on_pigtails_dark.obj-d5f7674f8ac0fc1af2f0c2e3160f6f15.mesh", "res://.godot/imported/headgear_head_bow_on_pigtails_dark.obj-d5f7674f8ac0fc1af2f0c2e3160f6f15.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b3w4a8lgurffi"
+path="res://.godot/imported/headgear_head_bow_on_bob_main.obj-00d34057abbf6c03dbc3cd5d6c0d636d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_head_bow_on_bob_main.obj-00d34057abbf6c03dbc3cd5d6c0d636d.mesh"]
+
+source_file="res://characters/meshes/headgear_head_bow_on_bob_main.obj"
+dest_files=["res://.godot/imported/headgear_head_bow_on_bob_main.obj-00d34057abbf6c03dbc3cd5d6c0d636d.mesh", "res://.godot/imported/headgear_head_bow_on_bob_main.obj-00d34057abbf6c03dbc3cd5d6c0d636d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

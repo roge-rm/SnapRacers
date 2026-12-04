@@ -6,10 +6,13 @@ extends SceneTree
 ## judge the shine. Like the other shots it needs a screen, and saves in
 ## build/shots/characters.
 ##   DISPLAY=:0 tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . -s tools/shots/character_shots.gd
-## Add --out=/some/folder to save them there as well, and --only=necks,faces
+## Add --out=/some/folder to save them there as well, --gear=cap,crown and
+## --hairs=short,afro for which headgear and hair headgear_hair shows, and
+## --only=necks,faces
 ## (any of figure, looks, closeup, necks, faces, hair, facial_hair, combos,
 ## headgear, headgear_hair, headgear_karts, torsos, arms, arm_closeups,
-## outfits, legs, backs, long_hair, seam, pieces_check, roster)
+## outfits, legs, backs, long_hair, seam, pieces_check, roster, and
+## headgear_close only when asked for)
 ## for just those sheets.
 
 const OUT := "res://build/shots/characters"
@@ -18,6 +21,9 @@ const COLUMNS := 4
 
 var _out_too := ""
 var _only: Array = []
+var _gear_list: Array = []
+var _hair_list: Array = []
+var _side := false
 var _view: SubViewport
 var _camera: Camera3D
 var _stand: Node3D
@@ -31,6 +37,12 @@ func _initialize() -> void:
 			_out_too = arg.substr(6)
 		elif arg.begins_with("--only="):
 			_only = arg.substr(7).split(",")
+		elif arg.begins_with("--gear="):
+			_gear_list = arg.substr(7).split(",")
+		elif arg == "--side":
+			_side = true
+		elif arg.begins_with("--hairs="):
+			_hair_list = arg.substr(8).split(",")
 	DisplayServer.window_set_size(TILE)
 	_view = SubViewport.new()
 	_view.size = TILE
@@ -150,6 +162,8 @@ func _run() -> void:
 		await _headgear()
 	if wanted("headgear_hair"):
 		await _headgear_hair()
+	if _only.has("headgear_close"):
+		await _headgear_close()
 	if wanted("headgear_karts"):
 		await _headgear_karts()
 	if wanted("torsos"):
@@ -350,7 +364,7 @@ func _combos() -> void:
 
 
 ## A colour for each piece of headgear on the sheets.
-const GEAR_COLOURS := {"crown": "#c9a227", "tiara": "#c8ccd0", "mushroom": "#c4281c", "cowboy": "#a0703c", "top_hat": "#2b2b2b", "wizard": "#4b3a8f", "pirate": "#2b2b2b", "viking": "#9aa0a6", "beanie": "#4b9f4a", "cap": "#0d69ab", "hard_hat": "#f2cd37", "dino_hood": "#4b9f4a", "aviator": "#7a4a2a", "horns": "#c4281c", "party": "#d86cb0", "beret": "#c4281c", "headband": "#f2f2f2"}
+const GEAR_COLOURS := {"crown": "#c9a227", "tiara": "#c8ccd0", "mushroom": "#c4281c", "cowboy": "#a0703c", "top_hat": "#2b2b2b", "wizard": "#4b3a8f", "pirate": "#2b2b2b", "viking": "#9aa0a6", "beanie": "#4b9f4a", "cap": "#0d69ab", "hard_hat": "#f2cd37", "dino_hood": "#4b9f4a", "aviator": "#7a4a2a", "horns": "#c4281c", "party": "#d86cb0", "beret": "#c4281c", "headband": "#f2f2f2", "head_bow": "#d86cb0", "big_head_bow": "#c4281c", "tilted_cap": "#0d69ab", "sideways_cap": "#237841", "tipped_beret": "#6c3fb5", "backwards_cap": "#c4281c", "jester": "#6c3fb5", "cat_ears": "#3c3f44", "bunny_ears": "#f2f2f2", "wreath": "#237841"}
 
 
 func _gear(design: CharacterDesign, style: String) -> void:
@@ -379,10 +393,10 @@ func _headgear_hair() -> void:
 	var size := Vector2i(320, 370)
 	_view.size = size
 	DisplayServer.window_set_size(size)
-	var gear := ["none", "cap", "beanie", "cowboy", "crown", "top_hat", "headband", "tiara", "party", "horns"]
+	var gear: Array = _gear_list if not _gear_list.is_empty() else ["none", "cap", "beanie", "cowboy", "crown", "top_hat", "headband", "tiara", "party", "horns"]
 	var middle := Vector3(0.0, 0.95, 0.0)
 	var shots := []
-	for hair in ["afro", "mohawk", "spiky", "bun", "pigtails", "ponytail", "long", "princess"]:
+	for hair in _hair_list if not _hair_list.is_empty() else ["afro", "mohawk", "spiky", "bun", "pigtails", "ponytail", "long", "princess"]:
 		for style in gear:
 			var design := bare()
 			design.set_piece("hair", hair, Color("#6b4430"))
@@ -390,6 +404,31 @@ func _headgear_hair() -> void:
 			rig(design, false)
 			shots.append(await snap("%s, %s" % [hair, style], middle + Vector3(-0.6, 0.25, -1.0).normalized() * 1.85, middle))
 	save(sheet(shots, gear.size(), size), "headgear_hair.png")
+	_view.size = TILE
+	DisplayServer.window_set_size(TILE)
+
+
+## Close up from the front and from behind (or the side with --side), each
+## piece of headgear in --gear on each hairdo in --hairs.
+func _headgear_close() -> void:
+	var size := Vector2i(320, 300)
+	_view.size = size
+	DisplayServer.window_set_size(size)
+	var middle := Vector3(0.0, 1.0, 0.0)
+	var shots := []
+	for style in _gear_list if not _gear_list.is_empty() else CharacterDesign.styles("headgear"):
+		for hair in _hair_list if not _hair_list.is_empty() else ["short", "long"]:
+			var design := bare()
+			design.set_piece("hair", hair, Color("#6b4430"))
+			_gear(design, style)
+			rig(design, false)
+			shots.append(await snap("%s, %s" % [style, hair], middle + Vector3(-0.5, 0.25, -1.0).normalized() * 1.25, middle))
+			if _side:
+				shots.append(await snap("side", middle + Vector3(1.0, 0.2, 0.0).normalized() * 1.25, middle))
+			else:
+				shots.append(await snap("behind", middle + Vector3(0.6, 0.3, 1.0).normalized() * 1.25, middle))
+	var columns: int = 2 * (_hair_list.size() if not _hair_list.is_empty() else 2)
+	save(sheet(shots, columns, size), "headgear_close.png")
 	_view.size = TILE
 	DisplayServer.window_set_size(TILE)
 

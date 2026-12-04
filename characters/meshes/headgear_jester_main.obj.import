@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://brhrefy0dwqkj"
+path="res://.godot/imported/headgear_jester_main.obj-4f2e346b027d55d7ec3e24ba8499c8ed.mesh"
+
+[deps]
+
+files=["res://.godot/imported/headgear_jester_main.obj-4f2e346b027d55d7ec3e24ba8499c8ed.mesh"]
+
+source_file="res://characters/meshes/headgear_jester_main.obj"
+dest_files=["res://.godot/imported/headgear_jester_main.obj-4f2e346b027d55d7ec3e24ba8499c8ed.mesh", "res://.godot/imported/headgear_jester_main.obj-4f2e346b027d55d7ec3e24ba8499c8ed.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
