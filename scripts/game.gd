@@ -466,8 +466,9 @@ func start_grand_prix(which: Variant, two := false) -> void:
 	grand_prix.difficulty = difficulty()
 	grand_prix.weather = weather()
 	grand_prix.time = time_of_day()
-	# A cup of yours keeps the items it was made with.
-	grand_prix.items = Powerups.clean(which.items) if which is Dictionary and which.has("items") else items()
+	# A cup of yours made with No or Some items keeps them, the rest follow
+	# Race options.
+	grand_prix.items = Powerups.clean(which.items) if which is Dictionary and which.get("items") is Array else items()
 	grand_prix.reversed = reversed()
 	grand_prix.mirrored = mirrored()
 	show_race(grand_prix.track_path())

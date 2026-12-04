@@ -158,7 +158,11 @@ func to_cup(id: String) -> Dictionary:
 		if file != null:
 			file.store_string(JSON.stringify(races[i].course))
 		paths.append(to)
-	var out := {"id": id, "name": name, "paths": paths, "items": items_on()}
+	var out := {"id": id, "name": name, "paths": paths}
+	# Only a cup made with No or Some items brings them, the rest follow
+	# Race options.
+	if items != null:
+		out["items"] = items.duplicate()
 	out.merge(award(trophy))
 	return out
 

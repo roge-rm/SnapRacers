@@ -151,6 +151,25 @@ func _cups() -> void:
 	Game.start_grand_prix("baseplate")
 	check(Game.grand_prix.items.is_empty(), "the game's cups race with the picked items")
 	Game.grand_prix = null
+	cup.set_items(null)
+	var plain := cup.to_cup("mine_items_test")
+	check(not plain.has("items"), "a cup of yours left on All items has no say")
+	Game.start_grand_prix(plain)
+	check(Game.grand_prix.items.is_empty(), "so it follows Race options No items")
+	Game.grand_prix = null
+	Game.start_grand_prix(CupDesign.from_dict(old).to_cup("mine_items_test"))
+	check(Game.grand_prix.items.is_empty(), "and so does an old cup file without items")
+	Game.grand_prix = null
+	check(not Lobby._your_cup(cup).has("items"), "and online it leaves the lobby's items alone")
+	cup.set_items(["ghost"])
+	Game.start_grand_prix(cup.to_cup("mine_items_test"))
+	check(Array(Game.grand_prix.items) == ["ghost"], "a cup with its own items keeps them over No items")
+	Game.grand_prix = null
+	cup.set_items([])
+	Game.set_items_choice(Powerups.ALL_ITEMS)
+	Game.start_grand_prix(cup.to_cup("mine_items_test"))
+	check(Game.grand_prix.items.is_empty(), "and a cup made with No items keeps that over All items")
+	Game.grand_prix = null
 	Game.set_items_choice(Powerups.ALL_ITEMS)
 	DirAccess.remove_absolute(path)
 	Game.show_menu()
