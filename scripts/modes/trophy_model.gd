@@ -15,7 +15,8 @@ extends RefCounted
 ## lidded cup with tall handles, a racing helmet, a little kart, an anchor, a
 ## lighthouse, a sailboat, a penguin, a dinosaur, a pine tree, a mushroom, a
 ## heart, a sun, a crescent moon with a star, a rainbow, a traffic cone, a
-## stopwatch, a gem and a bell.
+## stopwatch, a gem, a bell, a rubber duck, an ice cream cone, a butterfly, a
+## castle tower and a guitar.
 ##
 ## It comes in plain light grey, for a cup you haven't won yet, or in gold,
 ## silver or bronze for your best finish. The plinth keeps its colours either
@@ -58,6 +59,11 @@ const EXTRAS := {
 	"extra:stopwatch": {"name": "Stopwatch", "top": "stopwatch", "colour": "#495057"},
 	"extra:gem": {"name": "Gem", "top": "gem", "colour": "#7209b7"},
 	"extra:bell": {"name": "Bell", "top": "bell", "colour": "#b56576"},
+	"extra:rubber_duck": {"name": "Rubber duck", "top": "duck", "colour": "#4895ef"},
+	"extra:ice_cream": {"name": "Ice cream cone", "top": "ice_cream", "colour": "#b7e4c7"},
+	"extra:butterfly": {"name": "Butterfly", "top": "butterfly", "colour": "#f4a261"},
+	"extra:castle_tower": {"name": "Castle tower", "top": "castle_tower", "colour": "#5e548e"},
+	"extra:guitar": {"name": "Guitar", "top": "guitar", "colour": "#9d0208"},
 }
 const FINISHES := ["grey", "gold", "silver", "bronze"]
 const GOLD := Color("#f2b632")
@@ -203,6 +209,16 @@ static func pieces(spec: Dictionary, colour: Color, finish := "grey") -> Array:
 			_gem(add, metal)
 		"bell":
 			_bell(add, metal)
+		"duck":
+			_duck(add, metal, finish)
+		"ice_cream":
+			_ice_cream(add, metal, finish)
+		"butterfly":
+			_butterfly(add, metal, finish)
+		"castle_tower":
+			_castle_tower(add, metal, finish)
+		"guitar":
+			_guitar(add, metal, finish)
 		_:
 			_cup(add, metal)
 	return out
@@ -1131,6 +1147,196 @@ static func _bell(add: Callable, metal: Material) -> void:
 	add.call(MeshKit.rounded_cylinder(0.03, top - low - 0.5, 0.01, 10), _up((low + 0.5 + top) * 0.5), metal)
 	add.call(MeshKit.rounded_cylinder(0.015, 0.2, 0.005, 8), _up(low + 0.12), metal)
 	add.call(_ball(0.06, 14), _up(low - 0.03), metal)
+
+
+## An ellipse outline, `size` across, with its middle at `centre`, turned by
+## `turn` radians.
+static func _oval(size: Vector2, centre := Vector2.ZERO, turn := 0.0, points := 28) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points:
+		var a := TAU * i / points
+		out.append(centre + (Vector2(cos(a) * size.x, sin(a) * size.y) * 0.5).rotated(turn))
+	return out
+
+
+## A rubber duck afloat on a round puddle, side on and facing right: a
+## plump body with wings and a tail flicked up, a round head, a flat beak
+## and an eye each side.
+static func _duck(add: Callable, metal: Material, finish: String) -> void:
+	add.call(MeshKit.rounded_cylinder(0.36, 0.06, 0.02, 32), _up(TOP_AT + 0.03), metal)
+	var body := Vector3(-0.03, TOP_AT + 0.27, 0.0)
+	add.call(_ball(0.3, 28), Transform3D(Basis.from_scale(Vector3(1.25, 0.8, 1.0)), body), metal)
+	var tail := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.13, 0.0), Vector2(0.1, 0.1), Vector2(0.0, 0.2)])
+	add.call(MeshKit.lathe(tail, 16), _pointing(Vector3(-1.0, 1.1, 0.0), body + Vector3(-0.3, 0.06, 0.0)), metal)
+	for z in [-1.0, 1.0]:
+		add.call(_ball(0.14, 18), Transform3D(Basis(Vector3.BACK, 0.25) * Basis.from_scale(Vector3(1.5, 0.75, 0.45)), body + Vector3(-0.06, 0.04, z * 0.27)), metal)
+	var head := body + Vector3(0.18, 0.39, 0.0)
+	add.call(_ball(0.19, 24), Transform3D(Basis.IDENTITY, head), metal)
+	add.call(_ball(0.085, 16), Transform3D(Basis.from_scale(Vector3(1.5, 0.45, 1.25)), head + Vector3(0.2, -0.04, 0.0)), metal)
+	for z in [-1.0, 1.0]:
+		add.call(MeshKit.rounded_cylinder(0.035, 0.03, 0.012, 14), _toward_front(head + Vector3(0.07, 0.05, z * 0.17)), _tint(finish))
+
+
+## An ice cream cone standing in a holder, with a waffle pattern on the cone, two
+## scoops with drips and sprinkles, and a cherry on top.
+static func _ice_cream(add: Callable, metal: Material, finish: String) -> void:
+	add.call(MeshKit.rounded_cylinder(0.13, 0.08, 0.02, 20), _up(TOP_AT + 0.04), metal)
+	var socket := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.12, 0.1), Vector2(0.11, 0.11), Vector2(0.0, 0.11)])
+	add.call(MeshKit.lathe(socket, 20), _up(TOP_AT + 0.08), metal)
+	var tip := TOP_AT + 0.12
+	var tall := 0.48
+	var wide := 0.22
+	var cone := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.025, 0.0), Vector2(wide, tall), Vector2(0.0, tall)])
+	add.call(MeshKit.lathe(cone, 24), _up(tip), metal)
+	# Ridges up and round the cone, like a waffle.
+	for k in 8:
+		var a := TAU * k / 8.0 + PI / 8.0
+		var from := Vector3(sin(a) * 0.04, 0.06, -cos(a) * 0.04)
+		var to := Vector3(sin(a) * wide, tall, -cos(a) * wide)
+		add.call(MeshKit.rounded_cylinder(0.014, from.distance_to(to), 0.006, 6), _pointing(to - from, Vector3(0.0, tip, 0.0) + (from + to) * 0.5), metal)
+	for h in [0.16, 0.27, 0.38]:
+		add.call(MeshKit.arc_tube(0.025 + (wide - 0.025) * h / tall, 0.014, 0.0, TAU, 24, 6), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, tip + h, 0.0)), metal)
+	add.call(MeshKit.rounded_cylinder(wide + 0.02, 0.05, 0.02, 24), _up(tip + tall), metal)
+	var low := Vector3(0.0, tip + tall + 0.12, 0.0)
+	add.call(_ball(0.23, 28), Transform3D(Basis.from_scale(Vector3(1.0, 0.85, 1.0)), low), metal)
+	# A melting rim round the bottom of the first scoop, with drips.
+	add.call(MeshKit.arc_tube(0.215, 0.035, 0.0, TAU, 28, 8), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), low + Vector3(0.0, -0.08, 0.0)), metal)
+	for k in 5:
+		var a := TAU * k / 5.0 + 0.3
+		var long := 0.09 if k % 2 == 0 else 0.06
+		add.call(_ball(0.04, 10), Transform3D(Basis.from_scale(Vector3(1.0, long / 0.04, 1.0)), low + Vector3(sin(a) * 0.22, -0.1 - long * 0.4, -cos(a) * 0.22)), metal)
+	var high := low + Vector3(0.0, 0.25, 0.0)
+	add.call(_ball(0.18, 24), Transform3D(Basis.from_scale(Vector3(1.0, 0.9, 1.0)), high), metal)
+	var sprinkle := MeshKit.rounded_cylinder(0.014, 0.05, 0.007, 6)
+	for at in [[50.0, 0.4, 0.5], [50.0, 1.7, -0.6], [50.0, 3.0, 0.9], [50.0, 4.3, -0.2], [50.0, 5.5, 0.3], [20.0, 0.9, -0.8], [20.0, 2.3, 0.4], [20.0, 3.7, 1.2], [20.0, 5.0, -1.0]]:
+		var e := deg_to_rad(at[0])
+		var around: float = at[1]
+		var flat := Vector3(sin(around), 0.0, -cos(around))
+		var where := flat * cos(e) * 0.18 + Vector3.UP * sin(e) * 0.162
+		add.call(sprinkle, _pointing(flat.cross(Vector3.UP).rotated(where.normalized(), at[2]), high + where), _tint(finish))
+	add.call(_ball(0.06, 14), _up(high.y + 0.2), metal)
+	add.call(MeshKit.rounded_cylinder(0.012, 0.09, 0.005, 6), Transform3D(Basis(Vector3.BACK, -0.4), Vector3(0.02, high.y + 0.28, 0.0)), metal)
+
+
+## A butterfly on a post, facing out with its wings spread a little
+## forward: big upper wings, smaller lower ones, spots, a round body and
+## two feelers with knobs.
+static func _butterfly(add: Callable, metal: Material, finish: String) -> void:
+	add.call(MeshKit.rounded_cylinder(0.07, 0.32, 0.02, 16), _up(TOP_AT + 0.16), metal)
+	var middle := Vector3(0.0, TOP_AT + 0.6, 0.0)
+	for side in [-1.0, 1.0]:
+		var wing := Transform3D(Basis(Vector3.UP, side * 0.12) * Basis(Vector3.UP, PI * 0.5), middle + Vector3(0.0, 0.0, 0.02))
+		var upper := _oval(Vector2(0.5, 0.4), Vector2(side * 0.24, 0.16), side * 0.5)
+		var lower := _oval(Vector2(0.32, 0.28), Vector2(side * 0.16, -0.17), -side * 0.5)
+		add.call(BrickShapes.extrude(upper, 0.06), wing, metal)
+		add.call(BrickShapes.extrude(lower, 0.06), wing, metal)
+		for spot in [[0.27, 0.2, 0.06], [0.17, -0.19, 0.045]]:
+			add.call(MeshKit.rounded_cylinder(spot[2], 0.02, 0.006, 14), wing * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.035, spot[1], side * spot[0])), _tint(finish))
+		var feeler := Vector3(side * 0.12, 0.27, -0.03)
+		var from := middle + Vector3(side * 0.02, 0.2, -0.03)
+		add.call(MeshKit.rounded_cylinder(0.014, (middle + feeler).distance_to(from), 0.006, 8), _pointing(middle + feeler - from, (from + middle + feeler) * 0.5), metal)
+		add.call(_ball(0.035, 12), Transform3D(Basis.IDENTITY, middle + feeler), metal)
+	var body := PackedVector2Array([
+		Vector2(0.0, -0.3), Vector2(0.04, -0.28), Vector2(0.055, -0.15), Vector2(0.06, 0.05), Vector2(0.05, 0.12), Vector2(0.0, 0.13),
+	])
+	add.call(MeshKit.lathe(body, 16), Transform3D(Basis.IDENTITY, middle + Vector3(0.0, 0.0, -0.03)), metal)
+	add.call(_ball(0.075, 16), Transform3D(Basis.IDENTITY, middle + Vector3(0.0, 0.19, -0.03)), metal)
+
+
+## A round castle tower on a rocky step, with a door, arrow slits, a wider
+## top with battlements and a pennant flying from a pole.
+static func _castle_tower(add: Callable, metal: Material, finish: String) -> void:
+	add.call(_brick(Vector3(0.66, 0.1, 0.66)), _up(TOP_AT + 0.05), metal)
+	var low := TOP_AT + 0.1
+	var tall := 0.62
+	var wall := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.27, 0.0), Vector2(0.25, tall), Vector2(0.0, tall)])
+	add.call(MeshKit.lathe(wall, 24), _up(low), metal)
+	# Rows of stones standing out of the wall, clear of the door.
+	for row in 3:
+		var h: float = [0.1, 0.25, 0.55][row]
+		var r := 0.27 - 0.02 * h / tall
+		for k in 8:
+			var a := TAU * (k + 0.5 * (row % 2)) / 8.0 + 0.2
+			if row < 2 and absf(wrapf(a, -PI, PI)) < 0.45:
+				continue
+			add.call(_small(Vector3(0.13, 0.07, 0.04)), Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * r, low + h, -cos(a) * r)), metal)
+	var door := PackedVector2Array()
+	door.append(Vector2(-0.08, 0.0))
+	door.append(Vector2(0.08, 0.0))
+	for i in 9:
+		var a := PI * i / 8.0
+		door.append(Vector2(cos(a) * 0.08, 0.16 + sin(a) * 0.08))
+	var shape: Array = _front(door, 0.03, Vector3(0.0, low, -0.265))
+	add.call(shape[0], shape[1], _tint(finish))
+	for a in [-1.2, 0.0, 1.2]:
+		var r := 0.255
+		add.call(_small(Vector3(0.04, 0.13, 0.03)), Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * r, low + 0.42, -cos(a) * r)), _tint(finish))
+	var top := low + tall
+	var ledge := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.25, 0.0), Vector2(0.33, 0.08), Vector2(0.33, 0.18), Vector2(0.0, 0.18)])
+	add.call(MeshKit.lathe(ledge, 24), _up(top - 0.02), metal)
+	for k in 8:
+		var a := TAU * k / 8.0 + PI / 8.0
+		add.call(_small(Vector3(0.13, 0.12, 0.08)), Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * 0.28, top + 0.22, -cos(a) * 0.28)), metal)
+	add.call(MeshKit.rounded_cylinder(0.018, 0.36, 0.006, 8), _up(top + 0.32), metal)
+	add.call(_ball(0.03, 10), _up(top + 0.51), metal)
+	var flag := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.24, 0.06), Vector2(0.0, 0.13)])
+	shape = _front(flag, 0.025, Vector3(0.015, top + 0.35, 0.0))
+	add.call(shape[0], shape[1], metal)
+
+
+## A guitar leaning back a little on a stand: a round body with a waist, a
+## dark sound hole, a bridge, a neck with frets, a headstock with pegs and
+## four strings.
+static func _guitar(add: Callable, metal: Material, finish: String) -> void:
+	add.call(_brick(Vector3(0.5, 0.08, 0.3)), _up(TOP_AT + 0.04), metal)
+	for x in [-0.17, 0.17]:
+		add.call(_small(Vector3(0.06, 0.14, 0.2)), _up(TOP_AT + 0.13, x), metal)
+	var foot := Vector3(0.0, TOP_AT + 0.08, 0.0)
+	var lean := Basis(Vector3.BACK, -0.18) * Basis(Vector3.RIGHT, 0.12)
+	var on := func(p: Vector3) -> Vector3: return foot + lean * p
+	var lower := 0.25
+	var upper := 0.19
+	var apart := 0.35
+	var body := _guitar_body(lower, upper, apart)
+	var flat := Basis(Vector3.UP, PI * 0.5)
+	add.call(BrickShapes.extrude(body, 0.12, true), Transform3D(lean * flat, on.call(Vector3.ZERO)), metal)
+	add.call(MeshKit.rounded_cylinder(0.075, 0.02, 0.006, 20), Transform3D(lean * Basis(Vector3.RIGHT, PI * 0.5), on.call(Vector3(0.0, 0.38, -0.06))), _tint(finish))
+	add.call(MeshKit.arc_tube(0.085, 0.01, 0.0, TAU, 20, 6), Transform3D(lean, on.call(Vector3(0.0, 0.38, -0.065))), metal)
+	add.call(_small(Vector3(0.18, 0.04, 0.03)), Transform3D(lean, on.call(Vector3(0.0, 0.18, -0.07))), metal)
+	var neck_from := 0.7
+	var neck_long := 0.44
+	add.call(_small(Vector3(0.08, neck_long, 0.06)), Transform3D(lean, on.call(Vector3(0.0, neck_from + neck_long * 0.5, 0.0))), metal)
+	for k in 5:
+		add.call(_small(Vector3(0.085, 0.012, 0.015)), Transform3D(lean, on.call(Vector3(0.0, neck_from + 0.05 + k * 0.09, -0.035))), metal)
+	var head := neck_from + neck_long + 0.08
+	add.call(MeshKit.rounded_box(Vector3(0.13, 0.18, 0.05), 0.02, 1.0, 3), Transform3D(lean, on.call(Vector3(0.0, head, 0.0))), metal)
+	for y in [-0.05, 0.0, 0.05]:
+		for side in [-1.0, 1.0]:
+			add.call(MeshKit.rounded_cylinder(0.018, 0.06, 0.006, 8), Transform3D(lean * Basis(Vector3.BACK, PI * 0.5), on.call(Vector3(side * 0.09, head + y, 0.0))), metal)
+	for x in [-0.024, -0.008, 0.008, 0.024]:
+		var from := 0.18
+		var to := neck_from + neck_long
+		add.call(_small(Vector3(0.007, to - from, 0.008)), Transform3D(lean, on.call(Vector3(x, (from + to) * 0.5, -0.065))), metal)
+
+
+## The outline of a guitar's body standing on its bottom edge: a big round
+## lower part and a smaller upper one, `apart` between their middles, which
+## makes the waist where they meet.
+static func _guitar_body(lower: float, upper: float, apart: float) -> PackedVector2Array:
+	var top := lower + apart
+	# Where the two circles cross, on the right.
+	var y := lower + (apart * apart + lower * lower - upper * upper) / (2.0 * apart)
+	var x := sqrt(lower * lower - (y - lower) * (y - lower))
+	var from := atan2(y - lower, x)
+	var out := PackedVector2Array()
+	for i in 33:
+		var a := lerpf(from, -PI - from, i / 32.0)
+		out.append(Vector2(cos(a), sin(a)) * lower + Vector2(0.0, lower))
+	from = atan2(y - top, x)
+	for i in range(1, 24):
+		var a := lerpf(PI - from, from, i / 24.0)
+		out.append(Vector2(cos(a), sin(a)) * upper + Vector2(0.0, top))
+	return out
 
 
 ## A bike sprocket standing up: a ring of pointed teeth on five arms round a
