@@ -13,6 +13,10 @@ signal finished
 const WIDTH := 460.0
 const LABEL_WIDTH := 110.0
 
+## The power-ups last picked for Some items online, kept apart from the
+## saved ones for races on this phone.
+static var _lobby_picked: Array[String] = []
+
 var with_difficulty := false
 ## Whether it's the online lobby's settings (see NetSession).
 var online := false
@@ -153,9 +157,13 @@ func _row(column: VBoxContainer, title: String, action: Callable) -> Button:
 func _next_items() -> void:
 	var at := Powerups.ITEM_PICKS.find(_items_pick())
 	var pick := Powerups.ITEM_PICKS[(at + 1) % Powerups.ITEM_PICKS.size()]
-	if pick == Powerups.SOME_ITEMS and Game.items_picked().is_empty():
-		Game.set_items_picked(Powerups.kinds())
-	_set_items(pick, Game.items_picked())
+	if online:
+		var kinds := _lobby_picked if not _lobby_picked.is_empty() else Game.items_picked()
+		_set_items(pick, kinds if not kinds.is_empty() else Powerups.kinds())
+	else:
+		if pick == Powerups.SOME_ITEMS and Game.items_picked().is_empty():
+			Game.set_items_picked(Powerups.kinds())
+		_set_items(pick, Game.items_picked())
 	if pick == Powerups.SOME_ITEMS:
 		_pick_items.call_deferred()
 
@@ -166,7 +174,10 @@ func _pick_items() -> void:
 	var on: Array = Powerups.clean(Game.net.settings.get("items")) if online else Game.items_picked()
 	var picker := ItemsWindow.open(self, on)
 	picker.done.connect(func(kinds: Array[String]) -> void:
-		Game.set_items_picked(kinds)
+		if online:
+			_lobby_picked = kinds
+		else:
+			Game.set_items_picked(kinds)
 		_set_items(Powerups.choice_of(kinds), kinds)
 		_show()
 		if _change.visible:
