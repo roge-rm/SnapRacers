@@ -1644,8 +1644,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		w.off = off
 		w.contact = contact
 		w.surface = ground.get_meta("surface", "dirt" if off else "asphalt") if ground != null else "asphalt"
-		# Painted mud, gravel, sand or ice off the road has its own grip and
-		# drag. Road always wins, as it isn't tagged offroad.
+		# Painted grass, mud, gravel, sand or ice off the road has its own grip
+		# and drag. Road always wins, as it isn't tagged offroad.
 		if off and paint != null and not paint.is_empty() and not ground.has_meta("trap"):
 			var painted := paint.kind_at(contact.x, contact.z)
 			var info: Dictionary = PaintedAreas.TYPES.get(painted, {})

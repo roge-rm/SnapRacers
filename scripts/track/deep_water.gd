@@ -52,19 +52,20 @@ func is_empty() -> bool:
 	return sea.size == Vector2.ZERO and not island and _pools.is_empty() and (paint == null or not paint.has_deep()) and (waters == null or not waters.has_real())
 
 
-## Sea all round the land inside `shore`, from above, with its surface at
-## `level`.
-func set_island(shore: PackedVector2Array, level: float) -> void:
-	if shore.is_empty():
+## Sea all round the land inside `shores` (see Scenery.island_shores()), from
+## above, with its surface at `level`.
+func set_island(shores: Array[PackedVector2Array], level: float) -> void:
+	if shores.is_empty() or shores[0].is_empty():
 		return
-	var box := Rect2(shore[0], Vector2.ZERO)
-	for p in shore:
-		box = box.expand(p)
+	var box := Rect2(shores[0][0], Vector2.ZERO)
+	for shore in shores:
+		for p in shore:
+			box = box.expand(p)
 	box = box.grow(CELL * 2.0)
 	_origin = box.position
 	_cols = int(box.size.x / CELL) + 1
 	_rows = int(box.size.y / CELL) + 1
-	_land = Scenery.inside_grid(shore, _origin + Vector2.ONE * CELL * 0.5, _cols, _rows, CELL)
+	_land = Scenery.inside_all(shores, _origin + Vector2.ONE * CELL * 0.5, _cols, _rows, CELL)
 	island = true
 	island_level = level
 

@@ -314,7 +314,7 @@ varying flat float pattern;
 varying flat float grain;
 """ + COMMON + """
 // Painted ground's patterns (see Scenery.PAINT_GRAIN): 1 mud, 2 gravel,
-// 3 sand, 4 ice, 5 dark crust round lava, 6 lava, 7 slime. p is in metres.
+// 3 sand, 4 ice, 5 dark crust round lava, 6 lava, 7 slime, 8 grass. p is in metres.
 // Fine detail fades out with distance so it doesn't shimmer. Lava and slime
 // set how much they glow in glow.
 vec3 painted(vec2 p, vec3 col, float kind, inout float rough, inout float spec, inout vec3 glow) {
@@ -357,6 +357,12 @@ vec3 painted(vec2 p, vec3 col, float kind, inout float rough, inout float spec, 
 		vec2 i = floor(c + 0.5 * vec2(0.0, mod(floor(c.x), 2.0)));
 		col *= 0.8 + 0.4 * hash(i);
 		col *= 1.0 - 0.35 * max(seam(c.x, 1.0, 0.05), seam(c.y + 0.5 * mod(floor(c.x), 2.0), 1.0, 0.05)) * crisp;
+		rough = 0.95;
+		spec = 0.08;
+	} else if (kind > 7.5) {
+		// Grass: soft patches of lighter and darker green and fine blades.
+		col *= 0.9 + 0.2 * blotches(p * 0.25);
+		col *= 1.0 + 0.1 * (hash(floor(p * 9.0)) - 0.5) * crisp;
 		rough = 0.95;
 		spec = 0.08;
 	} else {

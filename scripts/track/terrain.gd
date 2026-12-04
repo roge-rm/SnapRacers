@@ -153,19 +153,19 @@ func _work_out_heights() -> void:
 	var high: Array = _spread(_up_high) if drop > 0.0 else []
 	_find_craters(edge)
 	# On an island the ground is just under the sea from ISLAND_WET inside the
-	# shore out, and eases up to the road's kerbs from there. The rings inside
+	# shores out, and eases up to the road's kerbs from there. The rings inside
 	# the shore, CELL apart, say how far in each point is.
 	var rings: Array[PackedByteArray] = []
 	var sea := 0.0
 	if Scenery.theme_named(track.theme).get("island", false):
-		var shore := Scenery.island_shore(track)
-		sea = Scenery.island_level(track, shore) - 0.02
-		if not shore.is_empty():
+		var shores := Scenery.island_shores(track)
+		sea = Scenery.island_level(track, shores) - 0.02
+		if not shores.is_empty():
 			for j in int(ceilf((Scenery.ISLAND_SHORE - Scenery.ISLAND_WET) / CELL)):
-				var ring := Scenery.largest(Geometry2D.offset_polygon(shore, -(Scenery.ISLAND_WET + j * CELL)))
+				var ring := Scenery.shrunk(shores, Scenery.ISLAND_WET + j * CELL)
 				if ring.is_empty():
 					break
-				rings.append(Scenery.inside_grid(ring, origin, cols, rows, CELL))
+				rings.append(Scenery.inside_all(ring, origin, cols, rows, CELL))
 	# Beside a sea along one side the ground eases down to it the same way,
 	# going by how far inland each point is.
 	var side: Array = []
