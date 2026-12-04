@@ -12,6 +12,10 @@ const LAYOUTS := [[false, false], [false, true], [true, false], [true, true]]
 ## most that can change from one sample to the next, so it has no kinks.
 const MOST_STEP := 0.8
 const MOST_KINK := 0.15
+## The same on a split where the line runs up against its branch's edge.
+## There the edge can swing across faster than the line bends between the
+## solver's nodes 6 m apart, and the line takes the edge's turn at once.
+const MOST_KINK_ON_EDGE := 0.25
 const SLACK := 0.001
 const TRACKS := "res://data/tracks"
 
@@ -47,6 +51,7 @@ func _initialize() -> void:
 			var problems := []
 			var biggest_step := 0.0
 			var biggest_kink := 0.0
+			var edge_kink := 0.0
 			for k in count:
 				var o := line.offsets[k]
 				if not is_finite(o) or not is_finite(line.bends[k]):
@@ -61,12 +66,18 @@ func _initialize() -> void:
 					break
 				var next := (k + 1) % count
 				biggest_step = maxf(biggest_step, absf(line.offsets[next] - o))
-				biggest_kink = maxf(biggest_kink, absf(line.offsets[next] - 2.0 * o + line.offsets[(k - 1 + count) % count]))
+				var kink := absf(line.offsets[next] - 2.0 * o + line.offsets[(k - 1 + count) % count])
+				if track.split_sample(k) and _on_edge(line, k, count):
+					edge_kink = maxf(edge_kink, kink)
+				else:
+					biggest_kink = maxf(biggest_kink, kink)
 				widest = maxf(widest, absf(o))
 			if biggest_step > MOST_STEP:
 				problems.append("jumps %.2f m between samples" % biggest_step)
 			if biggest_kink > MOST_KINK:
 				problems.append("kinks by %.2f m" % biggest_kink)
+			if edge_kink > MOST_KINK_ON_EDGE:
+				problems.append("kinks by %.2f m against a branch's edge" % edge_kink)
 			var across := absf(track.line_offset_at(track.length - 0.01) - track.line_offset_at(0.01))
 			if across > MOST_STEP:
 				problems.append("jumps %.2f m at the start line" % across)
@@ -103,6 +114,16 @@ func _initialize() -> void:
 
 ## About how long a lap takes along a line `offsets` right of the middle,
 ## going as fast as its bends allow, with simple braking and speeding up.
+## Whether the line touches the edge of where it may go at sample k or the
+## samples either side.
+func _on_edge(line: RacingLine, k: int, count: int) -> bool:
+	for n: int in [k - 1, k, k + 1]:
+		var j := (n + count) % count
+		if line.offsets[j] - line.lows[j] < 0.01 or line.highs[j] - line.offsets[j] < 0.01:
+			return true
+	return false
+
+
 func _lap_time(track: TrackPath, offsets: PackedFloat32Array, bends: PackedFloat32Array) -> float:
 	const TOP := 28.0
 	const SIDEWAYS := 14.0
