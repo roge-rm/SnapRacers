@@ -93,6 +93,8 @@ Tap your place in the top corner, or press Start on a controller, to open the ra
 
 Drive through a gold stud to get a power-up. You can hold two at once, one on each gadget button. Karts further back have a better chance of getting a strong one.
 
+Race options on the cup screen sets the weather, time of day and items. Pick All items, No items or Some items to choose which power-ups turn up.
+
 | Power-up | What it does |
 |---|---|
 | Turbos | A short boost, a longer boost or three boosts to use separately. |
@@ -242,7 +244,7 @@ Part captions show their size. Hill side views share a 6 m height scale, and loo
 
 Pick a straight to edit its Length in metres. Offsets also have a signed Sideways distance. Type a value or use −/+ for 0.25 m steps. Everything after the piece moves with it, and Undo restores the previous dimensions.
 
-Close it up tries to join the road back to the start using pieces from the drawer. If it can't, the layout stays as it was. Adjust the final bends or straights and try again. The card in the corner says what's stopping the course being raced. Pick the ground, colours, trees and hills, then place landmarks like windmills, castles and lighthouses. The Moon base, Lunar ridge and Crater rim themes have the Moon's low gravity, so jumps go further.
+Close it up tries to join the road back to the start using pieces from the drawer. If it can't, the layout stays as it was. Adjust the final bends or straights and try again. The card in the corner says what's stopping the course being raced. Pick the ground, colours, trees and hills, then place landmarks like windmills, castles and lighthouses. The Moon base, Lunar ridge and Crater rim themes have the Moon's low gravity, so jumps go further. On the Island themes, paint grass, sand, mud, gravel or ash out in the sea to make islands away from the road.
 
 Join ends previews one smooth connector between ground-level ends on flat ground. Use join adds it, or Cancel leaves the layout as it was. Ends that need a turn tighter than the road can carry need more room first.
 
