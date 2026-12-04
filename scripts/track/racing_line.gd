@@ -37,6 +37,9 @@ const SPLIT_LEAD := 30.0
 ## How far before a jump split's kicker its jump branch's line keeps to the
 ## middle of the branch, in metres.
 const JUMP_LEAD := 12.0
+## How far either side of halfway between two splits the lines through
+## them ease together, in metres (see _meet_between_splits()).
+const MEET := 15.0
 ## Over relaxation, which settles it quicker. Anything from 1 to 2 works.
 const OMEGA := 1.6
 ## Stops a level once no node moves more than this in a round, in metres.
@@ -112,7 +115,10 @@ func _init(track: TrackPath) -> void:
 		side_offsets.append(line)
 		side_lows.append(side_low)
 		side_highs.append(side_high)
-		side_bends.append(_measure_bends(track, line))
+	if solved and side_offsets.size() == 2:
+		_meet_between_splits(track)
+	for side in side_offsets.size():
+		side_bends.append(_measure_bends(track, side_offsets[side]))
 	if side_offsets.size() == 1:
 		for list in [side_offsets, side_lows, side_highs, side_bends]:
 			list.append(list[0])
@@ -492,6 +498,31 @@ func _solve(track: TrackPath, low_of: PackedFloat32Array, high_of: PackedFloat32
 		var smooth := 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
 		out[k] = clampf(smooth, low_of[k], high_of[k])
 	return out
+
+
+## Where the lines through two splits close together still differ halfway
+## between them, where a kart goes from one split's line to the next, each
+## eases to halfway between the two over MEET metres either side, so going
+## from one to the other doesn't jump across.
+func _meet_between_splits(track: TrackPath) -> void:
+	var count := track.points.size()
+	var a := side_offsets[0]
+	var b := side_offsets[1]
+	for k in count:
+		var back := (k - 1 + count) % count
+		if zones[k] == zones[back] or absf(b[k] - a[k]) < 0.001:
+			continue
+		var at := track.distances[k]
+		for n in count:
+			var gap := absf(fposmod(track.distances[n] - at + track.length * 0.5, track.length) - track.length * 0.5)
+			if gap >= MEET:
+				continue
+			var w := smoothstep(0.0, 1.0, 1.0 - gap / MEET) * 0.5
+			var apart := b[n] - a[n]
+			a[n] = clampf(a[n] + apart * w, side_lows[0][n], side_highs[0][n])
+			b[n] = clampf(b[n] - apart * w, side_lows[1][n], side_highs[1][n])
+	side_offsets[0] = a
+	side_offsets[1] = b
 
 
 ## How much the line itself bends at each sample, across the road the way
