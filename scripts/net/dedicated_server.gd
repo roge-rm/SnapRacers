@@ -102,7 +102,7 @@ func _load_config() -> void:
 		"tls_cert": "", "tls_key": "",
 		"mode": NetSession.SINGLE, "course": "peach_pit", "cup": "baseplate", "laps": 3,
 		"ai": true, "difficulty": Difficulty.DEFAULT, "weather": Conditions.RANDOM, "time": Conditions.RANDOM,
-		"reversed": false, "mirrored": false,
+		"items": Powerups.ALL_ITEMS, "reversed": false, "mirrored": false,
 		"start_after": 10, "standings_for": 15,
 	}
 	var data = JSON.parse_string(FileAccess.get_file_as_string(config_path)) if FileAccess.file_exists(config_path) else null
@@ -173,9 +173,21 @@ func _settings_from_config() -> Dictionary:
 		"difficulty": config.difficulty,
 		"weather": config.weather,
 		"time": config.time,
+		"items": Array(items_from(str(config.items))),
 		"reversed": _flag(config.reversed),
 		"mirrored": _flag(config.mirrored),
 	}
+
+
+## The power-ups for the items setting: all, none, or ids with commas
+## between, like "turbo,shield".
+static func items_from(value: String) -> Array[String]:
+	match value.strip_edges():
+		Powerups.ALL_ITEMS:
+			return Powerups.kinds()
+		Powerups.NO_ITEMS:
+			return []
+	return Powerups.clean(Array(value.replace(" ", "").split(",")))
 
 
 ## on/off from the admin, or a boolean already in the config.
@@ -300,6 +312,10 @@ func _check_setting(key: String, value: Variant) -> String:
 		"time":
 			if not str(value) in Conditions.TIME_PICKS:
 				return "The time of day is one of %s" % ", ".join(Conditions.TIME_PICKS)
+		"items":
+			var words := str(value).replace(" ", "").split(",")
+			if not str(value) in [Powerups.ALL_ITEMS, Powerups.NO_ITEMS] and not Array(words).all(func(w): return Powerups.ALL.has(w)):
+				return "Items are all, none, or some of %s with commas between" % ", ".join(Powerups.kinds())
 		"reversed", "mirrored":
 			if typeof(value) != TYPE_BOOL and not str(value).to_lower() in ["on", "off"]:
 				return "%s is on or off" % ("Reversed" if key == "reversed" else "Mirrored")

@@ -24,6 +24,8 @@ var trophy := ""
 ## The races in order, each { "from": where the course came from, "course":
 ## the course itself }.
 var races: Array = []
+## The power-ups its races have, or null for every one. Empty is no items.
+var items: Variant = null
 
 
 static func from_dict(data: Dictionary) -> CupDesign:
@@ -31,6 +33,7 @@ static func from_dict(data: Dictionary) -> CupDesign:
 	c.name = str(data.get("name", "My cup"))
 	c.made_by = str(data.get("made_by", ""))
 	c.trophy = data.trophy if data.get("trophy") is String else ""
+	c.set_items(data.get("items"))
 	for race in data.get("races", []):
 		if race is Dictionary and race.get("course") is Dictionary:
 			c.races.append({"from": str(race.get("from", "")), "course": race.course.duplicate(true)})
@@ -41,7 +44,22 @@ func to_dict() -> Dictionary:
 	var out := {"name": name, "made_by": made_by, "races": races.duplicate(true)}
 	if trophy != "":
 		out["trophy"] = trophy
+	if items != null:
+		out["items"] = items.duplicate()
 	return out
+
+
+## Sets the power-ups from a list, where every one or anything not a list
+## is all items.
+func set_items(list: Variant) -> void:
+	items = null
+	if list is Array and Powerups.choice_of(list) != Powerups.ALL_ITEMS:
+		items = Array(Powerups.clean(list))
+
+
+## The power-ups its races have. Empty is no items.
+func items_on() -> Array[String]:
+	return Powerups.clean(items)
 
 
 ## The trophy's top, like { "top": "gear" }, and its colour: the picked game
@@ -140,7 +158,7 @@ func to_cup(id: String) -> Dictionary:
 		if file != null:
 			file.store_string(JSON.stringify(races[i].course))
 		paths.append(to)
-	var out := {"id": id, "name": name, "paths": paths}
+	var out := {"id": id, "name": name, "paths": paths, "items": items_on()}
 	out.merge(award(trophy))
 	return out
 

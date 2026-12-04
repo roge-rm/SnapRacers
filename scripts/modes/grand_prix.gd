@@ -49,6 +49,8 @@ var difficulty := Difficulty.DEFAULT
 ## gets its own (see Conditions).
 var weather := Conditions.RANDOM
 var time := Conditions.RANDOM
+## The power-ups the cup's races have. Empty is no items.
+var items: Array[String] = Powerups.kinds()
 ## Reverse and mirrored, for every race of the cup.
 var reversed := false
 var mirrored := false

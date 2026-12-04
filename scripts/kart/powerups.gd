@@ -30,18 +30,64 @@ const ALL := {
 }
 
 
-## A power-up for a kart in `place` (1 is first) out of `field` karts.
-static func pick(place: int, field: int, rng: RandomNumberGenerator) -> String:
+## The items choices for races: every power-up, none, or the ones picked.
+const ALL_ITEMS := "all"
+const NO_ITEMS := "none"
+const SOME_ITEMS := "some"
+const ITEM_PICKS: Array[String] = [ALL_ITEMS, NO_ITEMS, SOME_ITEMS]
+const ITEM_LABELS := {ALL_ITEMS: "All items", NO_ITEMS: "No items", SOME_ITEMS: "Some items"}
+
+
+## A power-up for a kart in `place` (1 is first) out of `field` karts, from
+## the kinds in `allowed` (null for every one). When their odds for the
+## place are all 0, each allowed one has the same chance. "" if none are.
+static func pick(place: int, field: int, rng: RandomNumberGenerator, allowed: Variant = null) -> String:
 	var band := band_of(place, field)
+	var kinds: Array = ALL.keys() if allowed == null else ALL.keys().filter(func(k): return allowed.has(k))
+	if kinds.is_empty():
+		return ""
 	var total := 0
-	for kind in ALL:
+	for kind in kinds:
 		total += int(ALL[kind].odds[band])
+	if total == 0:
+		return kinds[rng.randi_range(0, kinds.size() - 1)]
 	var roll := rng.randi_range(1, total)
-	for kind in ALL:
+	for kind in kinds:
 		roll -= int(ALL[kind].odds[band])
 		if roll <= 0:
 			return kind
-	return "turbo"
+	return kinds[0]
+
+
+## Every power-up's id, in order.
+static func kinds() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(ALL.keys())
+	return out
+
+
+## The known power-ups in `list`, in order and once each. Anything that
+## isn't a list counts as every power-up.
+static func clean(list: Variant) -> Array[String]:
+	if not list is Array:
+		return kinds()
+	var out: Array[String] = []
+	for kind in ALL:
+		if list.has(kind):
+			out.append(kind)
+	return out
+
+
+## Which choice a list of allowed power-ups is.
+static func choice_of(list: Array) -> String:
+	var known := clean(list)
+	if known.is_empty():
+		return NO_ITEMS
+	return ALL_ITEMS if known.size() == ALL.size() else SOME_ITEMS
+
+
+static func choice_label(pick: String) -> String:
+	return ITEM_LABELS.get(pick, ITEM_LABELS[ALL_ITEMS])
 
 
 ## Which of the four bands of odds a place falls in: 0 for the leader, then

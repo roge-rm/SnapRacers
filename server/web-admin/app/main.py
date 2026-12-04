@@ -274,7 +274,7 @@ async def save_settings(request: Request):
         return back("/settings", error=str(error))
 
     wanted = {}
-    for name in ("name", "mode", "course", "cup", "laps", "difficulty", "weather", "time", "start_after", "standings_for",
+    for name in ("name", "mode", "course", "cup", "laps", "difficulty", "weather", "time", "items", "start_after", "standings_for",
                  "port", "ws_port", "tls_cert", "tls_key"):
         if name in form:
             wanted[name] = str(form.get(name)).strip()

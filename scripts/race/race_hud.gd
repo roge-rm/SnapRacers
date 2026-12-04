@@ -513,7 +513,7 @@ func _process(delta: float) -> void:
 	if me.progress.finished:
 		_lap.text = "Finished"
 	# Touch controls show what's held on their gadget buttons already.
-	_slots.visible = not trial and _results_left < 0.0 and not _results.visible and (touch == null or not touch.visible)
+	_slots.visible = not trial and race.has_items() and _results_left < 0.0 and not _results.visible and (touch == null or not touch.visible)
 	_slots.show_held(me.kart.held, me.kart.held_uses)
 	if touch != null:
 		for slot in Powerups.HOLD:

@@ -144,6 +144,7 @@ static func default_settings() -> Dictionary:
 		"difficulty": Difficulty.DEFAULT,
 		"weather": Conditions.RANDOM,
 		"time": Conditions.RANDOM,
+		"items": Array(Powerups.kinds()),
 		"reversed": false,
 		"mirrored": false,
 	}
@@ -349,6 +350,7 @@ func _setup() -> Dictionary:
 		"cup_name": settings.cup.get("name", ""), "points": cup_points,
 		"reversed": bool(settings.get("reversed", false)),
 		"mirrored": bool(settings.get("mirrored", false)),
+		"items": Array(Powerups.clean(settings.get("items"))),
 	}
 	# Only a cup with a trophy picked carries it, so older games see no change.
 	if settings.mode == CUP and str(settings.cup.get("trophy", "")) != "":

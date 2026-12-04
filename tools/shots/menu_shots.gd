@@ -294,6 +294,8 @@ func _screens(only: Array) -> void:
 		await frames(20)
 		await save("loading")
 		Game.show_loading(false)
+	if want.call("race_options"):
+		await _race_options_shots()
 	if want.call("garage"):
 		await _garage_shots()
 	if want.call("driver"):
@@ -321,6 +323,58 @@ func _screens(only: Array) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://shots_records.cfg"))
 	Records.use_file(Records.FILE)
 	get_tree().quit()
+
+
+## Race options over the cups for one and for two, the item picker, and
+## Race options in the lobby.
+func _race_options_shots() -> void:
+	var was_picked := Game.items_picked()
+	var was_choice := Game.items_choice()
+	for pair in [["race_options", false], ["race_options_two", true]]:
+		_cup_page(CupGrid.CLASSIC, pair[1])
+		await ready_pictures()
+		await frames(20)
+		var window: RaceOptionsWindow = (host.get_child(-1) as CupGrid).open_options()
+		await frames(20)
+		await save(pair[0])
+		window.hide()
+	Game.set_items_picked(["turbo", "big_turbo", "shield", "repair", "ghost", "cannon", "homing"])
+	Game.set_items_choice(Powerups.SOME_ITEMS)
+	_cup_page(CupGrid.CLASSIC)
+	await frames(20)
+	var options: RaceOptionsWindow = (host.get_child(-1) as CupGrid).open_options()
+	await frames(20)
+	await save("race_options_some")
+	options._pick_items()
+	await frames(20)
+	await save("items_picker")
+	Game.set_items_picked(was_picked)
+	Game.set_items_choice(was_choice)
+	options.hide()
+	var why := []
+	var peer := Connections.host_enet(47991, why)
+	if peer != null:
+		Game.net.host(peer)
+		Game.show_lobby()
+		await frames(30)
+		await save("lobby_header")
+		var lobby: Lobby = host.get_child(-1)
+		lobby.open_race_options()
+		await frames(20)
+		await save("lobby_race_options")
+		Game.net.leave()
+	Game.show_cup_builder("")
+	await frames(20)
+	var builder: CupBuilder = host.get_child(-1)
+	var none: Button = builder._item_buttons[Powerups.NO_ITEMS]
+	var scroll := none.find_parent("*") as Node
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll != null:
+		(scroll as ScrollContainer).ensure_control_visible(none)
+	none.tapped.emit()
+	await frames(20)
+	await save("cup_builder_items")
 
 
 func save(which: String) -> void:

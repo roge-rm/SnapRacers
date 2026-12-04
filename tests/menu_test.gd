@@ -339,15 +339,19 @@ func _ready() -> void:
 	picker.find_children("*", "Button", true, false).filter(func(b): return b.text == "Next")[0].pressed.emit()
 	await frames(2)
 	check(screen() is CupGrid and screen().mode == Game.MODE_RACE and not screen().alone, "after player 2's kart come the cups for a race")
-	var tops := screen().find_children("*", "Button", true, false)
-	check(tops.any(func(b): return b.text == Difficulty.name_of(Game.difficulty())), "with the difficulty in its header")
+	var options: RaceOptionsWindow = screen().open_options()
+	await frames(2)
+	check(options._difficulty != null and options._difficulty.text == Difficulty.name_of(Game.difficulty()), "with the difficulty in its Race options")
 	var level_two := Game.difficulty()
-	var difficulty: Button = screen()._difficulty
-	var held := difficulty.custom_minimum_size.x
+	var difficulty: Button = options._difficulty
+	var held := difficulty.size.x
 	difficulty.pressed.emit()
+	await frames(1)
 	check(Game.difficulty() != level_two and difficulty.text == Difficulty.name_of(Game.difficulty()), "tapping it goes to the next level")
-	check(difficulty.custom_minimum_size.x == held, "at a fixed width")
+	check(difficulty.size.x == held, "at a fixed width")
 	Game.set_difficulty(level_two)
+	options.hide()
+	await frames(1)
 	Game._go_back()
 	await frames(2)
 	check(screen() is KartPicker and screen().player == 2, "back from the cups goes to player 2's kart")
@@ -374,7 +378,7 @@ func _ready() -> void:
 	screen().find_children("*", "Button", true, false).filter(func(b): return b.text == "Next")[0].pressed.emit()
 	await frames(2)
 	check(screen() is CupGrid and screen().mode == Game.MODE_RACE and not screen().alone, "then the cups for a race")
-	check(screen()._difficulty == null and screen()._weather != null and screen()._mirrored != null, "with weather and the rest but no difficulty")
+	check(not screen().with_difficulty() and screen()._options != null and screen()._mirrored != null, "with Race options and the rest but no difficulty")
 	Game.show_multiplayer()
 	await frames(2)
 	screen().find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Single race"))[0].pressed.emit()
@@ -382,7 +386,7 @@ func _ready() -> void:
 	check(not Game.versus, "Single race for two afterwards isn't Versus")
 	Game.show_tracks(Game.MODE_RACE)
 	await frames(2)
-	check(screen() is CupGrid and screen()._difficulty != null, "and its cups have the difficulty again")
+	check(screen() is CupGrid and screen().with_difficulty(), "and its cups have the difficulty again")
 	Game.show_multiplayer()
 	await frames(2)
 	Game.set_kart_choice(was_one)
@@ -506,24 +510,31 @@ func _driver_extras() -> void:
 	check(Game.net.settings.difficulty == Difficulty.LEVELS[(Difficulty.LEVELS.find(Difficulty.DEFAULT) + 1) % Difficulty.LEVELS.size()], "the difficulty pill goes to the next level")
 	Game.net.set_settings({"weather": Conditions.RANDOM, "time": Conditions.RANDOM, "difficulty": Difficulty.DEFAULT})
 	await frames(3)
-	check(not lobby.folded and not lobby._options.visible and lobby._weather.is_visible_in_tree(), "the race's options fit in the header at 1280 wide")
-	lobby._weather.tapped.emit()
-	lobby._time.tapped.emit()
+	check(not lobby.folded and not lobby._options.visible and lobby._race_options.is_visible_in_tree(), "the race's options fit in the header at 1280 wide")
+	var race_options := lobby.open_race_options()
+	await frames(2)
+	race_options._weather.tapped.emit()
+	race_options._time.tapped.emit()
+	race_options._items.tapped.emit()
 	await frames(3)
-	check(Game.net.settings.weather == Conditions.RANDOM_ANY and Game.net.settings.time == Conditions.RANDOM_ANY, "the host can cycle from the course settings to Random")
-	check(not lobby.folded and lobby._weather.text == "Random weather" and lobby._time.text == "Random time",
-		"both Random picks are visible in the header (%s and %s, folded: %s)" % [lobby._weather.text, lobby._time.text, lobby.folded])
-	Game.net.set_settings({"weather": Conditions.RANDOM, "time": Conditions.RANDOM})
+	check(Game.net.settings.weather == Conditions.RANDOM_ANY and Game.net.settings.time == Conditions.RANDOM_ANY, "the host can cycle from the course settings to Random in Race options")
+	check(race_options._weather.text == "Random weather" and race_options._time.text == "Random time" and race_options._items.text == "No items" and Game.net.settings.items.is_empty(),
+		"which says so (%s, %s and %s)" % [race_options._weather.text, race_options._time.text, race_options._items.text])
+	race_options.hide()
+	await frames(2)
+	check(not lobby.folded, "and the header still fits")
+	Game.net.set_settings({"weather": Conditions.RANDOM, "time": Conditions.RANDOM, "items": Array(Powerups.kinds())})
 	await frames(3)
 	var safe: SafeArea = lobby.find_children("*", "SafeArea", false, false)[0]
-	# Partway down the left, wherever the middle is.
-	SafeArea.pretend.assign([Rect2(0, get_viewport().get_visible_rect().size.y * 0.5 - 60.0, 120, 120)])
+	# Partway down the left, wherever the middle is, and wide enough to fold
+	# the header.
+	SafeArea.pretend.assign([Rect2(0, get_viewport().get_visible_rect().size.y * 0.5 - 60.0, 360, 120)])
 	safe.refit()
 	for i in 120:
 		await frames(1)
 		if lobby.folded:
 			break
-	check(lobby.folded and lobby._options.is_visible_in_tree() and lobby._options_list.get_child_count() == 5, "beside a camera hole they fold into Options")
+	check(lobby.folded and lobby._options.is_visible_in_tree() and lobby._options_list.get_child_count() == 4, "beside a camera hole they fold into Options")
 	var top_end := lobby._leave.get_global_rect().end.x
 	check(top_end <= get_viewport().get_visible_rect().size.x, "and Leave still fits (%d)" % top_end)
 	lobby._options.tapped.emit()

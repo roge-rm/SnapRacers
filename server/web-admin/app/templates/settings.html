@@ -73,6 +73,16 @@
         </select>
       </div>
       <div class="option">
+        <label for="items">Items</label>
+        <select id="items" name="items">
+          <option value="all" {% if config.items == "all" or not config.items %}selected{% endif %}>All items</option>
+          <option value="none" {% if config.items == "none" %}selected{% endif %}>No items</option>
+          {% if config.items and config.items not in ("all", "none") %}
+          <option value="{{ config.items }}" selected>Some items ({{ config.items }})</option>
+          {% endif %}
+        </select>
+      </div>
+      <div class="option">
         <label><input type="checkbox" name="reversed" {% if config.reversed %}checked{% endif %}> Reverse</label>
       </div>
       <div class="option">

@@ -5,8 +5,8 @@ extends Control
 ## card: the racers with their driver and kart, then AI drivers or open
 ## places. Tapping your own card changes your driver. The host picks one race
 ## or a cup, which course or cup (the game's or their own, sent to everyone),
-## how many laps, the weather and time, and whether AI drivers fill the empty
-## places. Everyone says they're ready and the host starts it.
+## how many laps, the weather, time and items (in Race options), and whether
+## AI drivers fill the empty places. Everyone says they're ready and the host starts it.
 
 ## The header's pills, shorter than other buttons so they fit beside the title.
 const PILL_HIGH := 48.0
@@ -22,13 +22,13 @@ var _leave: Button
 ## The pills in the header, between the title and Leave.
 var _header: HBoxContainer
 var _options: Button
-var _weather: Button
-var _time: Button
+## Opens the weather, time and items (see RaceOptionsWindow).
+var _race_options: Button
 var _reverse: Button
 var _mirror: Button
 var _ai: Button
 var _difficulty: Button
-## Whether weather, time, reverse, mirrored and AI are in the Options window
+## Whether race options, reverse, mirrored and AI are in the Options window
 ## for want of room in the header.
 var folded := false
 var _options_window: PopupPanel
@@ -165,10 +165,8 @@ func _build_header(outer: VBoxContainer) -> void:
 
 	_options = _pill(_open_options)
 	_options.text = "Options"
-	_weather = _pill(func() -> void:
-		Game.net.set_settings({"weather": Conditions.next_pick(_setting("weather", Conditions.RANDOM), Conditions.WEATHER_PICKS)}))
-	_time = _pill(func() -> void:
-		Game.net.set_settings({"time": Conditions.next_pick(_setting("time", Conditions.RANDOM), Conditions.TIME_PICKS)}))
+	_race_options = _pill(open_race_options)
+	_race_options.text = "Race options"
 	_reverse = _pill(func() -> void: Game.net.set_settings({"reversed": not bool(_setting("reversed", false))}))
 	_reverse.text = "Reverse"
 	_mirror = _pill(func() -> void: Game.net.set_settings({"mirrored": not bool(_setting("mirrored", false))}))
@@ -183,8 +181,18 @@ func _build_header(outer: VBoxContainer) -> void:
 	_difficulty = _pill(func() -> void:
 		var at := Difficulty.LEVELS.find(_setting("difficulty", Difficulty.DEFAULT))
 		Game.net.set_settings({"difficulty": Difficulty.LEVELS[(at + 1) % Difficulty.LEVELS.size()]}))
-	for b in [_options, _weather, _time, _reverse, _mirror, _ai, _difficulty]:
+	for b in [_options, _race_options, _reverse, _mirror, _ai, _difficulty]:
 		_header.add_child(b)
+
+
+## Opens the weather, time and items, over the Options window when they're
+## folded into it. Everyone can look, and only the host can change them.
+func open_race_options() -> RaceOptionsWindow:
+	var window := RaceOptionsWindow.open(_options_window if _options_window.visible else self, false, true)
+	window.finished.connect(func() -> void:
+		if is_instance_valid(_race_options) and _race_options.is_visible_in_tree():
+			_race_options.grab_focus())
+	return window
 
 
 ## A pill for the header.
@@ -424,16 +432,12 @@ func _show_settings(host: bool) -> void:
 		return
 	var cup: bool = s.mode == NetSession.CUP
 	var ai := bool(s.get("ai", true))
-	var weather: String = s.get("weather", Conditions.RANDOM)
-	var time: String = s.get("time", Conditions.RANDOM)
-	_weather.text = Conditions.race_pick_label(weather, true)
-	_time.text = Conditions.race_pick_label(time, false)
 	MenuStyle.snug(_reverse, bool(s.get("reversed", false)), PILL_HIGH)
 	MenuStyle.snug(_mirror, bool(s.get("mirrored", false)), PILL_HIGH)
 	_ai.icon = _switch(ai)
 	_difficulty.text = Difficulty.name_of(str(s.get("difficulty", Difficulty.DEFAULT)))
 	_difficulty.visible = ai
-	for b in [_weather, _time, _reverse, _mirror, _ai, _difficulty]:
+	for b in [_reverse, _mirror, _ai, _difficulty]:
 		b.disabled = not host
 
 	if cup:
@@ -560,7 +564,7 @@ func _start_or_ready() -> void:
 		Game.net.set_ready(not me.get("ready", false))
 
 
-## Puts weather, time, reverse, mirrored and AI in the header if they fit
+## Puts race options, reverse, mirrored and AI in the header if they fit
 ## beside the title and Leave, or in the Options window if not.
 func _fit_header() -> void:
 	if _margin == null:
@@ -569,7 +573,7 @@ func _fit_header() -> void:
 	var between := _header.get_theme_constant("separation")
 	var room := across - _title.get_combined_minimum_size().x - _leave.get_combined_minimum_size().x - UiKit.GAP_M * 2
 	var need := 0.0
-	var pills := [_weather, _time, _reverse, _mirror, _ai]
+	var pills := [_race_options, _reverse, _mirror, _ai]
 	if _difficulty.visible:
 		pills.append(_difficulty)
 	for b: Button in pills:
@@ -579,7 +583,7 @@ func _fit_header() -> void:
 		return
 	folded = fold
 	var had_focus := get_viewport().gui_get_focus_owner()
-	for b in [_weather, _time, _reverse, _mirror, _ai]:
+	for b in [_race_options, _reverse, _mirror, _ai]:
 		b.get_parent().remove_child(b)
 		if fold:
 			b.size_flags_horizontal = SIZE_FILL
@@ -643,7 +647,11 @@ func _pick() -> void:
 			for path in yours:
 				var mine := CupDesign.load_file(path)
 				if mine != null and mine.problem() == "":
-					_picker_list.add_child(_choice(mine.name, {"cup": _your_cup(mine)}))
+					var changes := {"cup": _your_cup(mine)}
+					# A cup of yours brings the items it was made with.
+					if mine.items != null:
+						changes["items"] = mine.items.duplicate()
+					_picker_list.add_child(_choice(mine.name, changes))
 	else:
 		for cup in GrandPrix.cups():
 			_picker_list.add_child(MenuStyle.heading(cup.name))
@@ -673,6 +681,8 @@ static func _your_cup(mine: CupDesign) -> Dictionary:
 	var out := {"name": mine.name, "made_by": mine.made_by, "courses": mine.races.map(func(r): return r.course)}
 	if mine.trophy != "":
 		out["trophy"] = mine.trophy
+	if mine.items != null:
+		out["items"] = mine.items.duplicate()
 	return out
 
 

@@ -32,6 +32,8 @@ var track: TrackPath
 ## a Race, since that needs the Game autoload and the -s tests don't have one.
 var race: Node
 var spots: Array[Transform3D] = []
+## The power-ups the boxes give. With none there are no boxes.
+var items: Array = Powerups.kinds()
 ## Whose boxes are shown, which is the karts the cameras follow. The rest
 ## collect theirs unseen. Set this before it's added to the scene.
 var viewers: Array[Kart] = []
@@ -49,7 +51,7 @@ func _init(path: TrackPath) -> void:
 
 func _ready() -> void:
 	var d := FIRST
-	while d < track.length - 60.0:
+	while d < track.length - 60.0 and not items.is_empty():
 		# Never on a loop or a corkscrew, or where the road's open, like a
 		# jump's gap.
 		var at := d
@@ -117,7 +119,7 @@ func collect(kart: Kart) -> String:
 		if spots[i].origin.distance_squared_to(middle) < REACH * REACH:
 			back_at[i] = _time + BACK_AFTER
 			var field: int = race.racers.size() if race != null else 1
-			var kind := Powerups.pick(_place_of(kart), field, _rng)
+			var kind := Powerups.pick(_place_of(kart), field, _rng, items)
 			kart.give(kind)
 			kart.took_box.emit(i)
 			return kind
