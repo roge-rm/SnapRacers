@@ -446,7 +446,10 @@ def make():
         else:
             posed_regions = {"standing": regions}
         whole = union(list(regions.values()))
-        cut = hair.cut(regions, long)
+        if style in hair.UNDER_HAT:
+            cut = {k: (v - head_keepout).simplify(0.0018) for k, v in hair.UNDER_HAT[style]().items()}
+        else:
+            cut = hair.cut(regions, long)
         cut_whole = union(list(cut.values()))
         reach = hair.radius_profile(cut_whole, 0.004)[0]
         profile, top = hair.radius_profile(whole)

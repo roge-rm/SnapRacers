@@ -294,11 +294,30 @@ def wavy(low_back=False):
 
 def ponytail():
     """Pulled back tight from a high hairline into a tail."""
-    base = cap(face_line(0.092, -0.025, -0.04), radius=0.134, top=0.144, bulge=0.0)
+    base = _ponytail_base()
     pts = [(0.0, 0.06, 0.13), (0.0, 0.02, 0.19), (0.0, -0.04, 0.215), (0.0, -0.08, 0.205)]
     tail = chain(pts, [0.036, 0.042, 0.036, 0.022])
     tail, tie = band(tail, np.array(pts[0]) + np.array([0.0, -0.012, 0.022]), (0.0, -0.5, 1.0), 0.008)
     return {"main": base + tail, "dark": tie}
+
+
+def _ponytail_base():
+    return cap(face_line(0.092, -0.025, -0.04), radius=0.134, top=0.144, bulge=0.0)
+
+
+def _ponytail_under_hat():
+    """The ponytail's cut version: the hair cut like any other, and the tail
+    tied lower, just under the back of the hat, so it hangs down from under
+    it instead of being cut off where the hat is."""
+    kept = cut({"main": _ponytail_base()})["main"]
+    pts = [(0.0, 0.004, 0.142), (0.0, -0.03, 0.195), (0.0, -0.07, 0.208), (0.0, -0.088, 0.2)]
+    tail = chain(pts, [0.03, 0.04, 0.034, 0.022])
+    tail, tie = band(tail, np.array(pts[0]) + np.array([0.0, -0.008, 0.02]), (0.0, -0.5, 1.0), 0.008)
+    return {"main": kept + tail - tie, "dark": tie}
+
+
+# Hairdos with their own version under a hat instead of the plain cut.
+UNDER_HAT = {"ponytail": _ponytail_under_hat}
 
 
 def pigtails():
