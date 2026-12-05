@@ -180,6 +180,11 @@ func _sculpting() -> void:
 		GroundBrush.work(flat, "raise", Vector2(40.0, 40.0), 1, 1.0, 0.0, null, speed)
 		var lifted := flat.height_at(40.0, 40.0)
 		check(lifted > speed * 0.95 and lifted <= speed, "Raise at %d m a second lifts the middle %d m in a second (%.2f)" % [speed, speed, lifted])
+	for size: int in [7, 9]:
+		var wide := GroundBrush.bake(track)
+		GroundBrush.work(wide, "raise", Vector2(40.0, 40.0), size, 1.0)
+		var half: float = GroundBrush.WIDTHS[size] * 0.5
+		check(wide.height_at(40.0 + half * 0.4, 40.0) > 1.0 and wide.height_at(40.0 + half + 16.0, 40.0) < 0.01, "brush %d reaches its %d m (%.2f, %.2f)" % [size, int(half * 2), wide.height_at(40.0 + half * 0.4, 40.0), wide.height_at(40.0 + half + 16.0, 40.0)])
 	GroundBrush.work(map, "raise", Vector2(40.0, 40.0), 1, 100.0)
 	check(is_equal_approx(map.height_at(40.0, 40.0), GroundBrush.MOST), "and stops at %d m" % int(GroundBrush.MOST))
 	GroundBrush.work(map, "smooth", Vector2(40.0, 40.0), 5, 2.0)

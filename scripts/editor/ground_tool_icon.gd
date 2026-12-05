@@ -28,7 +28,7 @@ func _draw() -> void:
 	var base := c.y + 14.0
 	match tool:
 		"brush":
-			var radius := 6.0 + 4.0 * brush
+			var radius := 6.0 + 4.0 * minf(brush, 5.0) + 2.0 * maxf(brush - 5.0, 0.0)
 			draw_arc(c + Vector2(0, 2), radius, 0.0, TAU, 32, ARROW, 3.0, true)
 			draw_circle(c + Vector2(0, 2), 2.5, ARROW)
 		"speed":

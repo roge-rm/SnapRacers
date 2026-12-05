@@ -17,9 +17,9 @@ const TOOLS := ["raise", "lower", "smooth", "flatten", "level"]
 const WATER_TOOLS := ["lake", "river", "valley"]
 const NAMES := {"raise": "Raise", "lower": "Lower", "smooth": "Smooth", "flatten": "Flatten", "level": "Level to road", "lake": "Lake", "river": "River", "valley": "Follow the valley"}
 ## How wide a river is, in metres, by the brush's size.
-const RIVER_WIDTHS := {1: 8.0, 3: 12.0, 5: 18.0}
+const RIVER_WIDTHS := {1: 8.0, 3: 12.0, 5: 18.0, 7: 24.0, 9: 30.0}
 ## How wide each brush is, in metres, by its size in squares.
-const WIDTHS := {1: 8.0, 3: 24.0, 5: 40.0}
+const WIDTHS := {1: 8.0, 3: 24.0, 5: 40.0, 7: 56.0, 9: 72.0}
 ## The speeds to choose from, in metres a second at the middle for Raise and
 ## Lower, and the one to start with.
 const SPEEDS := [4, 8, 16]
@@ -130,7 +130,12 @@ static func work(map: GroundMap, tool: String, at: Vector2, size: int, seconds: 
 	var points := reach(map, at, size)
 	if points.is_empty() or seconds <= 0.0:
 		return false
-	var before := map.heights.duplicate() if tool == "smooth" else PackedFloat32Array()
+	# Smooth reads each point's neighbours as they were before the stroke's
+	# frame; only the points under the brush change, so only they are kept.
+	var before := {}
+	if tool == "smooth":
+		for point: Array in points:
+			before[point[0]] = map.heights[point[0]]
 	if tool == "level" and road != null:
 		road.follow(map, at, WIDTHS.get(size, 8.0) * 0.5 + map.cell, seconds)
 	var moved := false
@@ -165,7 +170,7 @@ static func work(map: GroundMap, tool: String, at: Vector2, size: int, seconds: 
 	return moved
 
 
-static func _average(map: GroundMap, h: PackedFloat32Array, i: int) -> float:
+static func _average(map: GroundMap, h: Dictionary, i: int) -> float:
 	var x := i % map.cols
 	var z := i / map.cols
 	var sum := 0.0
@@ -175,7 +180,8 @@ static func _average(map: GroundMap, h: PackedFloat32Array, i: int) -> float:
 			var nx := x + dx
 			var nz := z + dz
 			if nx >= 0 and nx < map.cols and nz >= 0 and nz < map.rows:
-				sum += h[nz * map.cols + nx]
+				var j := nz * map.cols + nx
+				sum += h.get(j, map.heights[j])
 				count += 1
 	return sum / count
 

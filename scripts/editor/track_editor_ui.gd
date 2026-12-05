@@ -684,7 +684,7 @@ func toggle_water_type() -> void:
 
 
 func cycle_ground_brush() -> void:
-	ground_brush = 3 if ground_brush == 1 else 5 if ground_brush == 3 else 1
+	ground_brush = ground_brush + 2 if ground_brush < 9 else 1
 	_show_category(_category)
 
 
