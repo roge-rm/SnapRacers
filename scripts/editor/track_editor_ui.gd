@@ -807,16 +807,11 @@ func _add_ground_tiles() -> void:
 	brush.tapped.connect(cycle_ground_brush)
 	_add_palette_tile(brush, "brush")
 	var speed := _tile("")
-	_name_tile(speed, "Speed")
-	var number := Label.new()
-	number.text = "%d m/s" % ground_speed
-	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	number.theme_type_variation = "TileLabel"
-	number.mouse_filter = MOUSE_FILTER_IGNORE
-	speed.add_child(number)
-	number.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	number.offset_bottom = -46.0
+	_name_tile(speed, "Speed %d" % ground_speed)
+	var chevrons := GroundToolIcon.new("speed", GroundBrush.SPEEDS.find(ground_speed) + 1)
+	speed.add_child(chevrons)
+	chevrons.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	chevrons.offset_bottom = -46.0
 	speed.tapped.connect(cycle_ground_speed)
 	_add_palette_tile(speed, "speed")
 	var done := _tile("")

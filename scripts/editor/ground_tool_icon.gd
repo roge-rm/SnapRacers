@@ -2,8 +2,8 @@ class_name GroundToolIcon
 extends Control
 
 ## A picture for a Ground tab tile: the ground side on with what the tool
-## does to it, water for the lake and river tools, or the brush's size as a
-## ring.
+## does to it, water for the lake and river tools, the brush's size as a
+## ring, or the speed as chevrons (one to three, in `size_`).
 
 const GROUND := Color("#6fbf5a")
 const BEFORE := Color(1, 1, 1, 0.35)
@@ -31,6 +31,14 @@ func _draw() -> void:
 			var radius := 6.0 + 4.0 * brush
 			draw_arc(c + Vector2(0, 2), radius, 0.0, TAU, 32, ARROW, 3.0, true)
 			draw_circle(c + Vector2(0, 2), 2.5, ARROW)
+		"speed":
+			# A low hill with one, two or three chevrons for 4, 8 and 16.
+			_hump(left, w, base, 8.0, GROUND)
+			for k in brush:
+				var tip := Vector2(c.x, base - 24.0 + 9.0 * (2 - k))
+				tip.y -= 4.0
+				draw_line(tip, tip + Vector2(-9, 7), ARROW, 3.0, true)
+				draw_line(tip, tip + Vector2(9, 7), ARROW, 3.0, true)
 		"raise", "lower":
 			var up := tool == "raise"
 			_hump(left, w, base, 4.0, BEFORE)
