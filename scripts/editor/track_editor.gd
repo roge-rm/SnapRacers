@@ -1585,7 +1585,7 @@ func sculpt_for(seconds: float) -> void:
 		return
 	if ui.ground_tool == "level" and _road_levels == null:
 		_road_levels = GroundBrush.RoadLevels.new(track)
-	if not GroundBrush.work(map, ui.ground_tool, Vector2(_brush_at.x, _brush_at.z), ui.ground_brush, seconds, _sculpt_target, _road_levels):
+	if not GroundBrush.work(map, ui.ground_tool, Vector2(_brush_at.x, _brush_at.z), ui.ground_brush, seconds, _sculpt_target, _road_levels, ui.ground_speed):
 		return
 	if course.ground == null:
 		course.ground = map

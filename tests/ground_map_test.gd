@@ -174,7 +174,12 @@ func _sculpting() -> void:
 	check(covered and map.heights.count(0.0) == map.heights.size(), "a map baked from a flat course is flat and covers the road and %d m round it" % int(GroundBrush.MARGIN))
 	GroundBrush.work(map, "raise", Vector2(40.0, 40.0), 1, 1.0)
 	var middle := map.height_at(40.0, 40.0)
-	check(middle > 1.9 and middle <= 2.0 and map.height_at(40.0, 40.0 + 24.0) < middle * 0.2, "Raise lifts the middle 2 m a second and the edge a little (%.2f)" % middle)
+	check(middle > 3.8 and middle <= 4.0 and map.height_at(40.0, 40.0 + 24.0) < middle * 0.2, "Raise lifts the middle 4 m a second and the edge a little (%.2f)" % middle)
+	for speed: int in GroundBrush.SPEEDS:
+		var flat := GroundBrush.bake(track)
+		GroundBrush.work(flat, "raise", Vector2(40.0, 40.0), 1, 1.0, 0.0, null, speed)
+		var lifted := flat.height_at(40.0, 40.0)
+		check(lifted > speed * 0.95 and lifted <= speed, "Raise at %d m a second lifts the middle %d m in a second (%.2f)" % [speed, speed, lifted])
 	GroundBrush.work(map, "raise", Vector2(40.0, 40.0), 1, 100.0)
 	check(is_equal_approx(map.height_at(40.0, 40.0), GroundBrush.MOST), "and stops at %d m" % int(GroundBrush.MOST))
 	GroundBrush.work(map, "smooth", Vector2(40.0, 40.0), 5, 2.0)

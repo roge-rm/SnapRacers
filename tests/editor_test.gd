@@ -518,7 +518,7 @@ func _ground(editor: TrackEditor) -> void:
 	editor.ui._show_category(ground_tab)
 	check(editor.ui.sculpting() and not editor.ui.painting(), "the Ground tab opens")
 	var tiles := editor.ui._tiles.get_children()
-	check(tiles.size() == GroundBrush.TOOLS.size() + GroundBrush.WATER_TOOLS.size() + 3, "with a tile for each tool, water or lava, the brush and Done (%d)" % tiles.size())
+	check(tiles.size() == GroundBrush.TOOLS.size() + GroundBrush.WATER_TOOLS.size() + 4, "with a tile for each tool, water or lava, the brush, the speed and Done (%d)" % tiles.size())
 	editor.ui.hills_chosen.emit(8.0)
 	check(editor.course.ground == null and editor.course.hills == 8.0, "a course with rolling hills has no map yet")
 	var k := editor.track.points.size() / 3
@@ -537,7 +537,7 @@ func _ground(editor: TrackEditor) -> void:
 	check(map != null, "the first stroke makes a ground map")
 	check(map != null and absf(map.height_at(away.x, away.z) - hill_away) < 0.05, "with the hills baked in away from the brush (%.2f, %.2f)" % [map.height_at(away.x, away.z) if map != null else 0.0, hill_away])
 	var raised := map.height_at(spot.x, spot.z) - hill_here if map != null else 0.0
-	check(raised > 1.2 and raised < 1.8, "Raise lifts the ground about 2 m a second (%.2f m in 0.75 s)" % raised)
+	check(raised > 2.6 and raised < 3.2, "Raise lifts the ground about 4 m a second (%.2f m in 0.75 s)" % raised)
 	check(editor._undo.size() == undo_before + 1, "the stroke is one undo step")
 	check(editor.track.ground != null and editor.course.to_dict().has("ground") and not editor.course.to_dict().has("hills"), "the course keeps the map instead of the hills")
 	editor.undo()

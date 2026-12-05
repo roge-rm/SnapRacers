@@ -6,8 +6,9 @@ extends RefCounted
 ##
 ## Every tool works on the map's points under the brush, fully in the middle
 ## and softly out to past its edge, by how long it's held: Raise and Lower
-## move RATE metres a second at the middle, the rest ease a point towards
-## their height at EASE a second. Smooth goes towards the average of a point
+## move the chosen speed (one of SPEEDS) in metres a second at the middle, the
+## rest ease a point towards their height at EASE times that speed a second.
+## Smooth goes towards the average of a point
 ## and its neighbours, Flatten towards the height where the stroke started
 ## and Level to road towards the road's ground nearest each point.
 
@@ -19,10 +20,13 @@ const NAMES := {"raise": "Raise", "lower": "Lower", "smooth": "Smooth", "flatten
 const RIVER_WIDTHS := {1: 8.0, 3: 12.0, 5: 18.0}
 ## How wide each brush is, in metres, by its size in squares.
 const WIDTHS := {1: 8.0, 3: 24.0, 5: 40.0}
-## Metres a second at the middle for Raise and Lower.
-const RATE := 2.0
-## How fast the other tools close in on their height, a second.
-const EASE := 4.0
+## The speeds to choose from, in metres a second at the middle for Raise and
+## Lower, and the one to start with.
+const SPEEDS := [4, 8, 16]
+const DEFAULT_SPEED := 4
+## How fast the other tools close in on their height, a second, for each
+## metre a second of speed.
+const EASE := 1.0
 ## Sculpting keeps within this many metres of the start.
 const MOST := 60.0
 ## The map reaches this far past the road's box each way, like the stock
@@ -121,8 +125,8 @@ static func reach(map: GroundMap, at: Vector2, size: int) -> Array:
 
 
 ## Works the brush at `at` for `seconds`. `target` is the Flatten height and
-## `road` a RoadLevels for Level to road. Whether anything moved.
-static func work(map: GroundMap, tool: String, at: Vector2, size: int, seconds: float, target := 0.0, road: RoadLevels = null) -> bool:
+## `road` a RoadLevels for Level to road and `speed` one of SPEEDS. Whether anything moved.
+static func work(map: GroundMap, tool: String, at: Vector2, size: int, seconds: float, target := 0.0, road: RoadLevels = null, speed := DEFAULT_SPEED) -> bool:
 	var points := reach(map, at, size)
 	if points.is_empty() or seconds <= 0.0:
 		return false
@@ -137,9 +141,9 @@ static func work(map: GroundMap, tool: String, at: Vector2, size: int, seconds: 
 		var goal := h
 		match tool:
 			"raise":
-				goal = h + RATE * seconds * weight
+				goal = h + speed * seconds * weight
 			"lower":
-				goal = h - RATE * seconds * weight
+				goal = h - speed * seconds * weight
 			"smooth", "flatten", "level":
 				var towards := target
 				if tool == "smooth":
@@ -151,7 +155,7 @@ static func work(map: GroundMap, tool: String, at: Vector2, size: int, seconds: 
 					var z := i / map.cols
 					var spot := map.origin + Vector2(x, z) * map.cell
 					towards = road.level_at(spot)
-				goal = lerpf(h, towards, (1.0 - exp(-EASE * seconds)) * weight)
+				goal = lerpf(h, towards, (1.0 - exp(-EASE * speed * seconds)) * weight)
 		goal = clampf(goal, -MOST, MOST)
 		if absf(goal - h) > 0.0001:
 			map.heights[i] = goal

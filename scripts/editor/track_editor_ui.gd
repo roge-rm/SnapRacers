@@ -182,9 +182,11 @@ var _landmark_group := 0
 var paint_type := "mud"
 var paint_brush := 1
 ## What the Ground tab does: one of GroundBrush.TOOLS, and how many squares
-## across the brush is (1, 3 or 5).
+## across the brush is (1, 3 or 5) and how fast it works (one of
+## GroundBrush.SPEEDS).
 var ground_tool := "raise"
 var ground_brush := 3
+var ground_speed: int = GroundBrush.DEFAULT_SPEED
 ## What the Lake and River tools make: "water" or "lava".
 var water_type := "water"
 ## Whether the Ground tab is offered: not indoors.
@@ -686,6 +688,12 @@ func cycle_ground_brush() -> void:
 	_show_category(_category)
 
 
+func cycle_ground_speed() -> void:
+	var at: int = GroundBrush.SPEEDS.find(ground_speed)
+	ground_speed = GroundBrush.SPEEDS[(at + 1) % GroundBrush.SPEEDS.size()]
+	_show_category(_category)
+
+
 func choose_paint(type: String) -> void:
 	paint_type = type
 	_show_category(_category)
@@ -798,6 +806,19 @@ func _add_ground_tiles() -> void:
 	size_ring.offset_bottom = -46.0
 	brush.tapped.connect(cycle_ground_brush)
 	_add_palette_tile(brush, "brush")
+	var speed := _tile("")
+	_name_tile(speed, "Speed")
+	var number := Label.new()
+	number.text = "%d m/s" % ground_speed
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	number.theme_type_variation = "TileLabel"
+	number.mouse_filter = MOUSE_FILTER_IGNORE
+	speed.add_child(number)
+	number.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	number.offset_bottom = -46.0
+	speed.tapped.connect(cycle_ground_speed)
+	_add_palette_tile(speed, "speed")
 	var done := _tile("")
 	_name_tile(done, "Done")
 	var tick := Line2D.new()
