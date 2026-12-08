@@ -100,7 +100,7 @@ class Runner:
 			check(absf(control.position.x - marble.position.x) > 2.0, "%s loses its line over marbles (%.2f m apart)" % [mode, control.position.distance_to(marble.position)])
 			check(marble.least < 0.13 and marble.partial and marble.recovered, "%s follows partial wheel contact and recovers after the patch" % mode)
 			check(marble.lingered, "%s keeps marbles in its tires for a moment after the patch" % mode)
-			check(marble.slowest > 14.0 and marble.yaw < PI * 0.5 and marble.lost == 0 and marble.velocity.is_finite(), "%s remains moving, recoverable and undamaged" % mode)
+			check(marble.slowest > 8.0 and marble.yaw < PI * 0.5 and marble.lost == 0 and marble.velocity.is_finite(), "%s remains moving, recoverable and undamaged" % mode)
 			if drift:
 				check(marble.slide_contact > 5, "the drift stays held while its assist loses grip on marbles")
 			for offroad in [-0.3, 0.6, 0.7]:

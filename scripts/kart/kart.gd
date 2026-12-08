@@ -219,8 +219,10 @@ const ZAP_FADE := 0.05
 const REPAIR_BURST := 1.0
 ## Off a marble patch, a kart's tires keep marbles in them for this many
 ## seconds, starting at this much of their grip and easing back.
-const MARBLE_STICK := 1.5
-const MARBLE_AFTER_GRIP := 0.4
+const MARBLE_STICK := 2.5
+const MARBLE_AFTER_GRIP := 0.35
+## Slowing on a marble patch with every wheel on it, in m/s², less with fewer.
+const MARBLE_SLOW := 16.0
 ## How much harder a ram plate hits. A knock from one counts this many times
 ## over, and a solid one (more than RAM_HIT) knocks a part straight off, since
 ## a ram usually lands on the chassis and that's too strong to break.
@@ -1586,6 +1588,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var popped: Array[int] = []
 	var marble_loss := 0.0
 	var on_marbles := false
+	var marble_wheels := 0
 	_marble_tires = maxf(_marble_tires - dt, 0.0)
 	for w in wheels:
 		var anchor := state.transform * (w.rest + Vector3.UP * SUSPENSION_TRAVEL)
@@ -1712,6 +1715,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if marbles:
 			marble_loss += 1.0 - clampf(grip_here, 0.0, 1.0)
 			on_marbles = true
+			marble_wheels += 1
 		elif _marble_tires > 0.0 and ghost_left <= 0.0 and shield_left <= 0.0:
 			# Marbles still in the tires after the patch, easing back to full grip.
 			var stuck := lerpf(1.0, MARBLE_AFTER_GRIP, smoothstep(0.0, 1.0, _marble_tires / MARBLE_STICK))
@@ -1883,6 +1887,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_marble_grip = 1.0 - marble_loss / maxf(wheels.size(), 1)
 	if on_marbles:
 		_marble_tires = MARBLE_STICK
+		# The rolling marbles hold the kart back along its heading, leaving any
+		# sideways slide free.
+		if absf(forward_speed) > 1.0:
+			var hold := basis.z * signf(forward_speed) * mass * MARBLE_SLOW * marble_wheels / maxf(wheels.size(), 1)
+			state.apply_central_force(_ok(hold))
+			applied += hold
 	if sliding and not slide_kick:
 		_hold_slide(state, up)
 	elif slide_amount <= 0.0:
