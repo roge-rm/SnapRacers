@@ -61,6 +61,7 @@ class Runner:
 		karts.shielded = kart_with(["shield"], Vector3(-20, 0.05, 88))
 		karts.gunner2 = kart_with(["cannon"], Vector3(-20, 0.05, 100))
 		karts.dropper = kart_with(["dropper", "repair"], Vector3(0, 0.05, 100))
+		karts.intact = kart_with(["repair"], Vector3(-40, 0.05, -100))
 		karts.triple = kart_with(["triple_turbo"], Vector3(20, 0.05, 100))
 		karts.rammer = kart_with([], Vector3(40, 0.05, 110), true)
 		karts.rammed = kart_with([], Vector3(40, 0.05, 92))
@@ -76,8 +77,8 @@ class Runner:
 		karts.spiked = kart_with([], Vector3(100, 0.05, -10))
 		karts.unspiked = kart_with([], Vector3(115, 0.05, -10))
 		karts.marbler = kart_with(["marbles"], Vector3(100, 0.05, 100))
-		karts.slider = kart_with([], Vector3(120, 0.05, 60))
-		karts.gripper = kart_with([], Vector3(130, 0.05, 60))
+		karts.slider = kart_with([], Vector3(110, 0.05, 60))
+		karts.gripper = kart_with([], Vector3(120, 0.05, 60))
 		karts.homer = kart_with(["homing"], Vector3(-100, 0.05, 60))
 		karts.hunted = kart_with([], Vector3(-92, 0.05, 36))
 		karts.ghost = kart_with(["ghost"], Vector3(-120, 0.05, 20))
@@ -102,8 +103,8 @@ class Runner:
 			kart.controls.steer = 0.15
 			kart.set_meta("heading", kart.global_basis.z)
 		karts.zapped.zap()
-		check(Kart.ZAP_TIME >= 5.0, "lightning lasts five seconds (%.1f)" % Kart.ZAP_TIME)
-		check(karts.zapped.zapped_left > 4.5, "and starts with that time left (%.1f)" % karts.zapped.zapped_left)
+		check(is_equal_approx(Kart.ZAP_TIME, 4.0), "lightning lasts four seconds (%.1f)" % Kart.ZAP_TIME)
+		check(karts.zapped.zapped_left > 3.5, "and starts with that time left (%.1f)" % karts.zapped.zapped_left)
 		var bolts: Array = karts.zapped.get_children().filter(func(n): return n is ZapFx)
 		check(bolts.size() == 1 and bolts[0].visible, "with a bolt on the kart")
 		karts.zap_blocked.shield_left = Kart.SHIELD_TIME
@@ -129,7 +130,7 @@ class Runner:
 		var slowed: float = karts.zapped.forward_speed
 		var normal: float = karts.unzapped.forward_speed
 		check(slowed < normal - 2.0, "lightning slows a kart right down (%.1f against %.1f m/s)" % [slowed, normal])
-		check(karts.zapped.zapped_left > 3.0, "and it's still going after a second and a half (%.1f left)" % karts.zapped.zapped_left)
+		check(karts.zapped.zapped_left > 2.0, "and it's still going after a second and a half (%.1f left)" % karts.zapped.zapped_left)
 		check(karts.zapped.get_children().filter(func(n): return n is ZapFx).size() == 1, "with the bolt still on")
 		for kart in [karts.turbo, karts.plain, karts.zapped, karts.unzapped]:
 			kart.controls.throttle = 0.0
@@ -179,11 +180,14 @@ class Runner:
 		karts.dropper.lose_parts(one)
 		check(karts.dropper.lost.size() >= 2, "the dropper loses a couple of parts")
 		karts.dropper.use_gadget(1)
+		karts.intact.use_gadget(0)
 		return 5
 
 	func _repair_check() -> int:
 		check(karts.dropper.lost.is_empty(), "a repair kit puts them back")
 		check(karts.dropper.slowdown_left == 0.0, "without the reset slowdown")
+		check(karts.dropper.boost_left > 0.5 and karts.dropper.boost_left <= Kart.REPAIR_BURST, "and gives a short boost (%.2f s)" % karts.dropper.boost_left)
+		check(karts.intact.boost_left > Kart.TURBO_TIME - 0.2, "with nothing to repair it's a turbo (%.2f s)" % karts.intact.boost_left)
 		return 150
 
 	func _ram_check() -> int:
@@ -194,12 +198,13 @@ class Runner:
 	## Marbles are scattered behind the kart. Then one kart slides sideways across
 	## them while another does the same on the ground beside it.
 	func _marbles() -> int:
+		print("DBG0 gripper %s slider %s" % [karts.gripper.global_position, karts.slider.global_position])
 		check(karts.marbler.use_gadget(0), "marbles can be used")
 		var traps := get_children().filter(func(n): return n is BrickTrap)
 		check(traps.size() == 1 and traps[0].global_position.z > karts.marbler.global_position.z, "and scatters them behind the kart")
 		var trap := BrickTrap.new()
 		add_child(trap)
-		trap.global_position = Vector3(120, 0.03, 60)
+		trap.global_position = Vector3(110, 0.03, 60)
 		for kart in [karts.slider, karts.gripper]:
 			kart.linear_velocity = Vector3(6.0, 0.0, 0.0)
 		return 30
@@ -207,6 +212,7 @@ class Runner:
 	func _marbles_check() -> int:
 		var slid: float = karts.slider.linear_velocity.x
 		var gripped: float = karts.gripper.linear_velocity.x
+		print("DBG gripper %s tires %.2f grip %.2f zap %.2f boost %.2f lost %d" % [karts.gripper.global_position, karts.gripper._marble_tires, karts.gripper._marble_grip, karts.gripper.zapped_left, karts.gripper.boost_left, karts.gripper.lost.size()])
 		check(slid > gripped + 1.5, "a kart on marbles keeps sliding where one off it grips (%.1f against %.1f m/s)" % [slid, gripped])
 		return 0
 
@@ -629,7 +635,7 @@ class Runner:
 		var right: Vector3 = karts.marbles.global_basis.x
 		var back: Vector3 = karts.marbles.global_basis.z
 		check(on_marbles.call(middle + right * 3.2) and on_marbles.call(middle - right * 3.2), "marbles reach over 3 m either side across the road")
-		check(on_marbles.call(middle + back * 2.4) and not on_marbles.call(middle + back * 3.0), "and a bit less along it")
+		check(on_marbles.call(middle + back * 3.7) and not on_marbles.call(middle + back * 4.4), "and about 8 m along it")
 		for brick in karts.spread:
 			if is_instance_valid(brick):
 				brick.queue_free()

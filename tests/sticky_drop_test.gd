@@ -72,7 +72,8 @@ class Runner:
 			var rim := trap.global_transform * Vector3(cos(a) * BrickTrap.KINDS[trap.kind].across * 0.8, 0.0, sin(a) * BrickTrap.KINDS[trap.kind].along * 0.8)
 			var query := PhysicsRayQueryParameters3D.create(rim + up * 1.0, rim - up * 1.0, Kart.LAYER_WORLD)
 			var top := space.intersect_ray(query)
-			var under := road_under(rim, up)
+			# From the patch's top, as a long patch on twisting road bends well off its plane.
+			var under := road_under(top.position if not top.is_empty() else rim, up)
 			if top.is_empty() or top.collider != trap or under.is_empty():
 				worst = INF
 				continue
@@ -89,7 +90,7 @@ class Runner:
 			# The kart sits a little past the spot, so the marbles land on it,
 			# with the spikes before them and the wall after.
 			for kind in ["marbles", "spikes", "wall"]:
-				var shift: float = {"marbles": 0.0, "spikes": -7.0, "wall": 8.0}[kind]
+				var shift: float = {"marbles": 1.4, "spikes": -7.0, "wall": 8.0}[kind]
 				var kart := parked_kart(at[spot] + 5.0 + shift)
 				await frames(1)
 				if kind == "wall":

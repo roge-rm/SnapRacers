@@ -20,9 +20,9 @@ const SHRINK_TIME := 0.5
 const DROP_GAP := 0.5
 ## For each kind: how far it reaches either side of its middle across the
 ## road and along it, the grip and drag on it, and how many pieces are
-## scattered over it. Marbles are a wide oval across the road.
+## scattered over it. Marbles are an oval about 8 m along the road.
 const KINDS := {
-	"marbles": { "across": 3.4, "along": 2.6, "grip": 0.12, "drag": 0.6, "pieces": 48 },
+	"marbles": { "across": 3.4, "along": 4.0, "grip": 0.12, "drag": 0.6, "pieces": 72 },
 	"spikes": { "across": 2.3, "along": 2.3, "grip": 0.85, "drag": 35.0, "pieces": 14 },
 }
 ## Sides of the oval the patch's shape is made of.
@@ -82,7 +82,7 @@ const MARCH_REACH := 1.0
 const FIT_MIN := 0.03
 const FIT_REACH := 0.8
 ## Rings out from the middle the fitted shape is made of, as shares of the oval.
-const FIT_RINGS := [0.35, 0.7, 1.0]
+const FIT_RINGS := [0.2, 0.4, 0.6, 0.8, 1.0]
 
 
 ## A trap on the ground just behind this kart.

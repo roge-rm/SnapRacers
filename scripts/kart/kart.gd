@@ -204,10 +204,23 @@ const GHOST_FADE := 0.35
 const GHOST_WAIT := 0.05
 const OVERLAP_RANGE := 8.0
 const GHOST_SEE_THROUGH := 0.5
-## How long lightning slows the karts it hits, and how much of their push
-## they keep meanwhile.
-const ZAP_TIME := 5.0
-const ZAP_DRIVE := 0.3
+## Lightning takes this share of a kart's speed off at once, then slows it
+## for ZAP_TIME seconds: it keeps ZAP_DRIVE of its push and can't drive past
+## ZAP_TOP of its top speed. Its user gets a ZAP_BURST second boost.
+const ZAP_CUT := 0.25
+const ZAP_TIME := 4.0
+const ZAP_DRIVE := 0.25
+const ZAP_TOP := 0.7
+const ZAP_BURST := 1.0
+## Push fades to nothing over this share of top speed below the zapped cap.
+const ZAP_FADE := 0.05
+## A repair kit gives a boost after it repairs, or a turbo with nothing to
+## repair.
+const REPAIR_BURST := 1.0
+## Off a marble patch, a kart's tires keep marbles in them for this many
+## seconds, starting at this much of their grip and easing back.
+const MARBLE_STICK := 1.5
+const MARBLE_AFTER_GRIP := 0.4
 ## How much harder a ram plate hits. A knock from one counts this many times
 ## over, and a solid one (more than RAM_HIT) knocks a part straight off, since
 ## a ram usually lands on the chassis and that's too strong to break.
@@ -547,6 +560,10 @@ var _slide_straight := 0.0
 var _slide_speed := 0.0
 ## Current marble grip averaged across the wheels, for the handling assists.
 var _marble_grip := 1.0
+## Seconds left of marbles stuck in the tires (see MARBLE_STICK).
+var _marble_tires := 0.0
+## Set by a lightning strike, so the speed's cut in the next physics step.
+var _zap_cut := false
 ## How many physics steps the slide's been held on the gas, past the kick,
 ## and the boost level that's charged so far, 0 to 3 (see SLIDE_LEVELS).
 var _slide_steps := 0
@@ -1426,9 +1443,15 @@ func _physics_process(delta: float) -> void:
 		_bubble.visible = shield_left > 0.0
 
 	if _repair_asked:
-		# A repair kit puts everything back on with no slowdown.
+		# A repair kit puts everything back on with no slowdown, then gives a
+		# short boost, or a turbo when there was nothing to repair.
 		_repair_asked = false
+		var had_lost := not lost.is_empty()
 		repair_now()
+		if had_lost:
+			start_boost(maxf(boost_left, REPAIR_BURST), 1)
+		else:
+			start_boost(maxf(boost_left, TURBO_TIME), 2)
 	elif _repair_pending:
 		_repair_pending = false
 		repair_now()
@@ -1469,6 +1492,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if _shove != Vector3.ZERO:
 		state.linear_velocity += _ok(_shove)
 		_shove = Vector3.ZERO
+	if _zap_cut:
+		# Lightning takes a share of its speed along the ground at once.
+		_zap_cut = false
+		var kart_up := state.transform.basis.y
+		var along := state.linear_velocity - kart_up * state.linear_velocity.dot(kart_up)
+		state.linear_velocity -= along * ZAP_CUT
 	if _spin != Vector3.ZERO:
 		state.angular_velocity += _ok(_spin)
 		_spin = Vector3.ZERO
@@ -1532,8 +1561,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			drive -= controls.brake * maxf(max_force, REVERSE_PUSH) * REVERSE_FRACTION
 	if slowdown_left > 0.0:
 		drive *= RESET_SLOWDOWN
+	# Struck by lightning, it pushes less and can't drive past its cap.
+	var zap_room := 1.0
 	if zapped_left > 0.0:
+		var top := stats.top_speed()
+		zap_room = clampf((top * ZAP_TOP - forward_speed) / maxf(top * ZAP_FADE, 0.1), 0.0, 1.0)
 		drive *= ZAP_DRIVE
+		if drive > 0.0:
+			drive *= zap_room
 	var drive_per_wheel := drive / maxf(_driven_count, 1)
 
 	var space := state.get_space_state()
@@ -1550,6 +1585,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var ground_up := Vector3.ZERO
 	var popped: Array[int] = []
 	var marble_loss := 0.0
+	var on_marbles := false
+	_marble_tires = maxf(_marble_tires - dt, 0.0)
 	for w in wheels:
 		var anchor := state.transform * (w.rest + Vector3.UP * SUSPENSION_TRAVEL)
 		var reach := SUSPENSION_TRAVEL * 2.0 + w.radius
@@ -1674,6 +1711,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		grip_here = dry_grip if marbles else maxf(ground_grip(grip_here, w.offroad), minf(dry_grip, LEAST_GRIP))
 		if marbles:
 			marble_loss += 1.0 - clampf(grip_here, 0.0, 1.0)
+			on_marbles = true
+		elif _marble_tires > 0.0 and ghost_left <= 0.0 and shield_left <= 0.0:
+			# Marbles still in the tires after the patch, easing back to full grip.
+			var stuck := lerpf(1.0, MARBLE_AFTER_GRIP, smoothstep(0.0, 1.0, _marble_tires / MARBLE_STICK))
+			grip_here *= stuck
+			marble_loss += 1.0 - stuck
 		var riding := clampf((absf(v_long) - lerpf(HYDRO_SHALLOW, HYDRO_DEEP, water)) / HYDRO_SPAN, 0.0, 1.0) if water > 0.0 else 0.0
 		w.planing = move_toward(w.planing, riding, dt / (HYDRO_RISE if riding > w.planing else HYDRO_FALL))
 		grip_here *= lerpf(1.0, HYDRO_GRIP, w.planing)
@@ -1828,16 +1871,18 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		applied += lift
 	# A jet pushes the same way, whatever the tires are on.
 	if thrust > 0.0 and controls.throttle > 0.0 and not held and on_ground:
-		var jet := -basis.z * stats.jet_push(forward_speed) * controls.throttle * push * (RESET_SLOWDOWN if slowdown_left > 0.0 else 1.0)
+		var jet := -basis.z * stats.jet_push(forward_speed) * controls.throttle * push * (RESET_SLOWDOWN if slowdown_left > 0.0 else 1.0) * (ZAP_DRIVE * zap_room if zapped_left > 0.0 else 1.0)
 		state.apply_central_force(_ok(jet))
 		applied += jet
 	# It cuts out while you brake, so it can't carry you off at a corner.
-	if boost_left > 0.0 and slowdown_left <= 0.0 and on_ground and controls.brake <= 0.0 and forward_speed < stats.top_speed() * TURBO_TOP_SPEED:
+	if boost_left > 0.0 and slowdown_left <= 0.0 and on_ground and controls.brake <= 0.0 and forward_speed < stats.top_speed() * (ZAP_TOP if zapped_left > 0.0 else TURBO_TOP_SPEED):
 		var push := -basis.z * TURBO_FORCE
 		state.apply_central_force(_ok(push))
 		applied += push
 
 	_marble_grip = 1.0 - marble_loss / maxf(wheels.size(), 1)
+	if on_marbles:
+		_marble_tires = MARBLE_STICK
 	if sliding and not slide_kick:
 		_hold_slide(state, up)
 	elif slide_amount <= 0.0:
@@ -2286,6 +2331,8 @@ func use_gadget(slot: int) -> bool:
 			get_parent().add_child(BrickShot.fire(self, true))
 		"repair":
 			_repair_asked = true
+		"lightning":
+			start_boost(maxf(boost_left, ZAP_BURST), 1)
 		"shield":
 			shield_left = SHIELD_TIME
 			_show_bubble()
@@ -2382,6 +2429,7 @@ func zap() -> void:
 	if shield_left > 0.0:
 		return
 	if not remote:
+		_zap_cut = true
 		zapped_left = ZAP_TIME
 	Sounds.play_at("fx/lightning", sound, -8.0)
 	react("surprised", 2.0)
@@ -2825,6 +2873,7 @@ func _reset(state: PhysicsDirectBodyState3D) -> void:
 	run_up_reset = false
 	on_road = false
 	_repair_pending = true
+	_marble_tires = 0.0
 	start_ghost(RESET_GHOST_TIME)
 	Sounds.play_at.call_deferred("fx/reset", sound)
 	was_reset.emit.call_deferred()

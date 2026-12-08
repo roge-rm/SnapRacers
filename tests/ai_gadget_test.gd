@@ -116,7 +116,7 @@ func _ready() -> void:
 func _opportunities() -> void:
 	empty()
 	await frames()
-	for kind in ["cannon", "homing", "lightning", "dropper", "marbles", "wall", "spikes", "shockwave", "shield", "repair", "ghost"]:
+	for kind in ["cannon", "homing", "lightning", "dropper", "marbles", "wall", "spikes", "shockwave", "shield", "ghost"]:
 		if kind in ["homing", "lightning"]:
 			for racer in race.racers:
 				racer.progress.offset = 0.0 if racer.kart != kart else 200.0
@@ -132,6 +132,10 @@ func _opportunities() -> void:
 	decide("tow", true, "a lone tow can use its safe turbo fallback")
 	kart.boost_left = 0.5
 	decide("tow", false, "tow fallback preserves an active boost")
+	kart.boost_left = 0.0
+	decide("repair", true, "repair on an intact kart uses its safe turbo fallback")
+	kart.boost_left = 0.5
+	decide("repair", false, "repair fallback preserves an active boost")
 	kart.boost_left = 0.0
 	place(target, 12.0, 0.0, 0.0, 8.0)
 	await frames()
@@ -251,7 +255,8 @@ func _opportunities() -> void:
 	kart.lose_parts(lost)
 	decide("repair", true, "repair restores meaningful part damage")
 	kart.repair_now()
-	decide("repair", false, "repair holds on an intact kart")
+	decide("repair", ai._worth_using("turbo", 15.0), "repair on an intact kart is used like a turbo")
+	check(AIGadgetTactics.score(ai, "repair", 15.0) == AIGadgetTactics.score(ai, "turbo", 15.0), "and scores the same as one")
 	var wheel_indices: Array[int] = []
 	for i in kart.design.parts.size():
 		if KartDesign.is_wheel(kart.design.parts[i].id):

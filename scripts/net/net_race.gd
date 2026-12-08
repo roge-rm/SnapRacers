@@ -275,6 +275,7 @@ func got_event(sender: int, slot: int, kind: String, data: Variant) -> void:
 					kart.start_ghost()
 				"lightning":
 					race.strike_from(kart)
+					if kart.sound != null: kart.sound.boosted(Kart.ZAP_BURST)
 				"shockwave":
 					race.shockwave_from(kart)
 				"wall":

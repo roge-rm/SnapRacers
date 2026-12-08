@@ -49,6 +49,7 @@ class Runner:
 		var slide_contact := 0
 		var slowest := 20.0
 		var yaw := 0.0
+		var lingered := false
 		for frame in 240:
 			if started < 0 and kart.position.z <= (6.0 if drift else 3.0):
 				started = frame
@@ -61,7 +62,10 @@ class Runner:
 				slide_contact += 1
 			slowest = minf(slowest, kart.forward_speed)
 			yaw = maxf(yaw, absf(kart.rotation.y))
-		var result := { "position": kart.position, "velocity": kart.linear_velocity, "least": least, "partial": partial, "slide_contact": slide_contact, "recovered": is_equal_approx(kart._marble_grip, 1.0), "slowest": slowest, "yaw": yaw, "lost": kart.lost.size() }
+			# Past the patch, marbles stuck in the tires still cost grip.
+			if marbles and kart.position.z < -BrickTrap.KINDS.marbles.along - 2.5 and kart._marble_tires > 0.0 and kart._marble_grip < 0.8:
+				lingered = true
+		var result := { "position": kart.position, "velocity": kart.linear_velocity, "least": least, "partial": partial, "slide_contact": slide_contact, "recovered": is_equal_approx(kart._marble_grip, 1.0), "slowest": slowest, "yaw": yaw, "lost": kart.lost.size(), "lingered": lingered }
 		kart.queue_free()
 		if trap != null:
 			trap.queue_free()
@@ -95,6 +99,7 @@ class Runner:
 			var marble := await sample(true, drift)
 			check(absf(control.position.x - marble.position.x) > 2.0, "%s loses its line over marbles (%.2f m apart)" % [mode, control.position.distance_to(marble.position)])
 			check(marble.least < 0.13 and marble.partial and marble.recovered, "%s follows partial wheel contact and recovers after the patch" % mode)
+			check(marble.lingered, "%s keeps marbles in its tires for a moment after the patch" % mode)
 			check(marble.slowest > 14.0 and marble.yaw < PI * 0.5 and marble.lost == 0 and marble.velocity.is_finite(), "%s remains moving, recoverable and undamaged" % mode)
 			if drift:
 				check(marble.slide_contact > 5, "the drift stays held while its assist loses grip on marbles")

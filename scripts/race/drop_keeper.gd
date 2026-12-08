@@ -34,8 +34,9 @@ const NEAR := 120.0
 const CHECK_EVERY := 0.2
 ## How far past an item the leader has to be before it goes, in metres.
 const PAST := 5.0
-## Karts through a patch of marbles or spikes before it's all gone.
+## Karts through a patch of spikes, or of marbles, before it's all gone.
 const WEAR_HITS := 3
+const MARBLE_WEAR_HITS := 4
 ## How far past a kart's sides it still scatters a patch or hits a brick, in
 ## metres.
 const REACH := 0.4
@@ -266,7 +267,7 @@ func _wear(item: Item) -> void:
 			if item.hit_by.has(kart) or not _crossed(item.nodes[0], from, to, wide):
 				continue
 			item.hit_by.append(kart)
-			_decide(item, GONE if item.state + 1 >= WEAR_HITS else item.state + 1)
+			_decide(item, GONE if item.state + 1 >= wear_hits(item.nodes[0]) else item.state + 1)
 			if item.state == GONE:
 				return
 		elif _near(item.nodes[0].global_position, from, to, PILE_REACH):
@@ -277,6 +278,11 @@ func _wear(item: Item) -> void:
 					state |= 1 << index
 			if state != item.state:
 				_decide(item, state)
+
+
+## Karts through this patch before it's all gone.
+static func wear_hits(trap: BrickTrap) -> int:
+	return MARBLE_WEAR_HITS if trap.kind == "marbles" else WEAR_HITS
 
 
 ## Whether a kart going from `from` to `to` ran over the patch.
@@ -355,7 +361,7 @@ func _apply(item: Item, state: int, again := false) -> void:
 		if state > item.state:
 			item.state = state
 			for node in item.nodes:
-				node.wear_to(state, WEAR_HITS)
+				node.wear_to(state, wear_hits(node))
 	elif item.kind == PILE:
 		var hit := state & ~item.state if not again else state
 		item.state |= state

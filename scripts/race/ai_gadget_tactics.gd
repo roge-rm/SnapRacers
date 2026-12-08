@@ -61,8 +61,9 @@ static func score(ai: AIDriver, kind: String, speed: float) -> float:
 				return 4.5
 			return 4.0 if _incoming(ai) or _collision(ai, true) or _hazard_ahead(ai, maxf(5.0, speed * ai.gadget_planning)) else 0.0
 		"repair":
+			# With nothing to repair it's a turbo.
 			if kart.lost.is_empty():
-				return 0.0
+				return 1.0 if _boost_safe(ai, speed, Kart.TURBO_TIME) else 0.0
 			if ai._lost_a_wheel() or kart.stats.steering == null or kart.stats.control <= 0.0 or (kart.stats.power <= 0.0 and kart.stats.thrust <= 0.0):
 				return 5.0
 			if kart.lost.size() >= 2:

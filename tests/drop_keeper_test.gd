@@ -111,7 +111,7 @@ class Runner:
 			var trap := trap_at(Vector3(0, 0.01, 0), 7 * 65536 + (0 if kind == "marbles" else 1), kind)
 			await a_check()
 			var full := trap.reach_across()
-			for n in 3:
+			for n in DropKeeper.wear_hits(trap):
 				var kart: Kart = karts[n].kart
 				kart.global_position = Vector3(0.5 * n, 0.4, 12)
 				await a_check()
@@ -125,7 +125,7 @@ class Runner:
 					check(trap.reach_across() == was, "and the same kart again doesn't wear them more")
 				kart.global_position = AWAY
 				await a_check()
-			check(gone(trap), "%s are gone after %d karts" % [kind, DropKeeper.WEAR_HITS])
+			check(gone(trap), "%s are gone after %d karts" % [kind, DropKeeper.wear_hits(trap)])
 			await clear([trap])
 		# A pile laid along x, and a kart down the middle of it.
 		var bricks: Array[BrickPile] = []
