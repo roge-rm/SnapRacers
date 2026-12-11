@@ -17,7 +17,9 @@ extends Node
 ## course file instead, like -- res://tests/data/sky_test.json. A course up
 ## in the sky also gets pictures from high up and from below. With "jump"
 ## after the course it only takes the player's kart in the air over the
-## first jump gap, seen from beside it.
+## first jump gap, seen from beside it. With "stadium" after the course it
+## takes the stadium all round it from high up, the stands from the road and
+## the crowd close up.
 
 const OUT := "res://build/shots"
 
@@ -74,6 +76,10 @@ func _ready() -> void:
 		await overhead()
 		get_tree().quit()
 		return
+	if args.has("stadium"):
+		await stadium_views()
+		get_tree().quit()
+		return
 	if args.has("fps"):
 		await frame_rate()
 		get_tree().quit()
@@ -127,6 +133,37 @@ func sky_views(looks := "") -> void:
 		var road := t.point_at(offset)
 		var under := road + t.right_at(offset) * 50.0 + Vector3.DOWN * 30.0
 		await with_camera(Transform3D(Basis.IDENTITY, under).looking_at(road + Vector3.DOWN * 8.0, Vector3.UP), "sky_below_%d%s" % [roundi(offset), looks])
+
+
+## A stadium theme's stands: the whole stadium from high over one corner,
+## from the road at kart height looking across at the nearest stand and at
+## the end with the big screen, and the crowd close up.
+func stadium_views() -> void:
+	var t := race.track
+	var hall := Scenery.hall_floor(t)
+	var centre := Vector3(hall.get_center().x, 0.0, hall.get_center().y)
+	var reach := maxf(hall.size.x, hall.size.y)
+	var eye := centre + Vector3(-hall.size.x * 0.75, reach * 0.35, hall.size.y * 0.75)
+	await with_camera(Transform3D(Basis.IDENTITY, eye).looking_at(centre, Vector3.UP), "stadium_high")
+	# The road nearest the middle of the long side, looking out at it.
+	var long_x := hall.size.x >= hall.size.y
+	var side := Vector3(centre.x, 1.5, hall.position.y) if long_x else Vector3(hall.position.x, 1.5, centre.z)
+	var end := Vector3(hall.end.x, 6.0, centre.z) if long_x else Vector3(centre.x, 6.0, hall.end.y)
+	var near := t.points[0]
+	for p in t.points:
+		if Vector2(p.x - side.x, p.z - side.z).length() < Vector2(near.x - side.x, near.z - side.z).length():
+			near = p
+	var road := near + Vector3.UP * 1.5
+	await with_camera(Transform3D(Basis.IDENTITY, road).looking_at(Vector3(side.x, 6.0, side.z), Vector3.UP), "stadium_side")
+	await with_camera(Transform3D(Basis.IDENTITY, road).looking_at(end, Vector3.UP), "stadium_end")
+	var out := (side - Vector3(centre.x, 1.5, centre.z)).normalized()
+	await with_camera(Transform3D(Basis.IDENTITY, side - out * 14.0 + Vector3.UP * 3.0).looking_at(side + out * 6.0 + Vector3.UP * 6.0, Vector3.UP), "stadium_crowd")
+	# A football pitch's goal at the far end, from out on the pitch.
+	if Scenery.theme_named(t.theme).get("stadium", "") == "football":
+		var area := Scenery.field_area(t)
+		var goal := Vector3(area.end.x - 6.0, 2.0, area.get_center().y) if long_x else Vector3(area.get_center().x, 2.0, area.end.y - 6.0)
+		var from := goal + (Vector3(-28.0, 3.0, 8.0) if long_x else Vector3(8.0, 3.0, -28.0))
+		await with_camera(Transform3D(Basis.IDENTITY, from).looking_at(goal, Vector3.UP), "stadium_goal")
 
 
 ## Puts the player's kart here going at `speed`, and tells the race where it
