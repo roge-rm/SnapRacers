@@ -9,7 +9,8 @@ extends Node
 ## times and resets are about the same as on the course with a plain
 ## straight there instead. Then the same on a course with a rough split, a
 ## jump split and a split bend, where one branch is quicker: Expert takes it
-## most of the time, Easy and Normal take both.
+## most of the time, Easy and Normal take both. And on a course with a split
+## up off the ground.
 ##
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/ai_split_test.tscn
 
@@ -19,6 +20,8 @@ const RACES := [[11, "normal"], [12, "hard"], [13, "expert"]]
 const UNEVEN := "res://tests/data/split_uneven_course.json"
 const UNEVEN_RACES := [[21, "easy"], [22, "normal"], [23, "expert"]]
 const JUMP_BOTH := "res://tests/data/split_jump_both_course.json"
+const RAISED := "res://tests/data/raised_split_course.json"
+const RAISED_RACES := [[41, "normal"], [42, "hard"]]
 const LAPS := 2
 ## The longest a race may take, in seconds.
 const GIVE_UP := 150.0
@@ -49,8 +52,9 @@ func _ready() -> void:
 	var without := []
 	var ran := []
 	for race in RACES:
-		# SPLIT_RACE=n runs only that one, and UNEVEN_ONLY=1 none of them.
-		if OS.has_environment("UNEVEN_ONLY"):
+		# SPLIT_RACE=n runs only that one, and UNEVEN_ONLY=1 or RAISED_ONLY=1
+		# none of them.
+		if OS.has_environment("UNEVEN_ONLY") or OS.has_environment("RAISED_ONLY"):
 			break
 		if OS.has_environment("SPLIT_RACE") and RACES.find(race) != int(OS.get_environment("SPLIT_RACE")):
 			continue
@@ -83,8 +87,10 @@ func _ready() -> void:
 		check(crossed == 0 and over == 0.0, "nobody drives across the island (%d times) or onto it unless shoved (%.2f s)" % [crossed, over])
 		check(resets[0] <= resets[1] + 1, "no more resets than without the split (%d, %d)" % resets)
 		check(times[0] <= times[1] * 1.06, "laps take about as long as without the split (%.1f s, %.1f s)" % [times[0] / RACES.size(), times[1] / RACES.size()])
-	await _uneven()
-	await _jump_both()
+	if not OS.has_environment("RAISED_ONLY"):
+		await _uneven()
+		await _jump_both()
+	await _raised()
 	print("All AI split checks passed." if failures == 0 else "%d AI split checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -189,6 +195,33 @@ func _jump_both() -> void:
 	check(a.finished, "every kart finishes the jump both course")
 	check(a.sides[0] + a.sides[1] >= 8 and a.crossed == 0, "karts take a branch each time round and don't cross the island (%s, %d)" % [a.sides, a.crossed])
 	check(a.resets <= 4, "few resets over the jumps (%d)" % a.resets)
+
+
+## Eight karts race a course whose split is up off the ground, with walls
+## down its outside: both branches get used and it's no worse for resets
+## than with plain raised road there.
+func _raised() -> void:
+	check(_course(true, RAISED).walled_splits.size() == 1, "the raised course has a walled split")
+	var sides := [0, 0]
+	var crossed := 0
+	var over := 0.0
+	var resets := [0, 0]
+	var finished := true
+	for race in RAISED_RACES:
+		var a := await _race(true, race[0], race[1], RAISED)
+		var b := await _race(false, race[0], race[1], RAISED)
+		print("    raised %s seed %d: %d left, %d right, %.2f s over the island, %d and %d resets, laps %.1f s and %.1f s" % [race[1], race[0], a.sides[0], a.sides[1], a.over, a.resets, b.resets, a.lap, b.lap])
+		sides[0] += a.sides[0]
+		sides[1] += a.sides[1]
+		crossed += a.crossed
+		over += a.over
+		resets[0] += a.resets
+		resets[1] += b.resets
+		finished = finished and a.finished and b.finished
+	check(finished, "every kart finishes the raised course with and without its split")
+	check(sides[0] >= 4 and sides[1] >= 4, "both raised branches get used (%d left, %d right)" % sides)
+	check(crossed == 0 and over == 0.0, "nobody crosses or drives on the raised island (%d times, %.2f s)" % [crossed, over])
+	check(resets[0] <= resets[1] + 1, "no more resets than with plain raised road (%d, %d)" % resets)
 
 
 func _driver(level: String, seed: int) -> AIDriver:

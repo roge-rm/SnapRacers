@@ -6,6 +6,8 @@ extends SceneTree
 ## line, and it bends less than the middle of the road.
 ##
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/racing_line_test.gd
+##
+## With SPLITS_ONLY=1 set it checks only the courses with splits.
 
 const LAYOUTS := [[false, false], [false, true], [true, false], [true, true]]
 ## The most it may move across between samples about a metre apart, and the
@@ -32,6 +34,12 @@ func _initialize() -> void:
 	var files := Array(DirAccess.get_files_at(TRACKS)).filter(func(f): return f.ends_with(".json"))
 	files.sort()
 	check(files.size() > 40, "found the courses (%d)" % files.size())
+	files = files.map(func(f): return TRACKS + "/" + f)
+	# SPLITS_ONLY=1 checks only the courses with splits, and the raised split
+	# test course.
+	if OS.has_environment("SPLITS_ONLY"):
+		files = files.filter(func(f): return FileAccess.get_file_as_string(f).contains("split"))
+		files.append("res://tests/data/raised_split_course.json")
 	var slowest := 0
 	var slowest_name := ""
 	var longest := 0.0
@@ -43,10 +51,10 @@ func _initialize() -> void:
 	var widest := 0.0
 	for file in files:
 		for layout in LAYOUTS:
-			var track := TrackPath.load_file(TRACKS + "/" + file)
+			var track := TrackPath.load_file(file)
 			track.apply_layout(layout[0], layout[1])
 			var line := track.racing_line()
-			var what := "%s%s%s" % [file.get_basename(), " mirrored" if layout[0] else "", " reversed" if layout[1] else ""]
+			var what := "%s%s%s" % [file.get_file().get_basename(), " mirrored" if layout[0] else "", " reversed" if layout[1] else ""]
 			var count := track.points.size()
 			var problems := []
 			var biggest_step := 0.0
