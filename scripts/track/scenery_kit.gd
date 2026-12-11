@@ -230,15 +230,22 @@ func ball(centre: Vector3, size: Vector3, basis: Basis, colour: Color, surface :
 	stretched("balls", centre, size, basis, colour, surface)
 
 
-## Where everything collected so far reaches, as a box.
-func bounds() -> AABB:
+## Where everything collected so far reaches, as a box, with the moving
+## parts where they start if `moving` is set.
+func bounds(moving := false) -> AABB:
 	var out := AABB()
 	var first := true
-	for list in [boxes, cylinders, cones, balls]:
-		for shape in list:
-			var box: AABB = shape[0] * AABB(Vector3.ONE * -0.5, Vector3.ONE)
-			out = box if first else out.merge(box)
-			first = false
+	var all: Array = [[Transform3D.IDENTITY, [boxes, cylinders, cones, balls]]]
+	if moving:
+		for mover: Dictionary in movers:
+			all.append([mover.pivot, [mover.boxes, mover.cylinders, mover.cones, mover.balls]])
+	for entry: Array in all:
+		var where: Transform3D = entry[0]
+		for list: Array in entry[1]:
+			for shape: Array in list:
+				var box: AABB = (where * shape[0]) * AABB(Vector3.ONE * -0.5, Vector3.ONE)
+				out = box if first else out.merge(box)
+				first = false
 	return out
 
 

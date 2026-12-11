@@ -81,6 +81,15 @@ const ROOM := {
 	"hoopla": 2.4, "coconut_shy": 2.4, "candyfloss_stall": 2.4, "coaster_station": 9.0, "bulb_arch": 12.0,
 	"basalt_columns": 3.0, "smoking_vent": 3.0, "obsidian": 2.4,
 	"glass_dome": 8.0, "lander": 9.0, "launch_gantry": 6.0, "moon_rover": 2.6, "crater": 2.4, "big_crater": 4.0,
+	"sheep": 2.4, "well": 1.6, "duck_pond": 5.0, "beehives": 2.0,
+	"penguin_colony": 3.6, "snowman_family": 2.2, "ski_hut": 5.6, "sled_dogs": 3.8, "seals": 2.8, "ice_fishing_hut": 2.4, "polar_bear": 2.4,
+	"cactus_garden": 3.0, "camels": 2.6, "oasis": 8.5, "rusty_car": 2.4, "tumbleweed": 1.6,
+	"tree_house": 4.4, "monkeys": 4.0, "temple_stairs": 5.6, "totem": 1.8,
+	"bus_stop": 2.6, "fountain": 3.4, "taxi_rank": 4.8, "food_truck": 3.0,
+	"palm_hut": 4.2, "surfboards": 1.8, "deck_chairs": 2.8, "ice_cream_van": 2.8, "crabs": 1.4, "pier_end": 5.0,
+	"satellite_dish": 3.0, "astronauts": 1.2, "rock_ring": 3.8, "kites": 3.0, "moon_flag": 1.2,
+	"swing_ride": 6.4, "hot_dog_stand": 1.8, "balloon_seller": 1.0,
+	"scoreboard": 3.4, "podium": 3.6, "start_lights": 14.0, "camera_tower": 1.8,
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -95,9 +104,9 @@ const DEPTH := {"falls_isle": 38.0}
 
 ## Props that reach over the road, so they may be put on it when none of
 ## their solid parts is near the road: the cable car, rope bridge, lantern
-## gate and overpass put across the road, and the canopy walk at 1.5 times its
-## size or more.
-const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave", "bulb_arch"]
+## gate, overpass and start lights put across the road, and the canopy walk at
+## 1.5 times its size or more.
+const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave", "bulb_arch", "start_lights"]
 ## How far past the wall a placed landmark keeps from the road.
 const LANDMARK_GAP := 3.0
 ## Landmarks turn in steps of this many degrees, and come in these sizes.
@@ -397,6 +406,48 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"fans": fan_line(kit, at_grid, facing, rng)
 		"tire_stack": tire_stack(kit, at_grid, [RED, WHITE, BLUE][rng.randi() % 3])
 		"barrier_stack": barrier_stack(kit, at_grid, [RED, WHITE, BLUE][rng.randi() % 3])
+		"sheep": sheep(kit, at_grid, rng)
+		"well": well(kit, at_grid, facing)
+		"duck_pond": duck_pond(kit, at_grid, rng)
+		"beehives": beehives(kit, at_grid, facing)
+		"penguin_colony": penguin_colony(kit, at_grid, rng)
+		"snowman_family": snowman_family(kit, at_grid, facing)
+		"ski_hut": ski_hut(kit, at_grid, facing)
+		"sled_dogs": sled_dogs(kit, at_grid, facing, rng)
+		"seals": seals(kit, at_grid, rng)
+		"ice_fishing_hut": ice_fishing_hut(kit, at_grid, facing)
+		"polar_bear": polar_bear(kit, at_grid, facing)
+		"cactus_garden": cactus_garden(kit, at_grid, rng)
+		"camels": camels(kit, at_grid, facing, rng)
+		"oasis": oasis(kit, at_grid, rng)
+		"rusty_car": rusty_car(kit, at_grid, facing, rng)
+		"tumbleweed": tumbleweed(kit, at_grid, rng)
+		"tree_house": tree_house(kit, at_grid, facing, rng)
+		"monkeys": monkeys(kit, at_grid, facing, rng)
+		"temple_stairs": temple_stairs(kit, at_grid, facing, rng)
+		"totem": totem(kit, at_grid, facing)
+		"bus_stop": bus_stop(kit, at_grid, facing, rng)
+		"fountain": fountain(kit, at_grid)
+		"taxi_rank": taxi_rank(kit, at_grid, facing)
+		"food_truck": food_truck(kit, at_grid, facing, rng)
+		"palm_hut": palm_hut(kit, at_grid, facing, rng)
+		"surfboards": surfboards(kit, at_grid, facing)
+		"deck_chairs": deck_chairs(kit, at_grid, facing, rng)
+		"ice_cream_van": ice_cream_van(kit, at_grid, facing)
+		"crabs": crabs(kit, at_grid, rng)
+		"pier_end": pier_end(kit, at_grid, facing)
+		"satellite_dish": satellite_dish(kit, at_grid, facing)
+		"astronauts": astronauts(kit, at_grid, facing)
+		"rock_ring": rock_ring(kit, at_grid, rng)
+		"kites": kites(kit, at_grid, facing, rng)
+		"moon_flag": moon_flag(kit, at_grid, facing, rng)
+		"swing_ride": swing_ride(kit, at_grid)
+		"hot_dog_stand": hot_dog_stand(kit, at_grid, facing, rng)
+		"balloon_seller": balloon_seller(kit, at_grid, facing, rng)
+		"scoreboard": scoreboard(kit, at_grid, facing, rng)
+		"podium": podium(kit, at_grid, facing, rng)
+		"start_lights": start_lights(kit, at_grid, facing)
+		"camera_tower": camera_tower(kit, at_grid, facing, rng)
 		"boats":
 			boat(kit, at_grid + _turn(Vector3(-2.2, 0.0, 0.0), facing), facing * PI * 0.5, rng)
 			boat(kit, at_grid + _turn(Vector3(2.2, 0.0, 1.0), facing), facing * PI * 0.5 + 0.2, rng)
@@ -4123,3 +4174,1228 @@ static func crater_peak(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator
 		var a := TAU * k / 4.0 + own.randf()
 		var s := Vector3(own.randf_range(0.8, 1.5), own.randf_range(0.5, 1.1), own.randf_range(0.8, 1.5))
 		kit.box(at + Vector3(cos(a), 0.0, sin(a)) * own.randf_range(1.6, 2.4), s, [MOON_ROCK, MOON_DUST, DARK_GREY][k % 3], SceneryKit.BRICK, false)
+
+
+# Farm animals, polar life, desert, jungle, city, beach, sky and moon,
+# fairground and trackside bits for the track editor.
+
+const WOOL := Color("#dcd6c4")
+const HONEY := Color("#e8a91c")
+const HIVES := [Color("#f2f3f2"), Color("#f2cd37"), Color("#a7cadb"), Color("#a4bd46")]
+const CAMEL := Color("#c99a5b")
+const SEAL := Color("#7d8791")
+const BEAR := Color("#ebe3cc")
+const HUSKY := Color("#5d6670")
+const MONKEY := Color("#7a4e2e")
+const MONKEY_FACE := Color("#e2c09a")
+const TAXI := Color("#f2c21b")
+const SAND := Color("#e6cf94")
+const CRAB := Color("#d8452a")
+const PENGUIN := Color("#2c3e5a")
+const SUIT := Color("#eef0ee")
+
+
+## The basis for a prop's quarter turns, matching _turn().
+static func _face(facing: int) -> Basis:
+	return Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5)
+
+
+## A thin bar from `a` to `b`, like a rope, a strut or a string. It's never
+## solid.
+static func _beam(kit: SceneryKit, a: Vector3, b: Vector3, thick: float, colour: Color) -> void:
+	var along := b - a
+	var basis := Basis.IDENTITY
+	if along.normalized().dot(Vector3.UP) > -0.999:
+		basis = Basis(Quaternion(Vector3.UP, along.normalized()))
+	kit.turned_box((a + b) * 0.5, Vector3(thick, along.length(), thick), basis, colour)
+
+
+## Four wheels on axles across, `track` apart side to side and `base` apart
+## front to back.
+static func _wheels(kit: SceneryKit, at: Vector3, facing: int, track: float, base: float, radius: float, z := 0.0) -> void:
+	var across := _face(facing) * Basis(Vector3.BACK, PI * 0.5)
+	for x: float in [-track * 0.5, track * 0.5]:
+		for y: float in [-base * 0.5, base * 0.5]:
+			kit.turned_cylinder(at + _turn(Vector3(x, radius, z + y), facing), radius, 0.24, across, BLACK)
+			kit.turned_cylinder(at + _turn(Vector3(x * 1.02, radius, z + y), facing), radius * 0.45, 0.26, across, LIGHT_GREY)
+
+
+## A little flock of sheep, grazing or looking about, now and then a black one.
+static func sheep(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var count := 3 + own.randi() % 3
+	var turn := own.randf() * TAU
+	for k in count:
+		var a := turn + TAU * (k + own.randf_range(-0.12, 0.12)) / count
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var face := Basis(Vector3.UP, atan2(out.x, out.z) + own.randf_range(-0.8, 0.8))
+		_sheep(kit, at + out * own.randf_range(1.1, 1.7), face, own)
+
+
+## One sheep facing +Z in `face`: a round woolly body on thin black legs and a
+## black face with a tuft on top.
+static func _sheep(kit: SceneryKit, spot: Vector3, face: Basis, rng: RandomNumberGenerator) -> void:
+	var wool := DARK_GREY if rng.randf() < 0.15 else WOOL
+	var grazing := rng.randf() < 0.4
+	for x: float in [-0.17, 0.17]:
+		for z: float in [-0.26, 0.26]:
+			kit.turned_box(spot + face * Vector3(x, 0.17, z), Vector3(0.1, 0.34, 0.1), face, BLACK)
+	kit.ball(spot + face * Vector3(0.0, 0.58, 0.0), Vector3(0.78, 0.62, 0.98), face, wool)
+	kit.turned_box(spot + face * Vector3(0.0, 0.72, -0.5), Vector3(0.18, 0.18, 0.12), face, wool, SceneryKit.PLAIN)
+	var head := Vector3(0.0, 0.42, 0.55) if grazing else Vector3(0.0, 0.74, 0.52)
+	kit.turned_box(spot + face * head, Vector3(0.28, 0.32, 0.32), face, BLACK)
+	kit.turned_box(spot + face * (head + Vector3(0.0, 0.19, -0.04)), Vector3(0.32, 0.12, 0.26), face, wool, SceneryKit.PLAIN)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * (head + Vector3(x * 0.2, 0.08, -0.06)), Vector3(0.16, 0.06, 0.08), face * Basis(Vector3.BACK, x * 0.3), BLACK)
+		kit.turned_box(spot + face * (head + Vector3(x * 0.07, 0.05, 0.16)), Vector3(0.08, 0.08, 0.02), face, WHITE)
+		kit.turned_box(spot + face * (head + Vector3(x * 0.07, 0.05, 0.172)), Vector3(0.04, 0.05, 0.01), face, BLACK)
+
+
+## A round stone well with a little roof, a crank and a bucket on the rope.
+static func well(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	kit.cylinder(at, 0.9, 0.9, DOCK_STONE, SceneryKit.BRICK, true)
+	kit.cylinder(at + Vector3.UP * 0.9, 1.0, 0.12, DOCK_STONE.darkened(0.15), SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 0.9, 0.7, 0.14, DARK_BLUE, SceneryKit.SMOOTH)
+	for x: float in [-0.85, 0.85]:
+		_box(kit, at, Vector3(x, 0.9, 0.0), Vector3(0.14, 1.6, 0.14), facing, WOOD, SceneryKit.SMOOTH, false)
+	_roof(kit, at + Vector3.UP * 2.45, 2.0, 1.5, deg_to_rad(35.0), facing, DARK_RED, false)
+	kit.turned_cylinder(at + face * Vector3(0.0, 1.95, 0.0), 0.1, 1.7, face * Basis(Vector3.BACK, PI * 0.5), WOOD.darkened(0.2))
+	_box(kit, at, Vector3(1.0, 1.75, 0.0), Vector3(0.08, 0.3, 0.08), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.35, 0.0), Vector3(0.03, 0.55, 0.03), facing, ROPE, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + Vector3.UP * 1.12, 0.14, 0.24, DOCK_STEEL, SceneryKit.SMOOTH)
+	kit.cylinder(at + _turn(Vector3(0.7, 0.0, 1.1), facing), 0.15, 0.26, DOCK_STEEL, SceneryKit.SMOOTH)
+
+
+## A small pond with reeds at its edge and a few ducks bobbing on it.
+static func duck_pond(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	water(kit, at, 4.0, own)
+	reeds(kit, at + Vector3(3.6, 0.0, -1.6), own)
+	reeds(kit, at + Vector3(-3.0, 0.0, 2.6), own)
+	var count := 3 + own.randi() % 2
+	var turn := own.randf() * TAU
+	for k in count:
+		var a := turn + TAU * k / count
+		var spot := at + Vector3(cos(a), 0.0, sin(a)) * own.randf_range(0.8, 2.0)
+		_duck(kit, spot, Basis(Vector3.UP, own.randf() * TAU), k % 3, own)
+
+
+## A duck sitting on the water facing +Z in `face`, bobbing a little. `look`
+## 0 is white, 1 brown and 2 brown with a green head.
+static func _duck(kit: SceneryKit, spot: Vector3, face: Basis, look: int, rng: RandomNumberGenerator) -> void:
+	var body: Color = [WHITE, Color("#9a7a5a"), Color("#8a6a4a")][look]
+	var head_colour: Color = [WHITE, Color("#9a7a5a"), Color("#2f7a4a")][look]
+	if not kit.far:
+		kit.begin_mover(Transform3D(face, spot), {"bob": 0.03, "rate": 1.4 + rng.randf()})
+	kit.ball(spot + face * Vector3(0.0, 0.16, 0.0), Vector3(0.42, 0.3, 0.62), face, body)
+	kit.turned_box(spot + face * Vector3(0.0, 0.26, -0.3), Vector3(0.16, 0.08, 0.16), face * Basis(Vector3.RIGHT, -0.6), body.darkened(0.1))
+	kit.ball(spot + face * Vector3(0.0, 0.42, 0.2), Vector3(0.24, 0.24, 0.24), face, head_colour)
+	kit.turned_box(spot + face * Vector3(0.0, 0.39, 0.35), Vector3(0.12, 0.05, 0.14), face, ORANGE)
+	for x: float in [-0.1, 0.1]:
+		kit.turned_box(spot + face * Vector3(x, 0.46, 0.27), Vector3(0.04, 0.05, 0.04), face, BLACK)
+	kit.end_mover()
+
+
+## Three beehives of stacked boxes on a bench.
+static func beehives(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, 0.0), Vector3(3.2, 0.4, 0.8), facing, WOOD)
+	for k in 3:
+		var x := -1.05 + k * 1.05
+		var colour: Color = HIVES[k]
+		for layer in 3:
+			_box(kit, at, Vector3(x, 0.4 + layer * 0.32, 0.0), Vector3(0.64, 0.3, 0.56), facing, colour.darkened(0.06 * layer), SceneryKit.SMOOTH, layer == 0)
+		_box(kit, at, Vector3(x, 1.36, 0.0), Vector3(0.74, 0.12, 0.66), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.44, 0.29), Vector3(0.3, 0.05, 0.02), facing, BLACK, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x, 0.4, 0.34), Vector3(0.4, 0.03, 0.12), facing, colour.darkened(0.15), SceneryKit.SMOOTH, false)
+
+
+
+# Polar and alpine.
+
+## A big penguin colony: lots standing about, a few chicks and some sliding on
+## their bellies down a patch of ice.
+static func penguin_colony(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.box(at + Vector3(0.8, 0.0, 0.4), Vector3(1.6, 0.04, 4.0), ICE_PALE, SceneryKit.SMOOTH, false)
+	for k in 3:
+		var spot := at + Vector3(0.8 + own.randf_range(-0.4, 0.4), 0.04, -1.2 + k * 1.3)
+		_penguin_sliding(kit, spot, Basis(Vector3.UP, own.randf_range(-0.2, 0.2)))
+	var spots: Array[Vector3] = []
+	var tries := 0
+	while spots.size() < 11 and tries < 200:
+		tries += 1
+		var p := Vector3(own.randf_range(-3.2, -0.2), 0.0, own.randf_range(-2.6, 2.6))
+		if spots.all(func(q: Vector3) -> bool: return q.distance_to(p) > 0.5):
+			spots.append(p)
+	for i in spots.size():
+		var size := 0.6 if i % 5 == 4 else own.randf_range(0.95, 1.1)
+		_penguin(kit, at + spots[i], Basis(Vector3.UP, own.randf_range(-1.2, 1.2)), size)
+
+
+## One standing penguin facing +Z in `face`, `size` times the usual height.
+## Small ones are fluffy grey chicks.
+static func _penguin(kit: SceneryKit, spot: Vector3, face: Basis, size: float) -> void:
+	var chick := size < 0.8
+	var coat := Color("#8a8f96") if chick else PENGUIN
+	kit.cylinder(spot, 0.16 * size, 0.42 * size, coat, SceneryKit.SMOOTH)
+	if not chick:
+		kit.turned_box(spot + face * Vector3(0.0, 0.2, 0.12) * size, Vector3(0.2, 0.32, 0.1) * size, face, WHITE)
+	kit.cylinder(spot + Vector3.UP * 0.42 * size, 0.12 * size, 0.15 * size, coat, SceneryKit.SMOOTH)
+	kit.turned_box(spot + face * Vector3(0.0, 0.47, 0.14) * size, Vector3(0.06, 0.04, 0.1) * size, face, ORANGE)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.06, 0.51, 0.11) * size, Vector3(0.04, 0.04, 0.02) * size, face, WHITE)
+		kit.turned_box(spot + face * Vector3(x * 0.17, 0.24, 0.0) * size, Vector3(0.04, 0.24, 0.1) * size, face * Basis(Vector3.BACK, x * 0.35), coat)
+		kit.turned_box(spot + face * Vector3(x * 0.07, 0.015, 0.1) * size, Vector3(0.08, 0.03, 0.12) * size, face, ORANGE)
+
+
+## A penguin lying on its belly, head first along +Z in `face`, flippers out.
+static func _penguin_sliding(kit: SceneryKit, spot: Vector3, face: Basis) -> void:
+	var along := face * Basis(Vector3.RIGHT, PI * 0.5)
+	kit.turned_cylinder(spot + Vector3.UP * 0.15, 0.15, 0.44, along, PENGUIN)
+	kit.turned_cylinder(spot + face * Vector3(0.0, 0.18, 0.28), 0.11, 0.14, along, PENGUIN)
+	kit.turned_box(spot + face * Vector3(0.0, 0.14, 0.37), Vector3(0.06, 0.04, 0.1), face, ORANGE)
+	kit.turned_box(spot + face * Vector3(0.0, 0.1, 0.22), Vector3(0.2, 0.12, 0.08), face, WHITE)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.06, 0.24, 0.33), Vector3(0.04, 0.04, 0.04), face, WHITE)
+		kit.turned_box(spot + face * Vector3(x * 0.24, 0.12, 0.02), Vector3(0.24, 0.03, 0.1), face * Basis(Vector3.UP, x * 0.5), PENGUIN)
+		kit.turned_box(spot + face * Vector3(x * 0.07, 0.08, -0.26), Vector3(0.08, 0.03, 0.12), face, ORANGE)
+
+
+## Three snowmen of different sizes, with scarves, hats and stick arms.
+static func snowman_family(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	_snowman(kit, at + _turn(Vector3(-0.9, 0.0, -0.2), facing), 1.0, face * Basis(Vector3.UP, 0.2), RED, 0)
+	_snowman(kit, at + _turn(Vector3(0.9, 0.0, -0.3), facing), 0.85, face * Basis(Vector3.UP, -0.2), BLUE, 1)
+	_snowman(kit, at + _turn(Vector3(0.0, 0.0, 1.3), facing), 0.55, face, YELLOW, 2)
+
+
+## A snowman `size` times the usual, facing +Z in `face`. `hat` 0 is a top
+## hat, 1 a woolly hat in the scarf's colour, 2 a bobble hat.
+static func _snowman(kit: SceneryKit, spot: Vector3, size: float, face: Basis, scarf: Color, hat: int) -> void:
+	var s := size
+	kit.cylinder(spot, 0.7 * s, 0.9 * s, WHITE, SceneryKit.SMOOTH, is_equal_approx(s, 1.0))
+	kit.cylinder(spot + Vector3.UP * 0.9 * s, 0.5 * s, 0.7 * s, WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(spot + Vector3.UP * 1.6 * s, 0.35 * s, 0.55 * s, WHITE, SceneryKit.SMOOTH)
+	kit.turned_cone(spot + face * Vector3(0.0, 1.85, 0.48) * s, 0.06 * s, 0.3 * s, face * Basis(Vector3.RIGHT, PI * 0.5), ORANGE, SceneryKit.SMOOTH)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.13, 1.97, 0.34) * s, Vector3(0.08, 0.08, 0.04) * s, face, BLACK)
+		kit.turned_box(spot + face * Vector3(x * 0.68, 1.4, 0.0) * s, Vector3(0.6, 0.05, 0.05) * s, face * Basis(Vector3.BACK, x * 0.5), BROWN)
+	for y: float in [1.15, 1.35]:
+		kit.turned_box(spot + face * Vector3(0.0, y, 0.49) * s, Vector3(0.08, 0.08, 0.04) * s, face, BLACK)
+	kit.turned_box(spot + face * Vector3(0.0, 1.74, 0.34) * s, Vector3(0.24, 0.05, 0.04) * s, face, DARK_GREY)
+	kit.cylinder(spot + Vector3.UP * 1.53 * s, 0.4 * s, 0.13 * s, scarf, SceneryKit.SMOOTH)
+	kit.turned_box(spot + face * Vector3(0.22, 1.32, 0.42) * s, Vector3(0.13, 0.34, 0.05) * s, face, scarf)
+	var top := spot + Vector3.UP * 2.15 * s
+	match hat:
+		0:
+			kit.cylinder(top - Vector3.UP * 0.05 * s, 0.42 * s, 0.07 * s, BLACK, SceneryKit.SMOOTH)
+			kit.cylinder(top, 0.28 * s, 0.45 * s, BLACK, SceneryKit.SMOOTH)
+			kit.cylinder(top + Vector3.UP * 0.04 * s, 0.29 * s, 0.08 * s, scarf, SceneryKit.SMOOTH)
+		1:
+			kit.cylinder(top - Vector3.UP * 0.08 * s, 0.37 * s, 0.14 * s, scarf.darkened(0.2), SceneryKit.SMOOTH)
+			kit.cone(top + Vector3.UP * 0.06 * s, 0.35 * s, 0.32 * s, scarf, SceneryKit.SMOOTH)
+		_:
+			kit.cone(top - Vector3.UP * 0.08 * s, 0.37 * s, 0.4 * s, scarf, SceneryKit.SMOOTH)
+			kit.ball(top + Vector3.UP * 0.34 * s, Vector3.ONE * 0.2 * s, Basis.IDENTITY, WHITE)
+
+
+## The bottom of a chairlift: a wooden hut with snow on the roof and skis
+## leaning on it, the lift's big wheel on two legs, and the cable going off
+## to a tower with two chairs on it.
+static func ski_hut(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	var wood := Color("#8a5a3a")
+	var hut := Vector3(-1.6, 0.0, 2.4)
+	_box(kit, at, hut, Vector3(3.0, 2.6, 2.6), facing, wood)
+	_box(kit, at, hut + Vector3(0.2, 1.1, 1.31), Vector3(1.8, 0.9, 0.08), facing, GLASS, SceneryKit.SMOOTH, false)
+	_box(kit, at, hut + Vector3(-1.51, 0.0, 0.3), Vector3(0.08, 1.9, 0.9), facing, wood.darkened(0.3), SceneryKit.SMOOTH, false)
+	_roof(kit, at + _turn(hut + Vector3(0.0, 2.6, 0.0), facing), 3.0, 2.6, deg_to_rad(30.0), facing, DARK_GREY)
+	_roof(kit, at + _turn(hut + Vector3(0.0, 2.85, 0.0), facing), 2.8, 2.4, deg_to_rad(30.0), facing, WHITE, false)
+	var skis := [RED, YELLOW, BLUE, ORANGE]
+	for k in 4:
+		var x := hut.x + 0.9 + k * 0.16
+		kit.turned_box(at + face * Vector3(x - 0.4, 0.85, hut.z + 1.45), Vector3(0.07, 1.7, 0.03), face * Basis(Vector3.RIGHT, -0.2), skis[k])
+	# The wheel house, on two steel legs.
+	var wheel := Vector3(1.8, 0.0, 2.0)
+	for z: float in [-0.6, 0.6]:
+		_box(kit, at, wheel + Vector3(0.0, 0.0, z), Vector3(0.3, 3.8, 0.3), facing, DOCK_STEEL, SceneryKit.SMOOTH, z < 0.0)
+	_box(kit, at, wheel + Vector3(0.0, 3.8, 0.0), Vector3(1.0, 0.5, 1.6), facing, DOCK_STEEL, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + _turn(wheel + Vector3(0.0, 4.3, 0.0), facing), 1.4, 0.25, RED, SceneryKit.SMOOTH)
+	kit.cylinder(at + _turn(wheel + Vector3(0.0, 4.55, 0.0), facing), 0.4, 0.3, DARK_GREY, SceneryKit.SMOOTH)
+	# The tower out back, and the cable both ways round the wheel.
+	var tower := Vector3(1.8, 0.0, -5.0)
+	_box(kit, at, tower, Vector3(0.45, 4.7, 0.45), facing, DOCK_STEEL)
+	_box(kit, at, tower + Vector3(0.0, 4.6, 0.0), Vector3(3.2, 0.25, 0.3), facing, DOCK_STEEL, SceneryKit.SMOOTH, false)
+	for x: float in [-1.4, 1.4]:
+		var a := at + _turn(wheel + Vector3(x, 4.42, 0.0), facing)
+		var b := at + _turn(tower + Vector3(x, 4.85, 0.0), facing)
+		_beam(kit, a, b, 0.05, BLACK)
+	var chairs := [[1.4, 0.35, BLUE], [-1.4, 0.7, YELLOW]]
+	for chair: Array in chairs:
+		var x: float = chair[0]
+		var hang := at + _turn(wheel.lerp(tower, chair[1]) + Vector3(x, 0.0, 0.0), facing)
+		var high := 4.42 + (4.85 - 4.42) * float(chair[1])
+		kit.box(hang + Vector3.UP * (high - 1.4), Vector3(0.05, 1.4, 0.05), DARK_GREY, SceneryKit.SMOOTH, false)
+		kit.box(hang + Vector3.UP * (high - 1.45), _turn_size(Vector3(1.0, 0.1, 0.5), facing), chair[2], SceneryKit.SMOOTH, false)
+		kit.box(hang + _turn(Vector3(0.0, high - 1.45, -0.25), facing), _turn_size(Vector3(1.0, 0.55, 0.06), facing), chair[2], SceneryKit.SMOOTH, false)
+
+
+## A team of five huskies in harness pulling a sled, with the musher standing
+## on its runners.
+static func sled_dogs(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var face := _face(facing)
+	# The sled: two runners curling up at the front, a basket and a handlebar.
+	var sled := Vector3(0.0, 0.0, -2.2)
+	for x: float in [-0.35, 0.35]:
+		kit.turned_box(at + face * (sled + Vector3(x, 0.04, -0.2)), Vector3(0.06, 0.06, 1.8), face, DARK_GREY)
+		kit.turned_box(at + face * (sled + Vector3(x, 0.15, 0.74)), Vector3(0.06, 0.06, 0.3), face * Basis(Vector3.RIGHT, -0.9), DARK_GREY)
+		kit.turned_box(at + face * (sled + Vector3(x, 0.55, -0.95)), Vector3(0.05, 0.9, 0.05), face * Basis(Vector3.RIGHT, -0.15), WOOD)
+	kit.turned_box(at + face * (sled + Vector3(0.0, 0.3, 0.0)), Vector3(0.74, 0.3, 1.0), face, RED)
+	kit.turned_box(at + face * (sled + Vector3(0.0, 0.46, 0.0)), Vector3(0.6, 0.06, 0.9), face, WOOD.lightened(0.15))
+	kit.turned_box(at + face * (sled + Vector3(0.0, 0.98, -1.02)), Vector3(0.8, 0.06, 0.06), face, WOOD)
+	fan(kit, at, sled + Vector3(0.0, 0.07, -0.85), facing, own)
+	# The gangline, then the dogs in pairs with the leader out front.
+	kit.turned_box(at + face * Vector3(0.0, 0.35, 0.3), Vector3(0.04, 0.04, 4.0), face, DARK_RED)
+	var coats := [HUSKY, BROWN, DARK_GREY, Color("#a08a70")]
+	for spot: Vector3 in [Vector3(-0.4, 0.0, -0.6), Vector3(0.4, 0.0, -0.6), Vector3(-0.4, 0.0, 0.8), Vector3(0.4, 0.0, 0.8), Vector3(0.0, 0.0, 2.2)]:
+		_dog(kit, at + face * spot, face * Basis(Vector3.UP, own.randf_range(-0.15, 0.15)), coats[own.randi() % coats.size()])
+
+
+## A husky facing +Z in `face`: a dark coat with a pale belly, mask and
+## snout, pointed ears, a curly tail and a red harness.
+static func _dog(kit: SceneryKit, spot: Vector3, face: Basis, coat: Color) -> void:
+	var pale := Color("#f0ece2")
+	for x: float in [-0.1, 0.1]:
+		for z: float in [-0.24, 0.24]:
+			kit.turned_box(spot + face * Vector3(x, 0.17, z), Vector3(0.09, 0.34, 0.09), face, pale)
+	kit.turned_box(spot + face * Vector3(0.0, 0.5, 0.0), Vector3(0.32, 0.3, 0.72), face, coat)
+	kit.turned_box(spot + face * Vector3(0.0, 0.37, 0.02), Vector3(0.26, 0.08, 0.6), face, pale)
+	kit.turned_box(spot + face * Vector3(0.0, 0.5, 0.2), Vector3(0.34, 0.32, 0.1), face, RED)
+	var head := spot + face * Vector3(0.0, 0.76, 0.42)
+	kit.turned_box(head, Vector3(0.3, 0.28, 0.3), face, coat)
+	kit.turned_box(head + face * Vector3(0.0, -0.04, 0.12), Vector3(0.26, 0.16, 0.08), face, pale)
+	kit.turned_box(head + face * Vector3(0.0, -0.06, 0.22), Vector3(0.14, 0.12, 0.16), face, pale)
+	kit.turned_box(head + face * Vector3(0.0, -0.01, 0.305), Vector3(0.06, 0.04, 0.02), face, BLACK)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(head + face * Vector3(x * 0.07, 0.05, 0.16), Vector3(0.05, 0.05, 0.02), face, BLACK)
+		kit.turned_cone(head + face * Vector3(x * 0.09, 0.2, -0.04), 0.06, 0.16, face * Basis(Vector3.BACK, -x * 0.2), coat, SceneryKit.SMOOTH)
+	kit.ball(spot + face * Vector3(0.0, 0.66, -0.38), Vector3(0.16, 0.18, 0.2), face, pale)
+
+
+## Three seals lying on a slab of floating ice, one with its head up, and a
+## fluffy white pup.
+static func seals(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.box(at, Vector3(4.2, 0.35, 3.2), ICE_WHITE, SceneryKit.SMOOTH, true)
+	kit.box(at + Vector3(1.4, 0.0, 1.2), Vector3(2.0, 0.3, 1.8), ICE_PALE, SceneryKit.SMOOTH, false)
+	kit.box(at + Vector3(-1.6, 0.0, -1.0), Vector3(1.8, 0.28, 2.0), ICE_PALE.lightened(0.2), SceneryKit.SMOOTH, false)
+	var top := Vector3.UP * 0.35
+	_seal(kit, at + top + Vector3(-1.0, 0.0, 0.2), Basis(Vector3.UP, own.randf_range(0.3, 0.8)), SEAL, 1.0, true)
+	_seal(kit, at + top + Vector3(0.6, 0.0, -0.6), Basis(Vector3.UP, own.randf_range(-2.0, -1.4)), SEAL.darkened(0.15), 1.0, false)
+	_seal(kit, at + top + Vector3(1.2, 0.0, 0.8), Basis(Vector3.UP, own.randf_range(1.4, 2.0)), SEAL.lightened(0.1), 0.95, false)
+	_seal(kit, at + top + Vector3(-0.2, 0.0, 1.0), Basis(Vector3.UP, own.randf_range(0.0, 0.6)), WHITE, 0.6, true)
+
+
+## A seal lying along +Z in `face`, `size` times the usual, with its head up
+## or resting.
+static func _seal(kit: SceneryKit, spot: Vector3, face: Basis, coat: Color, size: float, head_up: bool) -> void:
+	var s := size
+	kit.ball(spot + face * Vector3(0.0, 0.22, 0.0) * s, Vector3(0.55, 0.44, 1.25) * s, face, coat)
+	kit.turned_box(spot + face * Vector3(0.0, 0.05, -0.68) * s, Vector3(0.42, 0.05, 0.2) * s, face, coat.darkened(0.2))
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.3, 0.06, 0.2) * s, Vector3(0.22, 0.04, 0.12) * s, face * Basis(Vector3.UP, x * 0.5), coat.darkened(0.2))
+	var head := Vector3(0.0, 0.6, 0.48) if head_up else Vector3(0.0, 0.3, 0.62)
+	kit.ball(spot + face * head * s, Vector3(0.36, 0.34, 0.36) * s, face, coat)
+	kit.turned_box(spot + face * (head + Vector3(0.0, -0.05, 0.16)) * s, Vector3(0.18, 0.12, 0.1) * s, face, coat.lightened(0.25))
+	kit.turned_box(spot + face * (head + Vector3(0.0, -0.01, 0.215)) * s, Vector3(0.07, 0.04, 0.02) * s, face, BLACK)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * (head + Vector3(x * 0.08, 0.07, 0.15)) * s, Vector3(0.07, 0.08, 0.03) * s, face, BLACK)
+		kit.turned_box(spot + face * (head + Vector3(x * 0.07, 0.09, 0.165)) * s, Vector3(0.025, 0.025, 0.01) * s, face, WHITE)
+
+
+## A little shed on skids for fishing through the ice, with a stove pipe
+## smoking and a hole outside with a rod over it.
+static func ice_fishing_hut(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	for x: float in [-0.7, 0.7]:
+		_box(kit, at, Vector3(x, 0.0, 0.0), Vector3(0.15, 0.15, 2.2), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 0.15, 0.0), Vector3(2.0, 1.9, 1.8), facing, RED)
+	_box(kit, at, Vector3(0.4, 0.15, 0.91), Vector3(0.7, 1.5, 0.05), facing, DARK_RED, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(-0.5, 1.0, 0.91), Vector3(0.5, 0.4, 0.05), facing, GLASS, SceneryKit.SMOOTH, false)
+	_roof(kit, at + Vector3.UP * 2.05, 2.0, 1.8, deg_to_rad(25.0), facing, DARK_GREY)
+	_roof(kit, at + Vector3.UP * 2.28, 1.8, 1.6, deg_to_rad(25.0), facing, WHITE, false)
+	_box(kit, at, Vector3(-0.6, 2.2, -0.45), Vector3(0.15, 0.8, 0.15), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	if not kit.far:
+		_smoke(kit, at + _turn(Vector3(-0.6, 3.0, -0.45), facing), 0.35, 3)
+	var hole := at + _turn(Vector3(0.3, 0.0, 1.9), facing)
+	kit.cylinder(hole, 0.45, 0.03, ICE_WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(hole, 0.32, 0.04, ICE_DEEP, SceneryKit.SMOOTH)
+	var rod := at + face * Vector3(1.1, 0.25, 1.7)
+	kit.box(at + face * Vector3(1.1, 0.0, 1.7), Vector3(0.08, 0.3, 0.08), WOOD, SceneryKit.SMOOTH, false)
+	_beam(kit, rod, hole + Vector3.UP * 0.9, 0.03, BLACK)
+	_beam(kit, hole + Vector3.UP * 0.9, hole, 0.01, WHITE)
+	kit.cylinder(at + _turn(Vector3(1.2, 0.0, 1.0), facing), 0.15, 0.26, YELLOW, SceneryKit.SMOOTH)
+
+
+## A polar bear with her cub.
+static func polar_bear(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	_bear(kit, at + face * Vector3(-0.5, 0.0, -0.2), face, 1.0)
+	_bear(kit, at + face * Vector3(1.1, 0.0, 0.6), face * Basis(Vector3.UP, 0.5), 0.5)
+
+
+## A round toy polar bear facing +Z in `face`, `size` times the usual.
+static func _bear(kit: SceneryKit, spot: Vector3, face: Basis, size: float) -> void:
+	var s := size
+	for x: float in [-0.32, 0.32]:
+		for z: float in [-0.5, 0.5]:
+			kit.turned_box(spot + face * Vector3(x, 0.3, z) * s, Vector3(0.34, 0.6, 0.36) * s, face, BEAR.darkened(0.05))
+	kit.ball(spot + face * Vector3(0.0, 0.85, 0.0) * s, Vector3(1.1, 0.95, 1.7) * s, face, BEAR)
+	kit.ball(spot + face * Vector3(0.0, 0.92, -0.86) * s, Vector3(0.2, 0.2, 0.2) * s, face, BEAR)
+	var head := Vector3(0.0, 1.12, 0.98)
+	kit.ball(spot + face * head * s, Vector3(0.62, 0.56, 0.62) * s, face, BEAR)
+	kit.turned_box(spot + face * (head + Vector3(0.0, -0.08, 0.28)) * s, Vector3(0.3, 0.24, 0.24) * s, face, BEAR.lightened(0.3))
+	kit.turned_box(spot + face * (head + Vector3(0.0, 0.0, 0.41)) * s, Vector3(0.14, 0.1, 0.04) * s, face, BLACK)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * (head + Vector3(x * 0.14, 0.12, 0.26)) * s, Vector3(0.07, 0.08, 0.04) * s, face, BLACK)
+		kit.turned_box(spot + face * (head + Vector3(x * 0.13, 0.14, 0.282)) * s, Vector3(0.025, 0.025, 0.01) * s, face, WHITE)
+		kit.turned_cylinder(spot + face * (head + Vector3(x * 0.2, 0.28, -0.08)) * s, 0.09 * s, 0.07 * s, face * Basis(Vector3.RIGHT, PI * 0.5), BEAR.darkened(0.08))
+
+
+# Desert.
+
+## A round bed of sand edged with stones, with barrel cacti, prickly pears,
+## an agave and a little cactus with arms, some in flower.
+static func cactus_garden(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.cylinder(at, 2.6, 0.08, PALE_ROCK, SceneryKit.SMOOTH)
+	for k in 10:
+		var a := TAU * k / 10.0 + own.randf_range(-0.1, 0.1)
+		kit.turned_box(at + Vector3(cos(a) * 2.6, 0.12, sin(a) * 2.6), Vector3(own.randf_range(0.5, 0.7), 0.3, 0.45), Basis(Vector3.UP, -a), ROCKS[k % ROCKS.size()])
+	var flowers := [PINK, YELLOW, RED, ORANGE]
+	for spot: Vector3 in [Vector3(-1.2, 0.0, 0.9), Vector3(0.9, 0.0, 1.4), Vector3(1.5, 0.0, -0.5)]:
+		var size := own.randf_range(0.5, 0.75)
+		kit.ball(at + spot + Vector3.UP * size * 0.45, Vector3(size, size * 0.9, size), Basis.IDENTITY, CACTUS_GREEN.lightened(0.08))
+		kit.box(at + spot + Vector3.UP * size * 0.86, Vector3(0.16, 0.1, 0.16), flowers[own.randi() % flowers.size()], SceneryKit.SMOOTH, false)
+	# The prickly pear: flat pads on pads, with red fruit on top.
+	var pear := at + Vector3(-1.0, 0.0, -1.1)
+	var pads := [[Vector3(0.0, 0.35, 0.0), 0.0], [Vector3(-0.25, 0.85, 0.05), 0.5], [Vector3(0.28, 0.82, -0.05), -0.5], [Vector3(0.05, 1.3, 0.0), 0.1]]
+	for pad: Array in pads:
+		var turn := Basis(Vector3.UP, 0.4) * Basis(Vector3.BACK, pad[1])
+		kit.ball(pear + (pad[0] as Vector3), Vector3(0.5, 0.62, 0.12), turn, CACTUS_GREEN)
+	for x: float in [-0.12, 0.12]:
+		kit.box(pear + Vector3(x, 1.6, 0.0), Vector3(0.1, 0.12, 0.1), DARK_RED, SceneryKit.SMOOTH, false)
+	# The little cactus with two arms.
+	var tall := at + Vector3(0.4, 0.0, -0.4)
+	kit.cylinder(tall, 0.17, 1.6, CACTUS_GREEN, SceneryKit.SMOOTH, true)
+	kit.ball(tall + Vector3.UP * 1.6, Vector3(0.34, 0.2, 0.34), Basis.IDENTITY, CACTUS_GREEN)
+	for x: float in [-1.0, 1.0]:
+		kit.box(tall + Vector3(x * 0.3, 0.7 + x * 0.1, 0.0), Vector3(0.4, 0.2, 0.2), CACTUS_GREEN, SceneryKit.SMOOTH, false)
+		kit.box(tall + Vector3(x * 0.42, 0.75 + x * 0.1, 0.0), Vector3(0.2, 0.5, 0.2), CACTUS_GREEN, SceneryKit.SMOOTH, false)
+	kit.box(tall + Vector3(0.0, 1.65, 0.0), Vector3(0.14, 0.1, 0.14), PINK, SceneryKit.SMOOTH, false)
+	# The agave, a rosette of spiky leaves.
+	var agave := at + Vector3(0.3, 0.0, 1.0)
+	for k in 7:
+		var a := TAU * k / 7.0
+		var turn := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.55)
+		kit.turned_box(agave + Basis(Vector3.UP, a) * Vector3(0.0, 0.3, 0.16), Vector3(0.16, 0.7, 0.05), turn, SAND_GREEN)
+
+
+## Two camels, one with a bright saddle blanket.
+static func camels(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var face := _face(facing)
+	_camel(kit, at + face * Vector3(-0.8, 0.0, -0.3), face * Basis(Vector3.UP, own.randf_range(-0.3, 0.3)), CAMEL, true)
+	_camel(kit, at + face * Vector3(0.9, 0.0, 0.4), face * Basis(Vector3.UP, own.randf_range(-0.6, 0.0)), CAMEL.darkened(0.12), false)
+
+
+## A camel facing +Z in `face`: long legs, one big hump, a long neck curving
+## up to a little head.
+static func _camel(kit: SceneryKit, spot: Vector3, face: Basis, coat: Color, blanket: bool) -> void:
+	for x: float in [-0.2, 0.2]:
+		for z: float in [-0.45, 0.45]:
+			kit.turned_box(spot + face * Vector3(x, 0.6, z), Vector3(0.14, 1.1, 0.14), face, coat.darkened(0.08))
+			kit.turned_box(spot + face * Vector3(x, 0.03, z + 0.03), Vector3(0.2, 0.06, 0.24), face, coat.darkened(0.3))
+	kit.ball(spot + face * Vector3(0.0, 1.4, 0.0), Vector3(0.76, 0.78, 1.36), face, coat)
+	kit.ball(spot + face * Vector3(0.0, 1.78, -0.05), Vector3(0.56, 0.62, 0.7), face, coat)
+	if blanket:
+		kit.turned_box(spot + face * Vector3(0.0, 1.55, -0.05), Vector3(0.84, 0.44, 0.62), face, RED)
+		kit.turned_box(spot + face * Vector3(0.0, 1.35, -0.05), Vector3(0.86, 0.08, 0.64), face, YELLOW)
+	kit.turned_box(spot + face * Vector3(0.0, 0.95, -0.72), Vector3(0.05, 0.6, 0.05), face, coat.darkened(0.3))
+	kit.turned_box(spot + face * Vector3(0.0, 1.85, 0.78), Vector3(0.3, 1.0, 0.3), face * Basis(Vector3.RIGHT, 0.45), coat)
+	var head := Vector3(0.0, 2.35, 1.05)
+	kit.turned_box(spot + face * head, Vector3(0.28, 0.3, 0.52), face, coat)
+	kit.turned_box(spot + face * (head + Vector3(0.0, -0.06, 0.24)), Vector3(0.24, 0.2, 0.12), face, coat.darkened(0.2))
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * (head + Vector3(x * 0.145, 0.06, 0.08)), Vector3(0.02, 0.07, 0.07), face, BLACK)
+		kit.turned_box(spot + face * (head + Vector3(x * 0.12, 0.19, -0.16)), Vector3(0.06, 0.1, 0.06), face, coat.darkened(0.1))
+
+
+## A desert pool with palm trees round it, reeds and a few rocks.
+static func oasis(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	water(kit, at, 4.6, own)
+	var turn := own.randf() * TAU
+	for k in 4:
+		var a := turn + TAU * k / 4.0 + own.randf_range(-0.3, 0.3)
+		palm(kit, at + Vector3(cos(a), 0.0, sin(a)) * own.randf_range(5.8, 6.6), own)
+	for k in 2:
+		var a := turn + TAU * (k + 0.5) / 4.0
+		reeds(kit, at + Vector3(cos(a), 0.0, sin(a)) * 4.6, own)
+	rocks(kit, at + Vector3(cos(turn + PI * 1.25), 0.0, sin(turn + PI * 1.25)) * 6.0, own)
+
+
+## An old car left out in the desert, faded and rusty, sunk in the sand on
+## one flat tire.
+static func rusty_car(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var paint: Color = [Color("#6d8a9a"), Color("#9a6d5a"), Color("#8f8a5a")][rng.randi() % 3]
+	var face := _face(facing)
+	var tilt := face * Basis(Vector3.BACK, 0.06)
+	var base := at + Vector3.UP * 0.1
+	kit.box(base + Vector3.UP * 0.12, _turn_size(Vector3(1.7, 0.6, 3.9), facing), paint, SceneryKit.SMOOTH, true)
+	kit.turned_box(base + face * Vector3(0.0, 0.95, -0.35), Vector3(1.46, 0.6, 1.8), tilt, paint.lightened(0.05))
+	kit.turned_box(base + face * Vector3(0.0, 1.0, 0.56), Vector3(1.3, 0.42, 0.04), tilt, BLACK)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(base + face * Vector3(x * 0.74, 1.0, -0.35), Vector3(0.04, 0.4, 1.4), tilt, BLACK)
+		for z: float in [-1.25, 1.25]:
+			kit.turned_cylinder(base + face * Vector3(x * 0.78, 0.55, z), 0.45, 0.32, face * Basis(Vector3.BACK, PI * 0.5), paint.darkened(0.1))
+		kit.turned_box(base + face * Vector3(x * 0.55, 0.55, 1.96), Vector3(0.24, 0.18, 0.04), face, LIGHT_GREY)
+	for spot: Vector3 in [Vector3(0.3, 0.73, 1.2), Vector3(-0.5, 0.73, -1.4), Vector3(0.86, 0.45, 0.2), Vector3(-0.2, 1.26, -0.6)]:
+		kit.turned_box(base + face * spot, Vector3(0.5, 0.04, 0.4), face * Basis(Vector3.UP, spot.x), RUST)
+	_box(kit, base, Vector3(0.0, 0.12, 1.98), Vector3(1.8, 0.14, 0.1), facing, RUST, SceneryKit.SMOOTH, false)
+	var across := face * Basis(Vector3.BACK, PI * 0.5)
+	kit.turned_cylinder(at + face * Vector3(0.82, 0.3, 1.25), 0.34, 0.22, across, BLACK)
+	kit.turned_cylinder(at + face * Vector3(-0.82, 0.3, 1.25), 0.34, 0.22, across, BLACK)
+	kit.turned_cylinder(at + face * Vector3(0.82, 0.3, -1.25), 0.34, 0.22, across, BLACK)
+	kit.turned_cylinder(at + face * Vector3(-0.82, 0.18, -1.25), 0.34, 0.16, across, DARK_GREY)
+	kit.turned_box(at + face * Vector3(-0.5, 0.12, -1.6), Vector3(1.4, 0.3, 1.2), face * Basis(Vector3.UP, 0.4), SAND, SceneryKit.PLAIN)
+
+
+## Three tumbleweeds, balls of dry twigs, rocking in the wind.
+static func tumbleweed(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var spots := [Vector3(-0.9, 0.0, -0.4), Vector3(0.8, 0.0, -0.6), Vector3(0.1, 0.0, 0.9)]
+	for k in 3:
+		var size := own.randf_range(0.6, 0.95)
+		var foot: Vector3 = at + spots[k]
+		var middle := foot + Vector3.UP * size * 0.48
+		if not kit.far:
+			kit.begin_mover(Transform3D(Basis.IDENTITY, foot), {"swing": Vector3(own.randf_range(-1.0, 1.0), 0.0, 1.0).normalized(), "angle": 0.12, "rate": 1.4 + own.randf()})
+		kit.ball(middle, Vector3.ONE * size * 0.8, Basis.IDENTITY, DARK_TAN.lightened(0.1))
+		for twig in 7:
+			var turn := Basis.from_euler(Vector3(own.randf() * TAU, own.randf() * TAU, own.randf() * TAU))
+			kit.turned_box(middle, Vector3(0.04, size * 1.05, 0.04), turn, DARK_TAN.darkened(0.15 * (twig % 2)))
+		kit.end_mover()
+
+
+# Jungle.
+
+## A hut on a platform up a big jungle tree, with a rope ladder down and a
+## rail round the deck.
+static func tree_house(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	kit.cylinder(at, 0.75, 10.0, BARK, SceneryKit.BRICK, true)
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		kit.turned_box(at + Vector3(cos(a) * 0.8, 0.25, sin(a) * 0.8), Vector3(0.3, 0.5, 0.9), Basis(Vector3.UP, -a + PI * 0.5) * Basis(Vector3.RIGHT, 0.4), BARK.darkened(0.15))
+	var deck := 4.5
+	_box(kit, at, Vector3(0.0, deck, 0.0), Vector3(5.0, 0.25, 5.0), facing, WOOD, SceneryKit.SMOOTH, false)
+	for x: float in [-1.0, 1.0]:
+		_beam(kit, at + _turn(Vector3(x * 0.7, deck - 2.0, 0.0), facing), at + _turn(Vector3(x * 2.3, deck, 0.0), facing), 0.2, WOOD.darkened(0.2))
+	var walls := WOOD.lightened(0.15)
+	_box(kit, at, Vector3(0.0, deck + 0.25, -0.4), Vector3(3.4, 2.2, 3.2), facing, walls, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.6, deck + 0.25, 1.21), Vector3(0.9, 1.7, 0.05), facing, BROWN, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(-0.8, deck + 1.2, 1.21), Vector3(0.8, 0.7, 0.05), facing, BLACK, SceneryKit.SMOOTH, false)
+	_roof(kit, at + _turn(Vector3(0.0, deck + 2.45, -0.4), facing), 3.4, 3.2, deg_to_rad(38.0), facing, THATCH)
+	# The rail round the deck, open at the ladder.
+	for side in 4:
+		for k in 5:
+			var x := -2.4 + k * 1.2
+			if side == 0 and absf(x + 1.2) < 0.1:
+				continue
+			_box(kit, at, _turn(Vector3(x, deck + 0.25, 2.4), side), Vector3(0.1, 0.9, 0.1), facing, WOOD.darkened(0.2), SceneryKit.SMOOTH, false)
+		_box(kit, at, _turn(Vector3(0.0, deck + 1.1, 2.4), side), _turn_size(Vector3(5.0, 0.1, 0.1), side), facing, WOOD.darkened(0.2), SceneryKit.SMOOTH, false)
+	# The rope ladder.
+	var ladder := Vector3(-1.2, 0.0, 2.6)
+	for x: float in [-0.3, 0.3]:
+		_box(kit, at, ladder + Vector3(x, 0.0, 0.0), Vector3(0.05, deck, 0.05), facing, ROPE, SceneryKit.SMOOTH, false)
+	for k in 8:
+		_box(kit, at, ladder + Vector3(0.0, 0.4 + k * 0.5, 0.0), Vector3(0.6, 0.06, 0.08), facing, WOOD, SceneryKit.SMOOTH, false)
+	# The leafy top.
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	for layer in 3:
+		var size := 7.0 - layer * 1.8
+		kit.box(at + Vector3(own.randf_range(-0.4, 0.4), 9.0 + layer * 1.1, own.randf_range(-0.4, 0.4)), Vector3(size, 1.2, size), LEAVES[layer % LEAVES.size()], SceneryKit.BRICK, false)
+
+
+## Monkeys swinging on vines from a branch between two trees, and one sitting
+## up on the branch.
+static func monkeys(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var face := _face(facing)
+	for x: float in [-3.0, 3.0]:
+		kit.cylinder(at + _turn(Vector3(x, 0.0, 0.0), facing), 0.4, 7.2, BARK, SceneryKit.BRICK, true)
+		kit.box(at + _turn(Vector3(x, 7.0, 0.0), facing), Vector3(3.0, 1.4, 3.0), LEAVES[0 if x < 0.0 else 2], SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, 6.2, 0.0), Vector3(6.4, 0.4, 0.4), facing, BARK.darkened(0.1), SceneryKit.SMOOTH, false)
+	for x: float in [-1.6, 0.0, 1.6]:
+		var top := at + _turn(Vector3(x, 6.2, 0.0), facing)
+		var swinging := not is_zero_approx(x)
+		var length := 3.4 if swinging else 2.2
+		if not kit.far:
+			kit.begin_mover(Transform3D(Basis.IDENTITY, top), {"swing": face * Vector3.RIGHT, "angle": 0.3 if swinging else 0.1, "rate": own.randf_range(1.1, 1.5)})
+		kit.box(top - Vector3.UP * length, Vector3(0.07, length, 0.07), VINE, SceneryKit.SMOOTH, false)
+		kit.box(top - Vector3.UP * length * 0.5 + face * Vector3(0.08, 0.0, 0.0), Vector3(0.2, 0.12, 0.08), LEAVES[1], SceneryKit.SMOOTH, false)
+		if swinging:
+			_monkey(kit, top - Vector3.UP * (length + 0.95), face * Basis(Vector3.UP, own.randf_range(-0.3, 0.3)), true)
+		kit.end_mover()
+	_monkey(kit, at + _turn(Vector3(-0.8, 6.32, 0.0), facing), face, false)
+
+
+## A monkey facing +Z in `face`, its hips at `spot`: hanging by both hands
+## with its arms up, or sitting with its legs and tail hanging.
+static func _monkey(kit: SceneryKit, spot: Vector3, face: Basis, hanging: bool) -> void:
+	kit.ball(spot + face * Vector3(0.0, 0.28, 0.0), Vector3(0.36, 0.5, 0.32), face, MONKEY)
+	kit.turned_box(spot + face * Vector3(0.0, 0.26, 0.13), Vector3(0.22, 0.32, 0.08), face, MONKEY_FACE)
+	var head := spot + face * Vector3(0.0, 0.68, 0.02)
+	kit.ball(head, Vector3(0.36, 0.34, 0.32), face, MONKEY)
+	kit.turned_box(head + face * Vector3(0.0, -0.04, 0.14), Vector3(0.24, 0.2, 0.08), face, MONKEY_FACE)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(head + face * Vector3(x * 0.2, 0.02, 0.0), Vector3(0.08, 0.13, 0.06), face, MONKEY_FACE)
+		kit.turned_box(head + face * Vector3(x * 0.06, 0.03, 0.18), Vector3(0.05, 0.06, 0.02), face, BLACK)
+		if hanging:
+			kit.turned_box(spot + face * Vector3(x * 0.1, 0.82, 0.0), Vector3(0.08, 0.6, 0.08), face * Basis(Vector3.BACK, x * 0.25), MONKEY)
+			kit.turned_box(spot + face * Vector3(x * 0.1, -0.1, 0.04), Vector3(0.09, 0.36, 0.09), face, MONKEY)
+		else:
+			kit.turned_box(spot + face * Vector3(x * 0.22, 0.18, 0.08), Vector3(0.08, 0.36, 0.08), face * Basis(Vector3.BACK, x * 0.3), MONKEY)
+			kit.turned_box(spot + face * Vector3(x * 0.1, -0.1, 0.2), Vector3(0.09, 0.3, 0.09), face, MONKEY)
+	kit.turned_box(spot + face * Vector3(0.0, -0.05, -0.24), Vector3(0.05, 0.5, 0.05), face * Basis(Vector3.RIGHT, -0.7), MONKEY)
+
+
+## A wide flight of old stone stairs up to a doorway in a wall, with stone
+## guardians at the bottom and moss and vines over it.
+static func temple_stairs(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var steps := 10
+	for k in steps:
+		var z := 4.2 - k * 0.6
+		var high := (k + 1) * 0.4
+		_box(kit, at, Vector3(0.0, 0.0, z), Vector3(4.0, high, 0.6), facing, TEMPLE.darkened(0.05 * (k % 2)), SceneryKit.BRICK, k % 3 == 0)
+		for x: float in [-2.3, 2.3]:
+			_box(kit, at, Vector3(x, 0.0, z), Vector3(0.6, high + 0.6, 0.6), facing, TEMPLE.darkened(0.12), SceneryKit.BRICK, k % 3 == 0)
+		if own.randf() < 0.35:
+			_box(kit, at, Vector3(own.randf_range(-1.6, 1.6), high, z), Vector3(own.randf_range(0.6, 1.2), 0.06, 0.5), facing, MOSS, SceneryKit.SMOOTH, false)
+	var landing := Vector3(0.0, 0.0, -2.9)
+	_box(kit, at, landing, Vector3(5.2, 4.0, 3.0), facing, TEMPLE.darkened(0.08), SceneryKit.BRICK, true)
+	# The wall at the back with its doorway.
+	var wall := Vector3(0.0, 4.0, -4.0)
+	_box(kit, at, wall, Vector3(5.2, 3.8, 0.8), facing, TEMPLE.darkened(0.04))
+	_box(kit, at, wall + Vector3(0.0, 0.0, 0.41), Vector3(1.6, 2.6, 0.05), facing, BLACK, SceneryKit.SMOOTH, false)
+	for x: float in [-1.1, 1.1]:
+		_box(kit, at, wall + Vector3(x, 0.0, 0.5), Vector3(0.5, 2.9, 0.3), facing, TEMPLE.lightened(0.05), SceneryKit.BRICK, false)
+	_box(kit, at, wall + Vector3(0.0, 2.9, 0.5), Vector3(2.8, 0.5, 0.4), facing, TEMPLE.lightened(0.05), SceneryKit.BRICK, false)
+	_box(kit, at, wall + Vector3(0.0, 3.8, 0.0), Vector3(5.6, 0.4, 1.0), facing, MOSS)
+	for x: float in [-2.2, -0.6, 1.4]:
+		_box(kit, at, wall + Vector3(x, 1.6, 0.42), Vector3(0.08, 2.2, 0.06), facing, VINE, SceneryKit.SMOOTH, false)
+	# Two guardians, squat blocks with big eyes.
+	for x: float in [-2.3, 2.3]:
+		var foot := Vector3(x, 0.0, 5.1)
+		_box(kit, at, foot, Vector3(0.8, 0.5, 0.8), facing, TEMPLE.darkened(0.15))
+		_box(kit, at, foot + Vector3(0.0, 0.5, 0.0), Vector3(0.6, 0.6, 0.6), facing, TEMPLE)
+		_box(kit, at, foot + Vector3(0.0, 1.1, 0.0), Vector3(0.7, 0.6, 0.7), facing, TEMPLE.lightened(0.05), SceneryKit.BRICK, false)
+		for e: float in [-0.15, 0.15]:
+			_box(kit, at, foot + Vector3(e, 1.35, 0.36), Vector3(0.14, 0.14, 0.04), facing, BLACK, SceneryKit.SMOOTH, false)
+		_box(kit, at, foot + Vector3(0.0, 1.15, 0.36), Vector3(0.36, 0.08, 0.04), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+
+
+## A tall carved pole of stacked faces, painted in bright colours, with wings
+## and a beaked head at the top.
+static func totem(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	_box(kit, at, Vector3.ZERO, Vector3(1.3, 0.4, 1.3), facing, DOCK_STONE)
+	var woods := [WOOD, WOOD.lightened(0.12), WOOD.darkened(0.1), WOOD.lightened(0.05)]
+	var paints := [RED, AZURE, YELLOW, GREEN]
+	for k in 4:
+		var y := 0.4 + k * 1.2
+		_box(kit, at, Vector3(0.0, y, 0.0), Vector3(1.0, 1.2, 1.0), facing, woods[k], SceneryKit.BRICK, k == 0)
+		var paint: Color = paints[k]
+		_box(kit, at, Vector3(0.0, y + 0.95, 0.5), Vector3(0.92, 0.12, 0.06), facing, paint, SceneryKit.SMOOTH, false)
+		for x: float in [-0.22, 0.22]:
+			_box(kit, at, Vector3(x, y + 0.65, 0.5), Vector3(0.28, 0.22, 0.05), facing, WHITE, SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(x, y + 0.69, 0.53), Vector3(0.12, 0.14, 0.03), facing, BLACK, SceneryKit.SMOOTH, false)
+		if k % 2 == 0:
+			_box(kit, at, Vector3(0.0, y + 0.3, 0.52), Vector3(0.18, 0.34, 0.24), facing, paint.darkened(0.1), SceneryKit.SMOOTH, false)
+			_box(kit, at, Vector3(0.0, y + 0.12, 0.5), Vector3(0.56, 0.1, 0.06), facing, DARK_RED, SceneryKit.SMOOTH, false)
+		else:
+			_box(kit, at, Vector3(0.0, y + 0.16, 0.5), Vector3(0.6, 0.22, 0.06), facing, BLACK, SceneryKit.SMOOTH, false)
+			for t in 4:
+				_box(kit, at, Vector3(-0.21 + t * 0.14, y + 0.22, 0.53), Vector3(0.08, 0.08, 0.03), facing, WHITE, SceneryKit.SMOOTH, false)
+	# The bird on top, with its wings out.
+	var top := 0.4 + 4 * 1.2
+	_box(kit, at, Vector3(0.0, top, 0.0), Vector3(0.9, 0.9, 0.9), facing, WOOD.lightened(0.2), SceneryKit.BRICK, false)
+	kit.turned_cone(at + face * Vector3(0.0, top + 0.45, 0.75), 0.18, 0.6, face * Basis(Vector3.RIGHT, PI * 0.5), ORANGE, SceneryKit.SMOOTH)
+	for x: float in [-1.0, 1.0]:
+		_box(kit, at, Vector3(x * 0.22, top + 0.6, 0.45), Vector3(0.18, 0.18, 0.04), facing, BLACK, SceneryKit.SMOOTH, false)
+		kit.turned_box(at + face * Vector3(x * 1.05, top - 0.3, 0.0), Vector3(1.3, 0.5, 0.15), face * Basis(Vector3.BACK, x * 0.45), RED)
+		kit.turned_box(at + face * Vector3(x * 1.1, top - 0.25, 0.08), Vector3(0.9, 0.2, 0.04), face * Basis(Vector3.BACK, x * 0.45), YELLOW)
+
+
+# City.
+
+## A bus shelter: glass back and side, a roof, a bench, a poster and the
+## round stop sign on its pole, with someone waiting.
+static func bus_stop(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := _face(facing)
+	_box(kit, at, Vector3(0.0, 2.4, 0.0), Vector3(3.3, 0.12, 1.5), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	for x: float in [-1.55, 1.55]:
+		for z: float in [-0.65, 0.65]:
+			_box(kit, at, Vector3(x, 0.0, z), Vector3(0.08, 2.4, 0.08), facing, DARK_GREY, SceneryKit.SMOOTH, x < 0.0 and z < 0.0)
+	_box(kit, at, Vector3(0.0, 0.1, -0.65), Vector3(3.0, 2.2, 0.05), facing, GLASS, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(1.55, 0.1, 0.0), Vector3(0.05, 2.2, 1.2), facing, GLASS, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(-1.55, 0.3, 0.0), Vector3(0.08, 1.8, 1.1), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(-1.5, 0.4, 0.0), Vector3(0.04, 1.6, 0.95), facing, [RED, AZURE, ORANGE][rng.randi() % 3], SceneryKit.GLOW, false)
+	_box(kit, at, Vector3(0.0, 0.45, -0.4), Vector3(2.2, 0.08, 0.4), facing, WOOD, SceneryKit.SMOOTH, false)
+	for x: float in [-0.9, 0.9]:
+		_box(kit, at, Vector3(x, 0.0, -0.4), Vector3(0.06, 0.45, 0.3), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	var pole := Vector3(2.2, 0.0, 0.6)
+	_box(kit, at, pole, Vector3(0.1, 2.8, 0.1), facing, LIGHT_GREY, SceneryKit.SMOOTH, true)
+	kit.turned_cylinder(at + face * (pole + Vector3(0.0, 2.75, 0.0)), 0.36, 0.06, face * Basis(Vector3.RIGHT, PI * 0.5), BLUE)
+	_box(kit, at, pole + Vector3(0.0, 2.69, 0.04), Vector3(0.3, 0.12, 0.04), facing, YELLOW, SceneryKit.SMOOTH, false)
+	_box(kit, at, pole + Vector3(0.0, 1.3, 0.06), Vector3(0.32, 0.45, 0.03), facing, WHITE, SceneryKit.SMOOTH, false)
+	fan(kit, at, Vector3(0.7, 0.0, 0.3), facing, rng)
+
+
+## A round stone fountain: a basin with a bowl on a column and a smaller one
+## above it, water falling from both.
+static func fountain(kit: SceneryKit, at: Vector3) -> void:
+	kit.cylinder(at, 3.0, 0.7, DOCK_STONE, SceneryKit.BRICK, true)
+	kit.cylinder(at + Vector3.UP * 0.62, 2.75, 0.1, WATER, SceneryKit.WATER)
+	kit.cylinder(at, 0.4, 3.0, LIGHT_GREY, SceneryKit.SMOOTH)
+	for bowl: Array in [[1.6, 1.3], [2.8, 0.7]]:
+		var y: float = bowl[0]
+		var r: float = bowl[1]
+		kit.cylinder(at + Vector3.UP * (y - 0.2), r * 0.6, 0.2, LIGHT_GREY, SceneryKit.SMOOTH)
+		kit.cylinder(at + Vector3.UP * y, r, 0.25, LIGHT_GREY, SceneryKit.SMOOTH)
+		kit.cylinder(at + Vector3.UP * (y + 0.2), r - 0.12, 0.06, WATER, SceneryKit.WATER)
+		var below := 0.72 if y < 2.0 else 1.85
+		kit.cylinder(at + Vector3.UP * below, r - 0.04, y - below, WATER.lightened(0.45), SceneryKit.PLAIN)
+	kit.cone(at + Vector3.UP * 3.05, 0.22, 0.7, WATER.lightened(0.55), SceneryKit.PLAIN)
+
+
+## A car facing +Z before it's turned, `offset` from the prop's middle. A taxi
+## gets a checked stripe and a lit sign on the roof.
+static func _car(kit: SceneryKit, at: Vector3, offset: Vector3, facing: int, body: Color, taxi: bool) -> void:
+	var p := at + _turn(offset, facing)
+	_box(kit, p, Vector3(0.0, 0.22, 0.0), Vector3(1.7, 0.55, 3.8), facing, body, SceneryKit.SMOOTH, true)
+	_box(kit, p, Vector3(0.0, 0.77, -0.2), Vector3(1.5, 0.58, 2.0), facing, body, SceneryKit.SMOOTH, false)
+	_box(kit, p, Vector3(0.0, 0.84, 0.81), Vector3(1.36, 0.44, 0.04), facing, GLASS, SceneryKit.SMOOTH, false)
+	_box(kit, p, Vector3(0.0, 0.84, -1.21), Vector3(1.36, 0.4, 0.04), facing, GLASS, SceneryKit.SMOOTH, false)
+	for x: float in [-1.0, 1.0]:
+		_box(kit, p, Vector3(x * 0.76, 0.84, -0.2), Vector3(0.04, 0.42, 1.7), facing, GLASS, SceneryKit.SMOOTH, false)
+		_box(kit, p, Vector3(x * 0.58, 0.48, 1.91), Vector3(0.32, 0.14, 0.04), facing, WHITE, SceneryKit.SMOOTH, false)
+		_box(kit, p, Vector3(x * 0.6, 0.5, -1.91), Vector3(0.28, 0.12, 0.04), facing, RED, SceneryKit.SMOOTH, false)
+		if taxi:
+			for k in 8:
+				_box(kit, p, Vector3(x * 0.86, 0.5, -1.4 + k * 0.4), Vector3(0.03, 0.14, 0.4), facing, BLACK if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, p, Vector3(0.0, 0.22, 1.93), Vector3(1.6, 0.16, 0.08), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	if taxi:
+		_box(kit, p, Vector3(0.0, 1.35, -0.2), Vector3(0.6, 0.2, 0.26), facing, WHITE, SceneryKit.GLOW, false)
+	_wheels(kit, p, facing, 1.64, 2.5, 0.32)
+
+
+## Three taxis waiting side by side at a kerb, with the rank's sign.
+static func taxi_rank(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_box(kit, at, Vector3(0.0, 0.0, -2.4), Vector3(8.6, 0.15, 0.6), facing, CONCRETE, SceneryKit.SMOOTH, false)
+	for k in 3:
+		_car(kit, at, Vector3(-2.6 + k * 2.6, 0.0, 0.0), facing, TAXI.darkened(0.04 * k), true)
+	_box(kit, at, Vector3(4.3, 0.0, -2.2), Vector3(0.1, 2.6, 0.1), facing, LIGHT_GREY, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(4.3, 2.0, -2.15), Vector3(0.9, 0.6, 0.06), facing, TAXI, SceneryKit.SMOOTH, false)
+	for k in 6:
+		_box(kit, at, Vector3(3.93 + (k % 3) * 0.25 + 0.0, 2.08 + (k / 3) * 0.12, -2.11), Vector3(0.12, 0.12, 0.02), facing, BLACK, SceneryKit.SMOOTH, false)
+
+
+## A bright food truck with its hatch open, a striped awning, a counter, a
+## big burger on the roof and a menu board.
+static func food_truck(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var colour: Color = [ORANGE, AZURE, LIME, PINK][rng.randi() % 4]
+	_box(kit, at, Vector3(0.0, 0.35, 0.0), Vector3(2.2, 2.3, 4.6), facing, colour, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 2.65, 0.0), Vector3(2.3, 0.1, 4.7), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.5, 2.31), Vector3(1.9, 0.75, 0.04), facing, GLASS, SceneryKit.SMOOTH, false)
+	for x: float in [-1.0, 1.0]:
+		_box(kit, at, Vector3(x * 1.11, 1.5, 1.8), Vector3(0.04, 0.65, 0.7), facing, GLASS, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(x * 0.75, 0.6, 2.31), Vector3(0.36, 0.18, 0.04), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(1.11, 1.25, -0.4), Vector3(0.04, 0.9, 2.4), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(1.3, 1.2, -0.4), Vector3(0.4, 0.06, 2.4), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	_awning(kit, at + _turn(Vector3(1.1, 0.0, -0.4), facing), facing + 1, 2.4, 0.9, 2.45, 0.45, RED, WHITE)
+	_wheels(kit, at, facing, 2.0, 3.0, 0.42)
+	# The burger on the roof.
+	var burger := at + _turn(Vector3(0.0, 2.75, -0.6), facing)
+	kit.cylinder(burger, 0.55, 0.2, TAN, SceneryKit.SMOOTH)
+	kit.cylinder(burger + Vector3.UP * 0.2, 0.6, 0.16, BROWN, SceneryKit.SMOOTH)
+	kit.cylinder(burger + Vector3.UP * 0.36, 0.63, 0.05, BRIGHT_GREEN, SceneryKit.SMOOTH)
+	kit.box(burger + Vector3.UP * 0.36, Vector3(0.9, 0.05, 0.9), YELLOW, SceneryKit.SMOOTH, false)
+	kit.ball(burger + Vector3.UP * 0.42, Vector3(1.1, 0.7, 1.1), Basis.IDENTITY, TAN.darkened(0.05))
+	# The menu board on the ground by the hatch.
+	_box(kit, at, Vector3(2.0, 0.0, 1.5), Vector3(0.06, 1.3, 0.8), facing, BLACK, SceneryKit.SMOOTH, false)
+	for k in 3:
+		_box(kit, at, Vector3(2.04, 0.6 + k * 0.2, 1.5), Vector3(0.02, 0.08, 0.5 - k * 0.08), facing, [YELLOW, WHITE, PINK][k], SceneryKit.SMOOTH, false)
+
+
+# By the sea.
+
+## A beach bar under a round thatched roof on bamboo posts, with a counter,
+## stools, bottles on a shelf, bulbs and a palm beside it.
+static func palm_hut(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	for x: float in [-1.6, 1.6]:
+		for z: float in [-1.6, 1.6]:
+			_box(kit, at, Vector3(x, 0.0, z), Vector3(0.18, 2.6, 0.18), facing, ROPE, SceneryKit.SMOOTH, x < 0.0 and z < 0.0)
+	kit.cylinder(at + Vector3.UP * 2.3, 2.75, 0.35, THATCH.darkened(0.1), SceneryKit.BRICK)
+	kit.cone(at + Vector3.UP * 2.6, 2.8, 1.7, THATCH)
+	_box(kit, at, Vector3(0.0, 0.0, 1.2), Vector3(3.0, 1.1, 0.5), facing, WOOD)
+	_box(kit, at, Vector3(0.0, 1.1, 1.25), Vector3(3.2, 0.08, 0.7), facing, WOOD.lightened(0.2), SceneryKit.SMOOTH, false)
+	for x: float in [-1.0, 0.0, 1.0]:
+		kit.cylinder(at + _turn(Vector3(x, 0.0, 2.0), facing), 0.05, 0.75, DARK_GREY, SceneryKit.SMOOTH)
+		kit.cylinder(at + _turn(Vector3(x, 0.75, 2.0), facing), 0.22, 0.08, [RED, YELLOW, AZURE][int(x + 1.0)], SceneryKit.SMOOTH)
+	_box(kit, at, Vector3(0.0, 1.0, -1.4), Vector3(2.4, 0.06, 0.3), facing, WOOD, SceneryKit.SMOOTH, false)
+	var bottles := [GREEN, ORANGE, AZURE, RED, YELLOW]
+	for k in 5:
+		kit.cylinder(at + _turn(Vector3(-0.9 + k * 0.45, 1.06, -1.4), facing), 0.07, 0.3, bottles[k], SceneryKit.SMOOTH)
+	_bulb_line(kit, at + _turn(Vector3(-1.6, 2.25, 1.65), facing), at + _turn(Vector3(1.6, 2.25, 1.65), facing), 8, 0.3)
+	palm(kit, at + _turn(Vector3(3.3, 0.0, -1.4), facing), rng)
+
+
+## A rack of surfboards standing up in the sand, and one lying beside it.
+static func surfboards(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	for x: float in [-1.3, 1.3]:
+		_box(kit, at, Vector3(x, 0.0, -0.3), Vector3(0.12, 1.2, 0.12), facing, WOOD, SceneryKit.SMOOTH, x < 0.0)
+	_box(kit, at, Vector3(0.0, 1.1, -0.3), Vector3(2.8, 0.1, 0.12), facing, WOOD, SceneryKit.SMOOTH, false)
+	var boards := [RED, AZURE, YELLOW, WHITE, ORANGE]
+	var stripes := [WHITE, WHITE, RED, BLUE, WHITE]
+	for k in 5:
+		var x := -1.0 + k * 0.5
+		var lean := face * Basis(Vector3.RIGHT, -0.22)
+		kit.turned_box(at + face * Vector3(x, 0.95, 0.0), Vector3(0.44, 1.8, 0.08), lean, boards[k])
+		for end: float in [-0.9, 0.9]:
+			kit.turned_cylinder(at + face * Vector3(x, 0.95, 0.0) + lean * Vector3(0.0, end, 0.0), 0.22, 0.08, lean * Basis(Vector3.RIGHT, PI * 0.5), boards[k])
+		kit.turned_box(at + face * Vector3(x, 0.95, 0.0) + lean * Vector3(0.0, 0.0, 0.045), Vector3(0.08, 1.6, 0.02), lean, stripes[k])
+	kit.turned_box(at + face * Vector3(0.2, 0.04, 1.3), Vector3(1.8, 0.08, 0.44), face, LIME)
+	for end: float in [-0.7, 1.1]:
+		kit.cylinder(at + face * Vector3(end, 0.0, 1.3), 0.22, 0.08, LIME, SceneryKit.SMOOTH)
+	kit.turned_box(at + face * Vector3(0.2, 0.085, 1.3), Vector3(1.6, 0.02, 0.08), face, WHITE)
+
+
+## A row of striped deck chairs, a towel and a cool box.
+static func deck_chairs(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := _face(facing)
+	var stripes := [[RED, WHITE], [BLUE, WHITE], [YELLOW, GREEN], [ORANGE, AZURE]]
+	var lean := face * Basis(Vector3.RIGHT, -0.75)
+	for k in 3:
+		var x := -1.5 + k * 1.3
+		var pair: Array = stripes[rng.randi() % stripes.size()]
+		for s in 3:
+			kit.turned_box(at + face * Vector3(x - 0.18 + s * 0.18, 0.65, 0.0), Vector3(0.18, 1.1, 0.03), lean, pair[s % 2])
+		for side: float in [-0.3, 0.3]:
+			kit.turned_box(at + face * Vector3(x + side, 0.65, 0.0), Vector3(0.04, 1.2, 0.04), lean, WOOD)
+			kit.turned_box(at + face * Vector3(x + side, 0.25, 0.42), Vector3(0.04, 0.5, 0.04), face, WOOD)
+			kit.turned_box(at + face * Vector3(x + side, 0.5, -0.45), Vector3(0.04, 1.0, 0.04), face * Basis(Vector3.RIGHT, 0.15), WOOD)
+	_box(kit, at, Vector3(0.0, 0.0, 1.3), Vector3(1.0, 0.03, 1.8), facing, PINK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(2.4, 0.0, 0.3), Vector3(0.6, 0.4, 0.42), facing, BLUE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(2.4, 0.4, 0.3), Vector3(0.64, 0.08, 0.46), facing, WHITE, SceneryKit.SMOOTH, false)
+
+
+## A pastel ice cream van with its hatch open, a striped awning and a big
+## cone on the roof.
+static func ice_cream_van(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var body := Color("#ee9cc0")
+	_box(kit, at, Vector3(0.0, 0.35, 0.0), Vector3(2.0, 2.2, 4.4), facing, body, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 0.95, 0.0), Vector3(2.04, 0.25, 4.44), facing, AZURE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.45, 2.21), Vector3(1.8, 0.75, 0.04), facing, GLASS, SceneryKit.SMOOTH, false)
+	for x: float in [-1.0, 1.0]:
+		_box(kit, at, Vector3(x * 0.7, 0.6, 2.21), Vector3(0.3, 0.16, 0.04), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(1.01, 1.3, -0.4), Vector3(0.04, 0.9, 1.8), facing, BLACK, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(1.18, 1.26, -0.4), Vector3(0.35, 0.06, 1.8), facing, WHITE, SceneryKit.SMOOTH, false)
+	_awning(kit, at + _turn(Vector3(1.0, 0.0, -0.4), facing), facing + 1, 1.8, 0.8, 2.45, 0.4, PINK, WHITE)
+	_wheels(kit, at, facing, 1.8, 2.9, 0.4)
+	var cone := at + _turn(Vector3(0.0, 2.55, -0.5), facing)
+	kit.turned_cone(cone + Vector3.UP * 0.55, 0.38, 1.0, Basis(Vector3.RIGHT, PI), TAN, SceneryKit.BRICK)
+	kit.ball(cone + Vector3.UP * 1.15, Vector3(0.85, 0.75, 0.85), Basis.IDENTITY, PINK)
+	kit.ball(cone + Vector3.UP * 1.6, Vector3(0.6, 0.55, 0.6), Basis.IDENTITY, WHITE)
+	kit.box(cone + Vector3.UP * 1.85, Vector3(0.14, 0.14, 0.14), RED, SceneryKit.SMOOTH, false)
+
+
+## A few little red crabs on the sand, claws up.
+static func crabs(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var count := 4 + own.randi() % 2
+	var turn := own.randf() * TAU
+	for k in count:
+		var a := turn + TAU * k / count
+		var spot := at + Vector3(cos(a), 0.0, sin(a)) * own.randf_range(0.5, 1.2)
+		_crab(kit, spot, Basis(Vector3.UP, own.randf() * TAU))
+
+
+## A crab facing +Z in `face`: a flat round shell, eyes on stalks, two big
+## claws and three legs a side.
+static func _crab(kit: SceneryKit, spot: Vector3, face: Basis) -> void:
+	kit.ball(spot + face * Vector3(0.0, 0.12, 0.0), Vector3(0.38, 0.16, 0.28), face, CRAB)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.2, 0.2, 0.17), Vector3(0.05, 0.12, 0.05), face * Basis(Vector3.BACK, -x * 0.5), CRAB)
+		kit.turned_box(spot + face * Vector3(x * 0.25, 0.3, 0.2), Vector3(0.14, 0.12, 0.12), face, CRAB.lightened(0.1))
+		kit.turned_box(spot + face * Vector3(x * 0.25, 0.39, 0.22), Vector3(0.05, 0.08, 0.08), face, CRAB.lightened(0.1))
+		kit.turned_box(spot + face * Vector3(x * 0.06, 0.25, 0.09), Vector3(0.025, 0.12, 0.025), face, CRAB)
+		kit.turned_box(spot + face * Vector3(x * 0.06, 0.32, 0.09), Vector3(0.06, 0.06, 0.06), face, BLACK)
+		for z: float in [-0.08, 0.0, 0.08]:
+			kit.turned_box(spot + face * Vector3(x * 0.22, 0.06, z), Vector3(0.18, 0.03, 0.03), face * Basis(Vector3.BACK, x * 0.45), CRAB.darkened(0.1))
+
+
+## The far end of a wooden pier up on posts: a deck with rails on three
+## sides, a lamp, a bench, a life ring and a ladder down.
+static func pier_end(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var deck := 1.8
+	for x: float in [-2.6, 0.0, 2.6]:
+		for z: float in [-3.6, -1.2, 1.2, 3.6]:
+			_box(kit, at, Vector3(x, 0.0, z), Vector3(0.3, deck, 0.3), facing, WOOD.darkened(0.3))
+	_box(kit, at, Vector3(0.0, deck, 0.0), Vector3(6.0, 0.25, 8.0), facing, WOOD, SceneryKit.SMOOTH, false)
+	for x: float in [-1.5, 0.0, 1.5]:
+		_box(kit, at, Vector3(x, deck + 0.25, 0.0), Vector3(0.04, 0.01, 8.0), facing, WOOD.darkened(0.25), SceneryKit.SMOOTH, false)
+	# Rails down both sides and across the end.
+	for side: int in [1, 2, 3]:
+		var long := side != 2
+		var reach := 8.0 if long else 6.0
+		var out := 2.9 if long else 3.9
+		var posts := 5 if long else 4
+		for k in posts:
+			var along := -reach * 0.5 + 0.1 + k * (reach - 0.2) / (posts - 1)
+			var offset := Vector3(out if side == 1 else -out, deck + 0.25, along) if long else Vector3(along, deck + 0.25, out)
+			_box(kit, at, offset, Vector3(0.14, 1.0, 0.14), facing, WHITE, SceneryKit.SMOOTH, false)
+		var rail := Vector3(out if side == 1 else -out, deck + 1.2, 0.0) if long else Vector3(0.0, deck + 1.2, out)
+		_box(kit, at, rail, Vector3(0.12, 0.12, reach) if long else Vector3(reach, 0.12, 0.12), facing, WHITE, SceneryKit.SMOOTH, false)
+	# The lamp on the end corner.
+	_box(kit, at, Vector3(2.6, deck + 0.25, 3.5), Vector3(0.14, 3.2, 0.14), facing, DOCK_NAVY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(2.6, deck + 3.45, 3.5), Vector3(0.4, 0.5, 0.4), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
+	_box(kit, at, Vector3(2.6, deck + 3.95, 3.5), Vector3(0.6, 0.12, 0.6), facing, DOCK_NAVY, SceneryKit.SMOOTH, false)
+	# A bench facing out to sea.
+	_box(kit, at, Vector3(-1.0, deck + 0.7, 2.6), Vector3(2.0, 0.08, 0.5), facing, WOOD.lightened(0.15), SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(-1.0, deck + 0.8, 2.35), Vector3(2.0, 0.5, 0.06), facing, WOOD.lightened(0.15), SceneryKit.SMOOTH, false)
+	for x: float in [-1.8, -0.2]:
+		_box(kit, at, Vector3(x, deck + 0.25, 2.6), Vector3(0.08, 0.45, 0.4), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	# The life ring on the rail.
+	var ring := at + _turn(Vector3(2.98, deck + 0.8, 0.0), facing)
+	var across := _face(facing) * Basis(Vector3.BACK, PI * 0.5)
+	kit.turned_cylinder(ring, 0.35, 0.1, across, ORANGE)
+	kit.turned_cylinder(ring, 0.17, 0.13, across, WOOD.darkened(0.3))
+	_box(kit, at, Vector3(2.98, deck + 0.45, 0.0), Vector3(0.11, 0.7, 0.1), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(2.98, deck + 0.75, 0.0), Vector3(0.11, 0.1, 0.7), facing, WHITE, SceneryKit.SMOOTH, false)
+	# The ladder down the far side.
+	for x: float in [-0.3, 0.3]:
+		_box(kit, at, Vector3(-3.05, 0.0, x), Vector3(0.06, deck + 0.25, 0.06), facing, DOCK_STEEL, SceneryKit.SMOOTH, false)
+	for k in 5:
+		_box(kit, at, Vector3(-3.05, 0.2 + k * 0.35, 0.0), Vector3(0.06, 0.05, 0.6), facing, DOCK_STEEL, SceneryKit.SMOOTH, false)
+
+
+# Sky and moon.
+
+## A big white dish on a concrete base, turned up to the sky, with its feed
+## held out on three struts.
+static func satellite_dish(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	_box(kit, at, Vector3.ZERO, Vector3(2.4, 0.8, 2.4), facing, CONCRETE)
+	_box(kit, at, Vector3(0.0, 0.8, 0.0), Vector3(0.8, 1.9, 0.8), facing, LIGHT_GREY)
+	_box(kit, at, Vector3(0.0, 2.7, 0.0), Vector3(1.2, 0.4, 0.6), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	var up := face * Vector3(0.0, 0.707, 0.707)
+	var middle := at + Vector3.UP * 3.4 + face * Vector3(0.0, 0.0, 0.3)
+	kit.turned_cone(middle, 2.4, 0.9, face * Basis(Vector3.RIGHT, -PI * 0.75), WHITE, SceneryKit.SMOOTH)
+	kit.turned_cylinder(middle - up * 0.5, 0.5, 0.3, face * Basis(Vector3.RIGHT, PI * 0.25), LIGHT_GREY)
+	var feed := middle + up * 1.9
+	var side := face * Vector3.RIGHT
+	var rise := up.cross(side)
+	for k in 3:
+		var a := TAU * k / 3.0
+		var rim := middle - up * 0.35 + (side * cos(a) + rise * sin(a)) * 2.0
+		_beam(kit, rim, feed, 0.07, LIGHT_GREY)
+	kit.ball(feed, Vector3(0.35, 0.35, 0.35), Basis.IDENTITY, DARK_GREY)
+	kit.box(at + Vector3.UP * 3.0 + face * Vector3(0.0, 0.0, -0.9), Vector3(0.12, 0.12, 0.12), RED, SceneryKit.GLOW, false)
+
+
+## Two astronauts in white suits with backpacks, their helmets open at the
+## front.
+static func astronauts(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	_astronaut(kit, at + face * Vector3(-0.5, 0.0, 0.0), face * Basis(Vector3.UP, 0.3), ORANGE)
+	_astronaut(kit, at + face * Vector3(0.5, 0.0, 0.2), face * Basis(Vector3.UP, -0.25), AZURE)
+
+
+## An astronaut facing +Z in `face`, the size of a brick figure, with
+## `trim` on the suit.
+static func _astronaut(kit: SceneryKit, spot: Vector3, face: Basis, trim: Color) -> void:
+	for x: float in [-0.11, 0.11]:
+		kit.turned_box(spot + face * Vector3(x, 0.09, 0.03), Vector3(0.2, 0.18, 0.28), face, LIGHT_GREY)
+		kit.turned_box(spot + face * Vector3(x, 0.4, 0.0), Vector3(0.2, 0.44, 0.22), face, SUIT)
+	kit.turned_box(spot + face * Vector3(0.0, 0.66, 0.0), Vector3(0.46, 0.12, 0.24), face, trim)
+	kit.turned_box(spot + face * Vector3(0.0, 0.96, 0.0), Vector3(0.5, 0.5, 0.3), face, SUIT)
+	kit.turned_box(spot + face * Vector3(0.0, 1.0, 0.16), Vector3(0.24, 0.16, 0.03), face, LIGHT_GREY)
+	for k in 3:
+		kit.turned_box(spot + face * Vector3(-0.07 + k * 0.07, 1.0, 0.18), Vector3(0.04, 0.04, 0.02), face, [RED, YELLOW, AZURE][k])
+	kit.turned_box(spot + face * Vector3(0.0, 0.98, -0.26), Vector3(0.44, 0.6, 0.22), face, LIGHT_GREY)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.33, 0.92, 0.02), Vector3(0.15, 0.44, 0.18), face * Basis(Vector3.BACK, x * 0.15), SUIT)
+		kit.turned_box(spot + face * Vector3(x * 0.37, 0.65, 0.04), Vector3(0.16, 0.14, 0.16), face, trim)
+	kit.cylinder(spot + Vector3.UP * 1.2, 0.2, 0.06, trim, SceneryKit.SMOOTH)
+	kit.cylinder(spot + Vector3.UP * 1.24, 0.14, 0.25, YELLOW, SceneryKit.SMOOTH)
+	for x: float in [-1.0, 1.0]:
+		kit.turned_box(spot + face * Vector3(x * 0.05, 1.4, 0.135), Vector3(0.035, 0.05, 0.02), face, BLACK)
+	kit.turned_box(spot + face * Vector3(0.0, 1.32, 0.135), Vector3(0.09, 0.025, 0.02), face, BLACK)
+	kit.ball(spot + face * Vector3(0.0, 1.38, -0.13), Vector3(0.48, 0.5, 0.48), face, WHITE)
+	kit.turned_box(spot + face * Vector3(0.0, 1.62, 0.02), Vector3(0.3, 0.06, 0.2), face * Basis(Vector3.RIGHT, -0.3), FOIL)
+
+
+## A stone pedestal with a glowing crystal, and a ring of rocks floating
+## round it on a tilt, turning slowly.
+static func rock_ring(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	kit.cylinder(at, 1.4, 0.5, MOON_ROCK, SceneryKit.BRICK, true)
+	kit.cylinder(at + Vector3.UP * 0.5, 0.8, 0.6, MOON_ROCK.lightened(0.1), SceneryKit.BRICK)
+	var gem := at + Vector3.UP * 2.0
+	if not kit.far:
+		kit.begin_mover(Transform3D(Basis.IDENTITY, gem), {"bob": 0.15, "rate": 1.2})
+	kit.turned_cone(gem + Vector3.UP * 0.35, 0.4, 0.7, Basis.IDENTITY, ICE_GLOW, SceneryKit.GLOW)
+	kit.turned_cone(gem - Vector3.UP * 0.35, 0.4, 0.7, Basis(Vector3.RIGHT, PI), ICE_GLOW, SceneryKit.GLOW)
+	kit.end_mover()
+	var tilt := Basis(Vector3.RIGHT, 0.35) * Basis(Vector3.UP, own.randf() * TAU)
+	var middle := at + Vector3.UP * 2.6
+	if not kit.far:
+		kit.begin_mover(Transform3D(tilt, middle), {"spin": Vector3.UP, "speed": 0.3})
+	for k in 10:
+		var a := TAU * k / 10.0 + own.randf_range(-0.15, 0.15)
+		var spot := middle + tilt * Vector3(cos(a), own.randf_range(-0.15, 0.15), sin(a)) * 3.2
+		var size := Vector3(own.randf_range(0.5, 0.9), own.randf_range(0.4, 0.7), own.randf_range(0.5, 0.9))
+		var turn := Basis.from_euler(Vector3(own.randf() * TAU, own.randf() * TAU, own.randf() * TAU))
+		kit.turned_box(spot, size, turn, [MOON_ROCK, MOON_DUST, DARK_GREY][k % 3], SceneryKit.BRICK)
+	kit.end_mover()
+
+
+## Three kites high on long strings from pegs in the ground, swaying in the
+## wind, each with a tail of bows.
+static func kites(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	var face := _face(facing)
+	var looks := [[RED, YELLOW], [BLUE, WHITE], [GREEN, ORANGE], [PINK, AZURE]]
+	for k in 3:
+		var peg := at + face * Vector3(-1.6 + k * 1.6, 0.0, -0.8 + (k % 2) * 1.2)
+		kit.box(peg, Vector3(0.1, 0.4, 0.1), WOOD, SceneryKit.SMOOTH, false)
+		var high := peg + face * Vector3(own.randf_range(-1.0, 1.0), 8.0 + k * 1.3, 3.0 + own.randf())
+		var look: Array = looks[own.randi() % looks.size()]
+		if not kit.far:
+			kit.begin_mover(Transform3D(Basis.IDENTITY, peg), {"swing": face * Vector3.BACK, "angle": 0.1, "rate": own.randf_range(0.7, 1.1)})
+		_beam(kit, peg + Vector3.UP * 0.4, high - Vector3.UP * 0.6, 0.02, WHITE)
+		var sail := face * Basis(Vector3.RIGHT, -0.4) * Basis(Vector3.BACK, PI * 0.25)
+		kit.turned_box(high, Vector3(0.9, 0.9, 0.04), sail, look[0])
+		kit.turned_box(high + face * Vector3(0.0, 0.0, 0.03), Vector3(0.45, 0.45, 0.03), sail, look[1])
+		for b in 4:
+			var bow := high - Vector3.UP * (0.85 + b * 0.38) + face * Vector3(sin(b * 1.3) * 0.15, 0.0, -0.1 * b)
+			kit.box(bow - Vector3.UP * 0.05, _turn_size(Vector3(0.28, 0.1, 0.04), facing), look[b % 2], SceneryKit.SMOOTH, false)
+		_beam(kit, high - Vector3.UP * 0.6, high - Vector3.UP * 2.0 + face * Vector3(0.0, 0.0, -0.3), 0.015, WHITE)
+		kit.end_mover()
+	fan(kit, at, Vector3(-1.2, 0.0, -1.2), facing, own)
+
+
+## A flag planted in the moon dust, held out stiff by a bar along its top,
+## with a line of footprints beside it.
+static func moon_flag(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var colour: Color = [RED, BLUE, GREEN, ORANGE][rng.randi() % 4]
+	kit.cylinder(at, 0.05, 3.2, LIGHT_GREY, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.75, 3.05, 0.0), Vector3(1.5, 0.05, 0.05), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.8, 2.15, 0.0), Vector3(1.5, 0.9, 0.03), facing, colour, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.8, 2.15, 0.0), Vector3(1.5, 0.16, 0.04), facing, WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.45, 2.55, 0.0), Vector3(0.3, 0.3, 0.04), facing, YELLOW, SceneryKit.SMOOTH, false)
+	for k in 6:
+		var x := -0.25 if k % 2 == 0 else 0.0
+		_box(kit, at, Vector3(x - 0.5, 0.0, 0.6 + k * 0.45), Vector3(0.14, 0.02, 0.26), facing, MOON_DUST.darkened(0.3), SceneryKit.SMOOTH, false)
+
+
+# Fairground.
+
+## A chair swing ride: a striped tower with a turning top, and chairs on long
+## chains flying out round it.
+static func swing_ride(kit: SceneryKit, at: Vector3) -> void:
+	kit.cylinder(at, 2.2, 0.5, DARK_GREY, SceneryKit.SMOOTH, true)
+	for k in 4:
+		kit.cylinder(at + Vector3.UP * (0.5 + k * 1.6), 0.45, 1.6, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH)
+	var top := at + Vector3.UP * 6.9
+	kit.begin_mover(Transform3D(Basis.IDENTITY, top), {"spin": Vector3.UP, "speed": 0.8})
+	kit.cylinder(top - Vector3.UP * 0.2, 3.3, 0.4, RED, SceneryKit.SMOOTH)
+	kit.cone(top + Vector3.UP * 0.2, 3.2, 1.6, YELLOW, SceneryKit.SMOOTH)
+	kit.ball(top + Vector3.UP * 1.9, Vector3(0.4, 0.4, 0.4), Basis.IDENTITY, RED)
+	_bulb_ring(kit, top, 3.35, 0.0, 16)
+	var seats := [RED, BLUE, YELLOW, GREEN, ORANGE, AZURE]
+	for k in 12:
+		var a := TAU * k / 12.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var hang := top + out * 2.9 - Vector3.UP * 0.2
+		var seat := hang + out * 2.8 * sin(0.45) - Vector3.UP * 2.8 * cos(0.45)
+		_beam(kit, hang, seat, 0.04, LIGHT_GREY)
+		var turn := Basis(Vector3.UP, atan2(out.x, out.z) + PI * 0.5)
+		kit.turned_box(seat, Vector3(0.45, 0.1, 0.45), turn, seats[k % seats.size()])
+		kit.turned_box(seat + Vector3.UP * 0.25 - turn * Vector3(0.0, 0.0, 0.2), Vector3(0.45, 0.45, 0.06), turn, seats[k % seats.size()])
+	kit.end_mover()
+
+
+## A hot dog cart under a striped umbrella, with a big hot dog on a sign, sauce
+## bottles and someone selling.
+static func hot_dog_stand(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := _face(facing)
+	_box(kit, at, Vector3(0.0, 0.35, 0.0), Vector3(2.0, 0.9, 1.0), facing, WHITE, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 0.6, 0.0), Vector3(2.04, 0.25, 1.04), facing, RED, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 1.25, 0.0), Vector3(2.1, 0.06, 1.1), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	var across := face * Basis(Vector3.RIGHT, PI * 0.5)
+	for z: float in [-0.56, 0.56]:
+		kit.turned_cylinder(at + face * Vector3(-0.5, 0.35, z), 0.35, 0.08, across, DARK_GREY)
+	_box(kit, at, Vector3(0.85, 0.0, 0.0), Vector3(0.1, 0.35, 0.1), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + Vector3.UP * 1.25, 0.04, 1.6, LIGHT_GREY, SceneryKit.SMOOTH)
+	kit.cone(at + Vector3.UP * 2.55, 1.4, 0.5, YELLOW, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 2.45, 1.42, 0.12, RED, SceneryKit.SMOOTH)
+	for k in 2:
+		kit.cylinder(at + _turn(Vector3(-0.7 + k * 0.2, 1.31, 0.3), facing), 0.06, 0.24, [RED, YELLOW][k], SceneryKit.SMOOTH)
+	# The hot dog on its sign post.
+	var sign := at + face * Vector3(0.75, 1.31, 0.2)
+	kit.box(sign, Vector3(0.06, 0.4, 0.06), LIGHT_GREY, SceneryKit.SMOOTH, false)
+	var along := face * Basis(Vector3.BACK, PI * 0.5)
+	kit.ball(sign + Vector3.UP * 0.6, Vector3(0.36, 1.0, 0.4), along, TAN)
+	kit.ball(sign + Vector3.UP * 0.74, Vector3(0.24, 1.25, 0.24), along, DARK_RED.lightened(0.2))
+	kit.turned_box(sign + Vector3.UP * 0.87, Vector3(0.7, 0.04, 0.08), face * Basis(Vector3.UP, 0.2), YELLOW)
+	fan(kit, at, Vector3(0.0, 0.0, -0.9), facing, rng)
+
+
+## Someone holding a big bunch of balloons on strings.
+static func balloon_seller(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.randi()
+	fan(kit, at, Vector3.ZERO, facing, own)
+	var hand := at + _turn(Vector3(0.3, 0.8, 0.1), facing)
+	var bunch := at + _turn(Vector3(0.4, 3.0, 0.1), facing)
+	if not kit.far:
+		kit.begin_mover(Transform3D(Basis.IDENTITY, hand), {"swing": _face(facing) * Vector3.BACK, "angle": 0.06, "rate": 1.3})
+	var colours := [RED, YELLOW, BLUE, GREEN, PINK, ORANGE, AZURE, WHITE]
+	for k in 9:
+		var a := TAU * k / 7.0
+		var spot := bunch + Vector3(cos(a) * 0.5, own.randf_range(-0.3, 0.4), sin(a) * 0.5) if k < 7 else bunch + Vector3(0.0, 0.35 + (k - 7) * 0.4, 0.0)
+		_beam(kit, hand, spot - Vector3.UP * 0.25, 0.012, WHITE)
+		kit.ball(spot, Vector3(0.42, 0.5, 0.42), Basis.IDENTITY, colours[k % colours.size()], SceneryKit.SMOOTH)
+	kit.end_mover()
+
+
+# Trackside.
+
+## A big scoreboard on two legs, with the race order lit up on a dark screen
+## and a clock on top.
+static func scoreboard(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := _face(facing)
+	for x: float in [-2.6, 2.6]:
+		_box(kit, at, Vector3(x, 0.0, 0.0), Vector3(0.4, 4.0, 0.4), facing, DARK_GREY)
+	_box(kit, at, Vector3(0.0, 4.0, 0.0), Vector3(6.4, 3.2, 0.5), facing, DARK_BLUE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 4.2, 0.26), Vector3(6.0, 2.8, 0.04), facing, BLACK, SceneryKit.SMOOTH, false)
+	var places := [YELLOW, LIGHT_GREY, ORANGE, WHITE, WHITE]
+	for k in 5:
+		var y := 6.45 - k * 0.5
+		_box(kit, at, Vector3(-2.6, y, 0.29), Vector3(0.36, 0.3, 0.02), facing, places[k], SceneryKit.GLOW, false)
+		var name := rng.randf_range(1.6, 2.8)
+		_box(kit, at, Vector3(-2.3 + name * 0.5, y + 0.06, 0.29), Vector3(name, 0.18, 0.02), facing, WHITE, SceneryKit.GLOW, false)
+		_box(kit, at, Vector3(2.1, y + 0.06, 0.29), Vector3(1.2, 0.18, 0.02), facing, YELLOW, SceneryKit.GLOW, false)
+	var clock := at + face * Vector3(0.0, 7.75, 0.0)
+	kit.turned_cylinder(clock, 0.5, 0.3, face * Basis(Vector3.RIGHT, PI * 0.5), DARK_BLUE)
+	kit.turned_cylinder(clock + face * Vector3(0.0, 0.0, 0.1), 0.42, 0.14, face * Basis(Vector3.RIGHT, PI * 0.5), WHITE)
+	kit.turned_box(clock + face * Vector3(0.0, 0.12, 0.18), Vector3(0.05, 0.26, 0.02), face, BLACK)
+	kit.turned_box(clock + face * Vector3(0.1, 0.0, 0.18), Vector3(0.22, 0.05, 0.02), face, BLACK)
+
+
+## A winners' podium: the tallest step in the middle, gold, silver and
+## bronze fronts marked with one to three bars, a checked backdrop, three
+## racers standing on it and a cup.
+static func podium(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var steps := [[0.0, 1.2, YELLOW, 1], [-2.0, 0.8, LIGHT_GREY, 2], [2.0, 0.5, ORANGE, 3]]
+	for step: Array in steps:
+		var x: float = step[0]
+		var high: float = step[1]
+		_box(kit, at, Vector3(x, 0.0, 0.0), Vector3(2.0, high, 1.6), facing, WHITE)
+		_box(kit, at, Vector3(x, 0.0, 0.81), Vector3(2.0, high, 0.04), facing, step[2], SceneryKit.SMOOTH, false)
+		var bars: int = step[3]
+		for b in bars:
+			_box(kit, at, Vector3(x + (b - (bars - 1) * 0.5) * 0.24, high * 0.25, 0.84), Vector3(0.12, high * 0.5, 0.03), facing, WHITE, SceneryKit.SMOOTH, false)
+		fan(kit, at, Vector3(x, high, 0.0), facing, rng)
+	_box(kit, at, Vector3(0.0, 0.0, -1.2), Vector3(7.0, 3.6, 0.3), facing, DARK_BLUE)
+	for k in 14:
+		for row in 2:
+			_box(kit, at, Vector3(-3.25 + k * 0.5, 3.1 + row * 0.25, -1.04), Vector3(0.5, 0.25, 0.03), facing, BLACK if (k + row) % 2 == 0 else WHITE, SceneryKit.SMOOTH, false)
+	var cup := at + _turn(Vector3(0.6, 1.2, 0.3), facing)
+	kit.cylinder(cup, 0.14, 0.08, BROWN, SceneryKit.SMOOTH)
+	kit.cylinder(cup + Vector3.UP * 0.08, 0.04, 0.16, YELLOW, SceneryKit.SMOOTH)
+	kit.turned_cone(cup + Vector3.UP * 0.38, 0.16, 0.32, Basis(Vector3.RIGHT, PI), YELLOW, SceneryKit.SMOOTH)
+
+
+## A start lights gantry over the road: two legs, a beam across and the
+## lights hanging in the middle, five pairs on each face. Only the legs are
+## solid (see SPANNING).
+static func start_lights(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var face := _face(facing)
+	var half := 12.5
+	for side: float in [-1.0, 1.0]:
+		_box(kit, at, Vector3(side * half, 0.0, 0.0), Vector3(1.4, 0.6, 1.4), facing, CONCRETE)
+		_box(kit, at, Vector3(side * half, 0.6, 0.0), Vector3(0.9, 7.0, 0.9), facing, DARK_GREY, SceneryKit.SMOOTH, true)
+	_box(kit, at, Vector3(0.0, 7.6, 0.0), Vector3(half * 2.0 + 0.9, 1.0, 0.8), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	for k in 8:
+		_box(kit, at, Vector3(-half + 1.6 + k * (half * 2.0 - 3.2) / 7.0, 7.8, 0.41), Vector3(1.2, 0.6, 0.03), facing, RED if k % 2 == 0 else WHITE, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 5.4, 0.0), Vector3(5.4, 2.2, 0.6), facing, BLACK, SceneryKit.SMOOTH, false)
+	for k in 5:
+		var x := -2.0 + k * 1.0
+		for z: float in [-1.0, 1.0]:
+			var turn := face * Basis(Vector3.RIGHT, PI * 0.5)
+			kit.turned_cylinder(at + face * Vector3(x, 6.95, z * 0.32), 0.3, 0.06, turn, RED, SceneryKit.GLOW)
+			kit.turned_cylinder(at + face * Vector3(x, 6.0, z * 0.32), 0.3, 0.06, turn, DARK_RED)
+
+
+## A scaffold camera tower: a platform up on four legs with braces, a rail, a
+## ladder, a sunshade and a camera on a tripod with its operator.
+static func camera_tower(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := _face(facing)
+	var deck := 5.0
+	for x: float in [-0.8, 0.8]:
+		for z: float in [-0.8, 0.8]:
+			_box(kit, at, Vector3(x, 0.0, z), Vector3(0.12, deck, 0.12), facing, LIGHT_GREY, SceneryKit.SMOOTH, x < 0.0 and z < 0.0)
+	for side in 4:
+		for k in 2:
+			var low := _turn(Vector3(-0.8, k * 2.5, 0.8), side)
+			var high := _turn(Vector3(0.8, (k + 1) * 2.5, 0.8), side)
+			_beam(kit, at + _turn(low, facing), at + _turn(high, facing), 0.06, LIGHT_GREY)
+	_box(kit, at, Vector3(0.0, deck, 0.0), Vector3(2.2, 0.15, 2.2), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	for x: float in [-1.05, 1.05]:
+		for z: float in [-1.05, 1.05]:
+			_box(kit, at, Vector3(x, deck + 0.15, z), Vector3(0.08, 0.95, 0.08), facing, YELLOW, SceneryKit.SMOOTH, false)
+	for side: int in [1, 2, 3]:
+		_box(kit, at, _turn(Vector3(0.0, deck + 1.0, 1.05), side), _turn_size(Vector3(2.2, 0.08, 0.08), side), facing, YELLOW, SceneryKit.SMOOTH, false)
+	for k in 9:
+		_box(kit, at, Vector3(0.0, 0.3 + k * 0.55, -0.86), Vector3(0.6, 0.05, 0.05), facing, LIGHT_GREY, SceneryKit.SMOOTH, false)
+	kit.cylinder(at + _turn(Vector3(0.8, deck + 0.15, -0.8), facing), 0.04, 2.0, LIGHT_GREY, SceneryKit.SMOOTH)
+	kit.cone(at + _turn(Vector3(0.8, deck + 1.95, -0.8), facing), 1.1, 0.4, BLUE, SceneryKit.SMOOTH)
+	var tripod := at + _turn(Vector3(0.2, deck + 0.15, 0.4), facing)
+	for k in 3:
+		var a := TAU * k / 3.0
+		_beam(kit, tripod + Vector3(cos(a), 0.0, sin(a)) * 0.3, tripod + Vector3.UP * 1.0, 0.04, BLACK)
+	kit.turned_box(tripod + Vector3.UP * 1.15, Vector3(0.3, 0.36, 0.6), face, DARK_GREY)
+	kit.turned_cylinder(tripod + Vector3.UP * 1.15 + face * Vector3(0.0, 0.0, 0.42), 0.12, 0.3, face * Basis(Vector3.RIGHT, PI * 0.5), BLACK)
+	fan(kit, at, Vector3(0.2, deck + 0.15, -0.35), facing, rng)
