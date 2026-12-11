@@ -109,7 +109,10 @@ const LANDMARKS := [
 	["Grandstand", "grandstand"], ["Pit building", "pit_building"], ["Billboard", "billboard"], ["Marshal post", "marshal_post"],
 	["Flag", "flag"], ["Lamp post", "lamp_post"], ["Fans", "fans"], ["Tire stack", "tire_stack"], ["Barrier stack", "barrier_stack"],
 ]
+## The first group, "This theme", has no list here: it's the course theme's
+## own props (see _group_props).
 const LANDMARK_GROUPS := [
+	["This theme", []],
 	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales", "tractor", "igloo"]],
 	["Castles", ["castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
 	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump", "market_stalls", "container_ship", "drawbridge_towers", "gantry_crane", "icebreaker"]],
@@ -124,6 +127,7 @@ const LANDMARK_GROUPS := [
 	["Beach", ["beach_hotel", "beach_hut", "lifeguard_tower", "sandcastle", "watchtower", "harbour_fort", "penguins", "parasols", "windsurf", "boats"]],
 	["Sky", ["hot_air_balloon", "airship", "sky_dock", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_isle", "cloud_puff"]],
 	["Moon", ["glass_dome", "lander", "launch_gantry", "moon_rover", "crater", "big_crater"]],
+	["Polar", ["penguins", "igloo", "iceberg", "icebreaker", "ice_cave", "snowmobiles", "snowman", "snowy_pine", "snowy_peak", "snowy_chalet"]],
 ]
 const SURFACES := [["Road", "asphalt"], ["Concrete", "concrete"], ["Dirt", "dirt"], ["Gravel", "gravel"], ["Grass", "grass"], ["Mud", "mud"], ["Sand", "sand"], ["Shallows", "shallows"], ["Ice", "ice"]]
 ## "Auto" has walls only where you'd fall off, and grass runoff everywhere
@@ -177,6 +181,7 @@ var _group_row: ScrollContainer
 var _group_pills: Array[Button] = []
 ## Which of LANDMARK_GROUPS the landmark tab shows.
 var _landmark_group := 0
+var _theme_id := ""
 ## What the Paint tab paints: a type from PaintedAreas.TYPES, or "" for the
 ## eraser, and how many squares across the brush is.
 var paint_type := "mud"
@@ -340,6 +345,10 @@ func is_over_ui(pos: Vector2) -> bool:
 ## The course's name, length and laps on the chip, and its card.
 func show_course(course: CourseDesign, length: float, problems: Array[String], can_close: bool, outline_track: TrackPath = null, warnings: Array[String] = []) -> void:
 	_course_name = course.name
+	if course.theme != _theme_id:
+		_theme_id = course.theme
+		if _category == CATEGORIES.size():
+			_show_category(_category)
 	var in_sky: bool = Scenery.theme_named(course.theme).get("void", false)
 	if in_sky != _in_sky:
 		_in_sky = in_sky
@@ -619,10 +628,13 @@ func _show_category(index: int) -> void:
 				_add_piece_tile(entry)
 	else:
 		_heading.text = "LANDMARKS"
+		_group_pills[0].visible = not _group_props(0).is_empty()
+		if _landmark_group == 0 and not _group_pills[0].visible:
+			_landmark_group = 1
 		for i in _group_pills.size():
 			MenuStyle.mark(_group_pills[i], i == _landmark_group)
 		_show_group_pill.call_deferred()
-		var group: Array = LANDMARK_GROUPS[_landmark_group][1]
+		var group: Array = _group_props(_landmark_group)
 		var offered := LANDMARKS.filter(func(l):
 			return (_in_sky or not l[1] in Props.BELOW_ROAD) and l[1] in group)
 		_pictures.take(offered.map(func(l): return l[1]))
@@ -840,6 +852,20 @@ func _name_tile(tile: Control, text: String) -> void:
 	label.offset_top = -44.0
 	label.offset_left = 3.0
 	label.offset_right = -3.0
+
+
+## The props a group offers. "This theme" is the theme's landmarks and
+## fillers that have a landmark entry, each once.
+func _group_props(index: int) -> Array:
+	if index != 0:
+		return LANDMARK_GROUPS[index][1]
+	var theme := Scenery.theme_named(_theme_id)
+	var known := LANDMARKS.map(func(l): return l[1])
+	var found: Array = []
+	for prop in theme.get("landmarks", []) + theme.get("fillers", {}).keys():
+		if prop in known and not prop in found:
+			found.append(prop)
+	return found
 
 
 func _choose_landmark_group(index: int) -> void:

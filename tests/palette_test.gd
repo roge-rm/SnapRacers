@@ -198,10 +198,10 @@ func _landmarks() -> void:
 	var grouped: Array = []
 	for group in TrackEditorUI.LANDMARK_GROUPS:
 		grouped.append_array(group[1])
-	var complete := grouped.size() == all.size()
+	var complete := true
 	for prop in all:
-		complete = complete and grouped.count(prop) == 1
-	check(complete, "every landmark belongs to exactly one named group (%d)" % all.size())
+		complete = complete and grouped.count(prop) >= 1
+	check(complete, "every landmark belongs to a named group (%d)" % all.size())
 	ui._choose_landmark_group(0)
 	ui._show_category(TrackEditorUI.CATEGORIES.size())
 	await frames(3)
@@ -222,7 +222,7 @@ func _landmarks() -> void:
 		width_matches = width_matches and ui._drawer.size.x <= parts_width and is_equal_approx(ui._group_row.size.x, ui._tiles.get_parent().size.x)
 		width_matches = width_matches and ui._group_row.get_global_rect().encloses(ui._group_pills[i].get_global_rect().grow(-0.5))
 		shown = _shown_props()
-		var expected: Array = TrackEditorUI.LANDMARK_GROUPS[i][1].filter(func(prop): return not prop in Props.BELOW_ROAD)
+		var expected: Array = ui._group_props(i).filter(func(prop): return not prop in Props.BELOW_ROAD)
 		groups_match = groups_match and shown.size() == expected.size()
 		for prop in shown:
 			groups_match = groups_match and prop in expected
@@ -243,9 +243,9 @@ func _landmarks() -> void:
 	var sky_course := CourseDesign.starter()
 	sky_course.theme = "sky"
 	ui.show_course(sky_course, 0.0, [], false)
-	var sky_group := TrackEditorUI.LANDMARK_GROUPS.size() - 1
+	var sky_group := TrackEditorUI.LANDMARK_GROUPS.find_custom(func(g): return g[0] == "Sky")
 	ui._choose_landmark_group(sky_group)
-	check(_shown_props().size() == TrackEditorUI.LANDMARK_GROUPS[sky_group][1].size(), "Sky offers every one of its landmarks in sky courses")
+	check(_shown_props().size() == ui._group_props(sky_group).size(), "Sky offers every one of its landmarks in sky courses")
 	ui._choose_landmark_group(sky_group)
 	var below := ui._tiles.get_children().filter(func(tile): return tile.get_meta("prop") in Props.BELOW_ROAD)
 	below[0].grab_focus()
