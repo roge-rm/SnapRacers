@@ -18,7 +18,8 @@ extends RefCounted
 
 ## GROUND is painted ground (see Scenery._build_paint()), its pattern in the
 ## instance's custom data. RIVER is flowing water (see Waters.river_mesh()).
-enum { BRICK, WINDOWS, SMOOTH, GLOW, WATER, PLAIN, LAMP, PUDDLE, DRIFT, GROUND, RIVER }
+## CROWD is a stadium's seats full of people (see Scenery._build_stadium()).
+enum { BRICK, WINDOWS, SMOOTH, GLOW, WATER, PLAIN, LAMP, PUDDLE, DRIFT, GROUND, RIVER, CROWD }
 
 static var _shader: Shader
 static var _material: ShaderMaterial

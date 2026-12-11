@@ -230,9 +230,142 @@ uniform float patches = 0.0;
 uniform vec4 patch_colour = vec4(0.42, 0.67, 0.3, 1.0);
 uniform sampler2D patch_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 patch_area = vec4(0.0, 0.0, 1.0, 1.0);
+// A stadium's field drawn on the ground (see Scenery.FIELDS): 0 none,
+// 1 football, 2 speedway, 3 baseball, 4 arena, 5 ice, 6 athletics.
+// field_area is its middle's x and z, then half its width and depth.
+uniform float field = 0.0;
+uniform vec4 field_area = vec4(0.0, 0.0, 100.0, 60.0);
 varying vec3 world;
 varying float shade;
 """ + COMMON + """
+// How much of a line w wide covers a point d from its middle, softened over
+// aa so it doesn't shimmer.
+float line(float d, float w, float aa) {
+	return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, abs(d));
+}
+
+// How far outside a box of half size h a point is (negative inside).
+float box_edge(vec2 q, vec2 h) {
+	vec2 d = abs(q) - h;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+// The same for a running track's shape: two straights along x and a half
+// circle at each end, filling half size h.
+float oval_edge(vec2 q, vec2 h) {
+	float r = h.y;
+	return length(max(abs(q) - vec2(h.x - r, 0.0), 0.0)) - r;
+}
+
+// The field, laid out along its long side, its colours linear. Lines are
+// about half a metre wide, wider than real ones since they're seen from far.
+vec3 field_look(vec2 p, vec3 col, inout float rough, inout float spec) {
+	vec2 q = p - field_area.xy;
+	vec2 h = field_area.zw;
+	if (h.y > h.x) {
+		q = q.yx;
+		h = h.yx;
+	}
+	float aa = max(length(fwidth(p)) * 0.7, 0.03);
+	vec3 white = vec3(0.88);
+	vec3 grass = pow(vec3(0.29, 0.6, 0.26), vec3(2.2));
+	vec3 dirt = pow(vec3(0.66, 0.44, 0.28), vec3(2.2));
+	float m = 0.0;
+	if (field < 1.5) {
+		// Football: mown stripes, the pitch's outline, halfway line, centre
+		// circle and the boxes at each end, in proportion to a real pitch.
+		vec2 pitch = h - 6.0;
+		float stripe = mod(floor(q.x / 8.0), 2.0);
+		col *= mix(1.0, mix(1.1, 0.88, stripe), step(box_edge(q, pitch + 3.0), 0.0));
+		m = line(box_edge(q, pitch), 0.6, aa);
+		m = max(m, line(q.x, 0.6, aa) * step(abs(q.y), pitch.y));
+		m = max(m, line(length(q) - pitch.y * 0.27, 0.6, aa));
+		m = max(m, 1.0 - smoothstep(0.6, 0.6 + aa, length(q)));
+		vec2 e = vec2(pitch.x - abs(q.x), q.y);
+		vec2 big = vec2(pitch.x * 0.157, pitch.y * 0.59);
+		vec2 small = vec2(pitch.x * 0.052, pitch.y * 0.27);
+		m = max(m, line(box_edge(e - vec2(big.x, 0.0), big), 0.6, aa) * step(0.0, e.x));
+		m = max(m, line(box_edge(e - vec2(small.x, 0.0), small), 0.6, aa) * step(0.0, e.x));
+		vec2 spot = vec2(pitch.x * 0.21, 0.0);
+		m = max(m, 1.0 - smoothstep(0.5, 0.5 + aa, length(e - spot)));
+		m = max(m, line(length(e - spot) - pitch.y * 0.27, 0.6, aa) * step(big.x * 2.0, e.x) * step(e.x, pitch.x));
+	} else if (field < 2.5) {
+		// Speedway: a wide grey oval with a darker groove round it, grass in
+		// the middle, white edges and a chequered line across one straight.
+		vec2 outer = h - 4.0;
+		float wide = clamp(outer.y * 0.3, 14.0, 40.0);
+		float d = oval_edge(q, outer);
+		float groove = 1.0 - 0.18 * smoothstep(wide * 0.5, 0.0, abs(d + wide * 0.35));
+		col = d < -wide ? grass * (0.95 + 0.1 * mod(floor(q.x / 8.0), 2.0)) : (d < 0.0 ? col * 0.62 * groove : col);
+		m = max(line(d, 0.6, aa), line(d + wide, 0.6, aa));
+		vec2 chequer = floor(q / 1.5);
+		float flag = step(abs(q.x), 1.5) * step(q.y, 0.0) * step(-wide, d) * step(d, 0.0);
+		col = mix(col, mod(chequer.x + chequer.y, 2.0) < 0.5 ? vec3(0.02) : white, flag);
+	} else if (field < 3.5) {
+		// Baseball: home plate in one corner and the diamond out from it,
+		// dirt round the bases and along the wall, foul lines out to the
+		// wall, and the grass mown in a check.
+		vec2 home = -h + 14.0;
+		vec2 uv = q - home;
+		float side = clamp(min(h.x, h.y) * 0.45, 20.0, 60.0);
+		float wall = box_edge(q, h);
+		vec2 check = floor((q + q.yx * vec2(1.0, -1.0)) / 14.0);
+		col *= 1.0 + 0.07 * (mod(check.x + check.y, 2.0) * 2.0 - 1.0) * step(wall, 0.0);
+		vec2 mound = vec2(side * 0.475);
+		float infield = step(length(uv - mound), side * 1.05) * step(-side * 0.12, min(uv.x, uv.y));
+		infield = max(infield, step(length(uv), side * 0.14));
+		float inner = step(side * 0.06, min(uv.x, uv.y)) * step(max(uv.x, uv.y), side * 0.94);
+		float earth = max(infield * (1.0 - inner), step(length(uv - mound), side * 0.09));
+		earth = max(earth, step(-5.0, wall) * step(wall, 0.0));
+		col = mix(col, dirt, earth);
+		float base = 0.0;
+		for (int k = 0; k < 4; k++) {
+			vec2 b = vec2(k == 1 || k == 2 ? side : 0.0, k >= 2 ? side : 0.0);
+			base = max(base, step(abs(uv.x - b.x), 0.9) * step(abs(uv.y - b.y), 0.9));
+		}
+		m = max(base, line(uv.x, 0.5, aa) * step(0.0, uv.y));
+		m = max(m, line(uv.y, 0.5, aa) * step(0.0, uv.x));
+		m *= step(wall, -0.5);
+	} else if (field < 4.5) {
+		// A dirt arena: churned up, darker where it's been ridden most.
+		col *= 0.8 + 0.3 * blotches(p * 0.07) + 0.12 * blotches(p * 0.6 + 2.7);
+	} else if (field < 5.5) {
+		// An ice rink: the rink glossy, red and blue lines and circles.
+		vec2 rink = h - 4.0;
+		float corner = rink.y * 0.3;
+		float d = box_edge(q, rink - corner) - corner;
+		float on = step(d, 0.0);
+		rough = mix(rough, 0.25, on);
+		spec = mix(spec, 0.5, on);
+		col *= mix(1.0, 1.08, on);
+		vec3 red = pow(vec3(0.77, 0.16, 0.11), vec3(2.2));
+		vec3 blue = pow(vec3(0.05, 0.41, 0.67), vec3(2.2));
+		col = mix(col, red, line(q.x, 2.0, aa) * on);
+		col = mix(col, blue, line(abs(q.x) - rink.x * 0.29, 2.0, aa) * on);
+		col = mix(col, red, line(abs(q.x) - rink.x * 0.89, 0.8, aa) * on);
+		col = mix(col, blue, line(length(q) - rink.y * 0.18, 0.9, aa));
+		vec2 dot_at = vec2(rink.x * 0.69, rink.y * 0.5);
+		vec2 face = abs(q) - dot_at;
+		col = mix(col, red, max(line(length(face) - rink.y * 0.18, 0.9, aa), 1.0 - smoothstep(1.2, 1.2 + aa, length(face))) * on);
+		float crease = step(length(vec2(abs(q.x) - rink.x * 0.89, q.y)), rink.y * 0.08) * step(abs(q.x), rink.x * 0.89);
+		col = mix(col, mix(col, blue, 0.5), crease);
+		col = mix(col, red, line(d, 1.0, aa));
+	} else {
+		// Athletics: a red running track round the edge, eight lanes, and a
+		// finish line across one straight, with mown grass inside.
+		vec2 outer = h - 3.0;
+		float wide = clamp(outer.y * 0.12, 10.0, 18.0);
+		float d = oval_edge(q, outer);
+		float lane = wide / 8.0;
+		float track = step(-wide, d) * step(d, 0.0);
+		vec3 red = pow(vec3(0.7, 0.3, 0.22), vec3(2.2));
+		col *= mix(1.0, mix(1.08, 0.9, mod(floor(q.x / 8.0), 2.0)), step(d, -wide));
+		col = mix(col, red * (0.94 + 0.12 * blotches(p * 0.9)), track);
+		m = line(mod(d + 0.5 * lane, lane) - 0.5 * lane, 0.25, aa) * step(-wide - 0.2, d) * step(d, 0.2);
+		m = max(m, line(q.x - (outer.x - outer.y) * 0.8, 0.6, aa) * track * step(0.0, q.y));
+	}
+	return mix(col, white, m * 0.92);
+}
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Slopes shaded as if lit from the north-west, so hills read from above:
@@ -269,13 +402,16 @@ void fragment() {
 		vec3 green = pow(patch_colour.rgb, vec3(2.2)) * (0.92 + 0.16 * blotches(p * 0.6 + 4.1));
 		col = mix(col, green, grass);
 	}
+	float rough = 0.9;
+	float spec = 0.2;
+	if (field > 0.5) {
+		col = field_look(world.xz, col, rough, spec);
+	}
 	col *= shade;
 	col = studs(world.xz, col);
 	float s = max(seam(world.x, 8.0, 0.025), seam(world.z, 8.0, 0.025));
 	col *= 1.0 - 0.3 * s;
 	col *= mix(1.0, 0.85, wet);
-	float rough = 0.9;
-	float spec = 0.2;
 	if (mud_floor > 0.5) {
 		float w;
 		col = mud(world.xz, col, w);
@@ -304,6 +440,7 @@ void fragment() {
 ##   6 a lamp, which shines when it's dark
 ##   7 a puddle on the road, shallow shiny water with the sky in it
 ##   8 a snow drift, soft and matt, never snowed over so its shading shows
+##   11 a stadium's crowd, a brick figure in each seat
 const BLOCK := """
 shader_type spatial;
 varying vec3 world;
@@ -426,6 +563,38 @@ void fragment() {
 		float flicker = 0.8 + 0.2 * sin(TIME * 2.0 + pattern_position.x * 0.4 + pattern_position.z * 0.3);
 		EMISSION = col * 1.6 * flicker;
 		rough = 0.9;
+	} else if (pattern > 10.5) {
+		// A stadium's crowd: a brick figure in each seat 0.8 m across and
+		// 0.8 m up, one row of seats each (see Scenery.ROW_RISE), in shirts
+		// of all colours, with the seat colour showing where one's empty.
+		// From above it's their heads and shoulders. Far off it fades to
+		// their average so it doesn't shimmer.
+		vec2 spot = (top ? pattern_position.xz : vec2(across, pattern_position.y)) / 0.8;
+		vec2 cell = floor(spot);
+		vec2 f = fract(spot);
+		float pick = hash(cell);
+		vec3 shirts[6] = vec3[6](vec3(0.77, 0.16, 0.11), vec3(0.05, 0.41, 0.67), vec3(0.95, 0.8, 0.22),
+			vec3(0.95, 0.95, 0.95), vec3(0.29, 0.62, 0.29), vec3(0.85, 0.52, 0.25));
+		vec3 shirt = pow(shirts[int(hash(cell + 3.1) * 5.99)], vec3(2.2));
+		vec3 skin = pow(vec3(0.95, 0.8, 0.22), vec3(2.2));
+		float body;
+		float head;
+		if (top) {
+			vec2 c = f - 0.5;
+			body = step(abs(c.x), 0.32) * step(abs(c.y), 0.22);
+			head = step(length(c), 0.16);
+		} else {
+			float v = f.y - 0.03 * sin(TIME * 3.0 + pick * 40.0);
+			body = step(0.15, f.x) * step(f.x, 0.85) * step(0.04, v) * step(v, 0.55);
+			head = step(0.33, f.x) * step(f.x, 0.67) * step(0.6, v) * step(v, 0.88);
+		}
+		float sat = step(0.12, pick);
+		vec3 near = mix(col * 0.8, shirt, body * sat);
+		near = mix(near, skin, head * sat);
+		vec3 average = mix(col * 0.8, pow(vec3(0.62, 0.5, 0.38), vec3(2.2)), 0.6);
+		float crisp = clamp(1.0 - length(fwidth(spot)) * 1.2, 0.0, 1.0);
+		col = mix(average, near, crisp);
+		rough = 0.7;
 	} else if (pattern > 9.5) {
 		// A river: ripples running downstream at UV2.x metres a second, UV.x
 		// along it and UV.y across, and white water where UV2.y says rapids.
