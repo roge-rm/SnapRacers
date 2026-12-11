@@ -16,7 +16,9 @@ extends RefCounted
 ## "level": y}, {"kind": "river", "type": "lava", "points": [[x, z, w], ...]}].
 ## Old painted water or lava on a course with no ground map becomes one lake
 ## of each type that keeps the squares as "cells", runs of [z, x0, count]
-## (see PaintedAreas), and is built like painted ground.
+## (see PaintedAreas), and is built like painted ground. With a map each pool
+## becomes a lake that keeps its squares as "pool", the same runs, and only
+## fills inside them.
 ##
 ## settle() works it all out on a grid of Terrain.CELL points, the terrain's
 ## own when there is one. Lookups read that grid, a few points per call.
@@ -91,6 +93,10 @@ var lift := PackedFloat32Array()
 var _steps_left := MOST_STEPS
 ## The type of the body the last level_at() found, "" for none.
 var kind := ""
+## Where a point of the race layout is on the course as made (see
+## TrackPath.laid_out()), for the squares of lakes from old pools. Unset when
+## the layout isn't mirrored.
+var _layout := Callable()
 
 
 func is_empty() -> bool:
@@ -106,7 +112,9 @@ func has_real() -> bool:
 
 
 func duplicate_waters() -> Waters:
-	return from_dict(to_dict())
+	var copy := from_dict(to_dict())
+	copy._layout = _layout
+	return copy
 
 
 static func make_lake(type: String, at: Vector2, level: float) -> Dictionary:
@@ -128,6 +136,8 @@ func to_dict() -> Array:
 			entry.level = snappedf(body.level, 0.01)
 			if body.has("cells"):
 				entry.cells = _runs(body.cells)
+			if body.has("pool"):
+				entry.pool = _runs(body.pool)
 		else:
 			var points := []
 			for p: Vector3 in body.points:
@@ -158,6 +168,11 @@ static func from_dict(data: Variant, grow := 1.0) -> Waters:
 				if cells.is_empty():
 					continue
 				body.cells = cells
+			if entry.has("pool"):
+				var pool := _cells(entry.pool, grow)
+				if pool.is_empty():
+					continue
+				body.pool = pool
 			waters.bodies.append(body)
 		else:
 			if not entry.get("points") is Array or entry.points.size() < 2 or entry.points.size() > MOST_POINTS:
@@ -191,10 +206,12 @@ static func valid(data: Variant) -> bool:
 		if entry.kind == "lake":
 			if _pair(entry.get("at")) == null or not _number(entry.get("level")) or absf(float(entry.level)) > HIGHEST:
 				return false
-			if entry.has("cells"):
-				if not entry.cells is Array:
+			for key in ["cells", "pool"]:
+				if not entry.has(key):
+					continue
+				if not entry[key] is Array:
 					return false
-				for run in entry.cells:
+				for run in entry[key]:
 					if not run is Array or run.size() != 3 or not _number(run[0]) or not _number(run[1]) or not _number(run[2]):
 						return false
 					if absf(float(run[0])) > PaintedAreas.MOST_SPAN or absf(float(run[1])) > PaintedAreas.MOST_SPAN or float(run[2]) < 1.0 or float(run[2]) > PaintedAreas.MOST_SPAN:
@@ -278,6 +295,7 @@ func flip_all(flip: Callable) -> void:
 				var to: Vector2 = flip.call(p.x, p.y)
 				points.append(Vector3(to.x, to.y, p.z))
 			body.points = points
+	_layout = flip
 	settled = false
 
 
@@ -354,6 +372,9 @@ static func from_paint(paint: PaintedAreas, map: GroundMap, ground: Callable, ro
 				own.squares[square] = type
 				paint.squares.erase(square)
 			_dig(map, own, level, keep)
+			var squares := {}
+			for square in group:
+				squares[square] = true
 			var seed := group[0]
 			var lowest := INF
 			for square in group:
@@ -362,7 +383,9 @@ static func from_paint(paint: PaintedAreas, map: GroundMap, ground: Callable, ro
 				if h < lowest:
 					lowest = h
 					seed = square
-			waters.bodies.append(make_lake(type, PaintedAreas.middle_of(seed), level))
+			var lake := make_lake(type, PaintedAreas.middle_of(seed), level)
+			lake.pool = squares
+			waters.bodies.append(lake)
 	if map != null:
 		map.changed()
 	return waters
@@ -574,12 +597,19 @@ func _clear_lake(b: int) -> void:
 
 
 ## Fills the lake from its seed up to `level`, kept under any road on the
-## ground it would reach. Returns the level it settles at.
+## ground it would reach. A lake from an old pool stops at the edge of its
+## squares as at a wall, since the road's verges can bring the ground round
+## it down under its level. Returns the level it settles at.
 func _flood(b: int, level: float) -> float:
 	var seed := _index(bodies[b].at)
 	if seed < 0:
 		return level
 	var lifted := not lift.is_empty()
+	var pool: PaintedAreas = null
+	if bodies[b].has("pool"):
+		pool = PaintedAreas.new()
+		for square: Vector2i in bodies[b].pool:
+			pool.squares[square] = bodies[b].type
 	for attempt in 4:
 		var reached := PackedInt32Array()
 		var lowest_road := INF
@@ -602,7 +632,7 @@ func _flood(b: int, level: float) -> float:
 					if seen.has(j) or ground >= level:
 						continue
 					seen[j] = true
-					if blocked[j] == 2:
+					if blocked[j] == 2 or pool != null and not _in_pool(pool, nx, nz):
 						continue
 					if blocked[j] == 1:
 						lowest_road = minf(lowest_road, ground)
@@ -616,6 +646,15 @@ func _flood(b: int, level: float) -> float:
 			tops[i] = level
 		return level
 	return level
+
+
+## Whether grid point (x, z) is inside an old pool's squares: where its
+## field is over PaintedAreas.EDGE, as far as from_paint() dug.
+func _in_pool(pool: PaintedAreas, x: int, z: int) -> bool:
+	var at := origin + Vector2(x, z) * CELL
+	if _layout.is_valid():
+		at = _layout.call(at.x, at.y)
+	return pool.deep_field_at(at.x, at.y) > PaintedAreas.EDGE
 
 
 ## A river's line every STEP metres, smooth through its points, with its
