@@ -290,6 +290,22 @@ func deep_field_at(x: float, z: float) -> float:
 	return sum
 
 
+## The field of the squares of any of `types` together, from 0 to 1, blurred
+## over a box `blur` metres across.
+func field_of(x: float, z: float, types: Array, blur: float) -> float:
+	if squares.is_empty():
+		return 0.0
+	var sum := 0.0
+	var half := blur * 0.5
+	for cz in range(floori((z - half) / CELL), floori((z + half) / CELL) + 1):
+		var oz := minf(z + half, (cz + 1) * CELL) - maxf(z - half, cz * CELL)
+		for cx in range(floori((x - half) / CELL), floori((x + half) / CELL) + 1):
+			if squares.get(Vector2i(cx, cz), "") in types:
+				var ox := minf(x + half, (cx + 1) * CELL) - maxf(x - half, cx * CELL)
+				sum += ox * oz / (blur * blur)
+	return sum
+
+
 ## Whether any square sinks or burns.
 func has_deep() -> bool:
 	for type: String in squares.values():

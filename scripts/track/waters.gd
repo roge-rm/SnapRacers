@@ -62,6 +62,12 @@ const DIG_BANK := 48.0
 const SHALLOW := 0.3
 ## How far past the kerbs of road on the ground an old pool's bank isn't dug.
 const ROAD_KEEP := 4.0
+## Painted ground that makes an island where it's in water, how high an
+## island stands over the water, and how wide the shelf round it is, which
+## comes up under the water to just below the surface at the paint's edge.
+const ISLAND_PAINT := ["grass", "sand", "mud", "gravel"]
+const ISLAND_TOP := 0.7
+const ISLAND_SHELF := 12.0
 
 ## Each lake or river as read from the course file, with "at" a Vector2 and
 ## "points" a PackedVector3Array of (x, z, width).
@@ -97,6 +103,9 @@ var kind := ""
 ## TrackPath.laid_out()), for the squares of lakes from old pools. Unset when
 ## the layout isn't mirrored.
 var _layout := Callable()
+## The painted ground that raises islands in the water (see ISLAND_PAINT and
+## use_land()).
+var land := PaintedAreas.new()
 
 
 func is_empty() -> bool:
@@ -114,7 +123,16 @@ func has_real() -> bool:
 func duplicate_waters() -> Waters:
 	var copy := from_dict(to_dict())
 	copy._layout = _layout
+	copy.land = land
 	return copy
+
+
+## Takes the land squares of the track's paint, for islands. Settle after.
+func use_land(track: TrackPath) -> void:
+	land = PaintedAreas.new()
+	for square: Vector2i in track.paint.squares:
+		if track.paint.squares[square] in ISLAND_PAINT:
+			land.squares[square] = track.paint.squares[square]
 
 
 static func make_lake(type: String, at: Vector2, level: float) -> Dictionary:
@@ -474,6 +492,7 @@ func settle_on(track: TrackPath) -> void:
 
 ## The same on the ground `ground` gives, (x, z) -> height.
 func settle_with(track: TrackPath, ground_of: Callable) -> void:
+	use_land(track)
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for p in track.points:
@@ -577,6 +596,7 @@ func resettle() -> void:
 		if bodies[b].kind == "lake" and not bodies[b].has("cells"):
 			_clear_lake(b)
 			levels[b] = _flood(b, bodies[b].level)
+	_raise_islands()
 
 
 ## Fills one lake again at its level on the ground as it is, leaving the rest
@@ -588,6 +608,7 @@ func reflood(b: int) -> void:
 		return
 	_clear_lake(b)
 	levels[b] = _flood(b, bodies[b].level)
+	_raise_islands()
 
 
 func _clear_lake(b: int) -> void:
@@ -646,6 +667,60 @@ func _flood(b: int, level: float) -> float:
 			tops[i] = level
 		return level
 	return level
+
+
+## Raises the ground where land is painted in water: ISLAND_TOP over the
+## water inside the paint, down to just under it at the paint's edge, and on
+## down over the shelf round it. Points it lifts out of the water are dry.
+## Only water makes islands, not lava.
+func _raise_islands() -> void:
+	if land.is_empty() or cols < 2:
+		return
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for square: Vector2i in land.squares:
+		lo = lo.min(Vector2(square) * PaintedAreas.CELL)
+		hi = hi.max(Vector2(square + Vector2i.ONE) * PaintedAreas.CELL)
+	var reach := ISLAND_SHELF * 0.5
+	var x0 := maxi(0, floori((lo.x - reach - origin.x) / CELL))
+	var x1 := mini(cols - 1, ceili((hi.x + reach - origin.x) / CELL))
+	var z0 := maxi(0, floori((lo.y - reach - origin.y) / CELL))
+	var z1 := mini(rows - 1, ceili((hi.y + reach - origin.y) / CELL))
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var i := z * cols + x
+			if wet[i] == 0 or bodies[wet[i] - 1].type != "water":
+				continue
+			var spot := origin + Vector2(x, z) * CELL
+			var wide := land.field_of(spot.x, spot.y, ISLAND_PAINT, ISLAND_SHELF)
+			if wide <= 0.0:
+				continue
+			var near := land.field_of(spot.x, spot.y, ISLAND_PAINT, PaintedAreas.BLUR)
+			var top := tops[i]
+			var h := top - 1.6 + 1.4 * smoothstep(0.0, 0.5, wide) + (ISLAND_TOP + 0.2) * smoothstep(PaintedAreas.EDGE, 0.75, near)
+			heights[i] = maxf(heights[i], h)
+			if heights[i] >= top:
+				wet[i] = 0
+
+
+## How much the islands raised the ground at (x, z), between the grid's
+## points, 0 off the grid.
+func raised_at(x: float, z: float) -> float:
+	if not settled or cols < 2 or land.is_empty():
+		return 0.0
+	var fx := (x - origin.x) / CELL
+	var fz := (z - origin.y) / CELL
+	if fx < 0.0 or fz < 0.0 or fx >= cols - 1 or fz >= rows - 1:
+		return 0.0
+	var ix := int(fx)
+	var iz := int(fz)
+	var ax := fx - ix
+	var az := fz - iz
+	var i := iz * cols + ix
+	var up := PackedFloat32Array()
+	for j in [i, i + 1, i + cols, i + cols + 1]:
+		up.append(maxf(heights[j] - base[j], 0.0))
+	return lerpf(lerpf(up[0], up[1], ax), lerpf(up[2], up[3], ax), az)
 
 
 ## Whether grid point (x, z) is inside an old pool's squares: where its

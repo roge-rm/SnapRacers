@@ -230,6 +230,7 @@ func _work_out_heights() -> void:
 	# Rivers carve their channels and lakes fill their hollows on the ground
 	# as built (see Waters).
 	if track.waters.has_real():
+		track.waters.use_land(track)
 		heights = track.waters.settle(origin, cols, rows, heights, Waters.blocked_grid(track, origin, cols, rows), eased_by)
 	_basins(gap, edge)
 
