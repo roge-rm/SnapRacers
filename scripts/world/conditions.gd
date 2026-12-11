@@ -48,6 +48,7 @@ const CLIMATE_OF := {
 	"space": "space",
 	"moon_base": "lunar", "moon_leap": "lunar", "moon_rim": "lunar",
 	"hall_red": "indoor", "hall_green": "indoor", "hall_blue": "indoor", "hall_neon": "indoor",
+	"stadium_arena": "indoor", "stadium_ice": "indoor",
 }
 
 ## Themes (or climates) always raced at one time of day, whatever the player

@@ -159,6 +159,8 @@ const THEME_NAMES := {
 	"gran_canaria": "Beach", "sardinia": "Rocky coast", "malta": "Harbour", "phillip_island": "Penguin coast",
 	"island": "Island", "kent_downs": "Kent downs", "brittany": "Brittany", "varmland": "Swedish pines", "trondelag": "Norway",
 	"hall_red": "Red hall", "hall_green": "Green hall", "hall_blue": "Blue hall", "hall_neon": "Neon hall",
+	"stadium_football": "Football stadium", "stadium_speedway": "Speedway", "stadium_baseball": "Ballpark",
+	"stadium_arena": "Dirt arena", "stadium_ice": "Ice arena", "stadium_athletics": "Athletics stadium",
 	"park_wonder": "Theme park", "park_lake": "Lakeside park", "park_carolina": "Pine park", "park_desert": "Desert park",
 	"alps_meadow": "Alpine meadow", "alps_snow": "Ski resort", "alps_lake": "Alpine lake", "alps_pass": "Mountain pass",
 	"canyon_cactus": "Cactus desert", "canyon_ranch": "Desert ranch", "canyon_mesa": "Canyon rim", "canyon_mine": "Gold mine",

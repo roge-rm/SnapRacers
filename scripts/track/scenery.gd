@@ -54,6 +54,22 @@ const BARRIER_STEP := 4.0
 const INDOOR_RUNOFF := 3.0
 const HALL_MARGIN := 40.0
 const HALL_HEIGHT := 12.0
+## A stadium's stands: STAND_ROWS rows of seats, each ROW_DEPTH deep and
+## ROW_RISE higher than the one in front, which is one brick figure high in
+## the crowd's pattern (see CROWD in BrickShaders.BLOCK), behind a wall
+## STAND_FRONT high, built in pieces about STAND_PIECE long. Indoors the roof
+## beams are STADIUM_BEAMS apart. The field is drawn FIELD_GAP inside the
+## stands. All in metres.
+const STAND_ROWS := 16
+const ROW_DEPTH := 1.2
+const ROW_RISE := 0.8
+const STAND_FRONT := 1.6
+const STAND_PIECE := 40.0
+const STADIUM_BEAMS := 24.0
+const FIELD_GAP := 2.0
+## Each stadium's field, as the shader numbers them (see "field" in
+## BrickShaders.BASEPLATE).
+const FIELDS := {"football": 1, "speedway": 2, "baseball": 3, "arena": 4, "ice": 5, "athletics": 6}
 ## Split islands at least this wide, in metres, get a few trees or such.
 const ISLAND_PROPS := 20.0
 ## Up in the sky, how many islands go around the road at most, and clouds
@@ -173,6 +189,12 @@ const PAINT_GRAIN := {
 ## "grass" on an island draws patches of grass in that colour over the
 ## ground, more of them further in from the shore (see grass_patches()).
 ## It's only a look too.
+## "stadium" puts stands all round the course where a hall's walls go, with the
+## crowd, a roof edge, floodlights and big screens (see _build_stadium()),
+## and that sport's field drawn on the ground (see field_lines()): football,
+## speedway, baseball, arena, ice or athletics. "seats" is the colour of the
+## seats and "stand_front" the wall along the front of the stands, the wall
+## colour if it's left out. An indoor stadium is roofed like the hall.
 const THEMES := {
 	"orchard": {
 		"ground": "#4b9f4a", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#c4281c",
@@ -685,6 +707,50 @@ const THEMES := {
 		"filler_reach": 56.0, "filler_max": 460, "fair_lamps": true, "lamp_every": 20.0, "bulbs": true, "coaster": true,
 		"undergrowth": {"bush": 1}, "undergrowth_max": 120,
 	},
+	"stadium_football": {
+		"ground": "#3f9a3e", "curbs": ["#f2f3f2", "#0d69ab"], "wall": "#0d69ab",
+		"sky": ["#4f86cc", "#e6eef4"], "stadium": "football", "seats": "#0d69ab",
+		"landmarks": ["scoreboard", "camera_tower"],
+		"fillers": {"flag": 2, "billboard": 2, "camera_tower": 1, "fans": 1},
+		"filler_reach": 24.0, "filler_max": 40,
+	},
+	"stadium_speedway": {
+		"ground": "#a3a49f", "floor": "concrete", "curbs": ["#f2cd37", "#1b2a34"], "wall": "#f2cd37",
+		"sky": ["#5a8ccc", "#ece6da"], "stadium": "speedway", "seats": "#c4281c", "stand_front": "#f2f3f2",
+		"landmarks": ["pit_building", "scoreboard", "camera_tower"],
+		"fillers": {"tire_stack": 3, "marshal_post": 2, "flag": 2, "billboard": 1},
+		"filler_reach": 24.0, "filler_max": 50,
+	},
+	"stadium_baseball": {
+		"ground": "#4a9a40", "curbs": ["#c4281c", "#f2f3f2"], "wall": "#c4281c",
+		"sky": ["#4f8ad0", "#eef0ea"], "stadium": "baseball", "seats": "#0d69ab", "stand_front": "#237841",
+		"landmarks": ["scoreboard", "camera_tower"],
+		"fillers": {"flag": 2, "billboard": 2, "fans": 1},
+		"filler_reach": 24.0, "filler_max": 40,
+	},
+	"stadium_arena": {
+		"indoor": true, "backdrop": "#141210", "floor": "dirt", "hall": "#4a4650", "lights": "#fff1d0",
+		"ground": "#74553a", "curbs": ["#da8540", "#1b2a34"], "wall": "#da8540",
+		"stadium": "arena", "seats": "#1b2a34", "stand_front": "#1b2a34", "jump_hay": true,
+		"landmarks": ["scoreboard", "camera_tower"],
+		"fillers": {"hay": 4, "tire_pile": 2, "flag": 2},
+		"filler_reach": 24.0, "filler_max": 60,
+	},
+	"stadium_ice": {
+		"indoor": true, "backdrop": "#0e141c", "floor": "ice", "hall": "#dfe6ee", "lights": "#eef6ff",
+		"ground": "#bcd8e8", "curbs": ["#c4281c", "#f2f3f2"], "wall": "#0d69ab",
+		"stadium": "ice", "seats": "#c4281c", "stand_front": "#f2f3f2",
+		"landmarks": ["scoreboard"],
+		"fillers": {"flag": 1, "billboard": 1, "barrier_stack": 2},
+		"filler_reach": 24.0, "filler_max": 30,
+	},
+	"stadium_athletics": {
+		"ground": "#4b9f4a", "curbs": ["#f2f3f2", "#c4281c"], "wall": "#c4281c",
+		"sky": ["#5590d2", "#eaeef0"], "stadium": "athletics", "seats": "#da8540",
+		"landmarks": ["podium", "scoreboard"],
+		"fillers": {"flag": 3, "billboard": 1, "camera_tower": 1},
+		"filler_reach": 24.0, "filler_max": 40,
+	},
 }
 
 ## More props each theme offers in the track editor's "This theme" tab. The
@@ -716,6 +782,9 @@ const THEME_EXTRAS := {
 	"park_carolina": ["hot_dog_stand"], "fair_rides": ["swing_ride", "hot_dog_stand", "balloon_seller"], "fair_coaster": ["swing_ride", "balloon_seller"],
 	"hall_red": ["scoreboard", "podium", "camera_tower"], "hall_green": ["scoreboard", "podium", "camera_tower"],
 	"hall_blue": ["scoreboard", "podium", "camera_tower"], "hall_neon": ["scoreboard", "podium", "camera_tower"],
+	"stadium_football": ["grandstand", "podium", "start_lights"], "stadium_speedway": ["grandstand", "start_lights", "podium"],
+	"stadium_baseball": ["grandstand", "podium"], "stadium_arena": ["grandstand", "start_lights", "podium", "tire_stack"],
+	"stadium_ice": ["grandstand", "podium", "camera_tower"], "stadium_athletics": ["grandstand", "start_lights", "camera_tower"],
 }
 
 var track: TrackPath
@@ -801,7 +870,7 @@ func _ready() -> void:
 	_map_distances()
 	_hash_track()
 	var indoor: bool = theme.get("indoor", false)
-	if indoor:
+	if indoor or theme.has("stadium"):
 		_hall = _hall_floor()
 	if theme.get("sea", false):
 		_plan_sea()
@@ -874,7 +943,9 @@ func _dress(indoor: bool) -> void:
 		_undergrowth()
 		if _floating:
 			_sky_islands()
-		if indoor:
+		if theme.has("stadium"):
+			_build_stadium()
+		elif indoor:
 			_build_hall()
 		if theme.get("peaks", false):
 			_far_peaks()
@@ -1362,10 +1433,15 @@ func _barrier_lines() -> void:
 			last = spot
 
 
-## The hall's floor: the course from above with room all round it.
+## The hall's floor: the course from above with room all round it. A
+## stadium's stands go round the same.
 func _hall_floor() -> Rect2:
-	var box := Rect2(Vector2(track.points[0].x, track.points[0].z), Vector2.ZERO)
-	for p in track.points:
+	return hall_floor(track)
+
+
+static func hall_floor(path: TrackPath) -> Rect2:
+	var box := Rect2(Vector2(path.points[0].x, path.points[0].z), Vector2.ZERO)
+	for p in path.points:
 		box = box.expand(Vector2(p.x, p.z))
 	return box.grow(HALL_MARGIN)
 
@@ -2484,6 +2560,257 @@ func _build_hall() -> void:
 		along += BEAM_EVERY
 
 
+## Stands all round a stadium theme's course, where a hall's walls would be:
+## rows of seats full of crowd rising away from the field behind a wall of
+## boards, and a back wall. Outdoors a roof covers the back rows with a
+## coloured edge and lights under it, and floodlight towers stand at the
+## corners. Indoors the back walls go up to roof beams across the whole
+## stadium with lights under them, like the hall, and a screen hangs in the
+## middle. Big screens look down from both ends. Each side runs on past the
+## corners, so the sides overlap there and the rows meet in a square corner.
+## Nothing here is solid or breaks, like the hall.
+func _build_stadium() -> void:
+	var r := _hall
+	var middle := r.get_center()
+	var indoor: bool = theme.get("indoor", false)
+	var seats := Color(theme.get("seats", "#8a8a8a"))
+	var front := Color(theme.get("stand_front", theme.wall))
+	var back_wall := Color(theme.get("hall", "#d8d6d0"))
+	var depth := STAND_ROWS * ROW_DEPTH + 1.6
+	var top := STAND_FRONT + STAND_ROWS * ROW_RISE
+	var roof := top + 4.5 if not indoor else top + 8.0
+	var long_x := r.size.x >= r.size.y
+	# Each side: the middle of its edge by the field, the way along it, the
+	# way out from the field and how long the edge is.
+	var sides := [
+		[Vector2(middle.x, r.position.y), Vector2.RIGHT, Vector2.UP, r.size.x],
+		[Vector2(middle.x, r.end.y), Vector2.RIGHT, Vector2.DOWN, r.size.x],
+		[Vector2(r.position.x, middle.y), Vector2.DOWN, Vector2.LEFT, r.size.y],
+		[Vector2(r.end.x, middle.y), Vector2.DOWN, Vector2.RIGHT, r.size.y],
+	]
+	var highest := -INF
+	for side in sides:
+		var edge: Vector2 = side[0]
+		var along: Vector2 = side[1]
+		var out: Vector2 = side[2]
+		var length: float = side[3] + depth * 2.0
+		# The stand sits on the ground along its front on average, on a whole
+		# number of rows so the crowd's pattern lines up with them, and reaches
+		# down to the lowest ground under it.
+		var low := INF
+		var front_sum := 0.0
+		var front_count := 0
+		var a := -length * 0.5
+		while a <= length * 0.5:
+			for o in [0.0, depth * 0.5, depth]:
+				var spot: Vector2 = edge + along * a + out * o
+				var y: float = ground.call(spot.x, spot.y)
+				low = minf(low, y)
+				if o == 0.0:
+					front_sum += y
+					front_count += 1
+			a += 8.0
+		var base := roundf(front_sum / front_count / ROW_RISE) * ROW_RISE
+		highest = maxf(highest, base)
+		var pieces := maxi(1, ceili(length / STAND_PIECE))
+		var piece := length / pieces
+		for n in pieces:
+			var centre: Vector2 = edge + along * (-length * 0.5 + piece * (n + 0.5))
+			_stand_piece(centre, along, out, piece, base, low - 1.0, depth, roof, seats, front, back_wall, indoor)
+		# A big screen over the middle of each end.
+		var end := (absf(along.x) > 0.5) != long_x
+		if end:
+			_big_screen(edge, along, out, base, depth, roof, indoor, minf(26.0, side[3] * 0.3))
+	if indoor:
+		_stadium_roof(r.grow(depth), highest + roof, middle, long_x)
+	else:
+		for cx in [-1.0, 1.0]:
+			for cz in [-1.0, 1.0]:
+				var corner := middle + Vector2(cx * (r.size.x * 0.5 + depth + 5.0), cz * (r.size.y * 0.5 + depth + 5.0))
+				_floodlight(Vector3(corner.x, ground.call(corner.x, corner.y), corner.y), highest + roof + 20.0, middle)
+	_field_props()
+
+
+## One piece of a stand, `length` along `along`, its front edge's middle at
+## `centre` and its rows going up away from the field along `out`, from
+## `base` and down to `under`.
+func _stand_piece(centre: Vector2, along: Vector2, out: Vector2, length: float, base: float, under: float, depth: float, roof: float, seats: Color, front: Color, back_wall: Color, indoor: bool) -> void:
+	var walk := base + STAND_FRONT
+	# The wall along the front, with boards along its field side.
+	_stand_box(centre, along, out, 0.3, under, walk + 1.0, length, 0.6, front, SceneryKit.SMOOTH)
+	_stand_box(centre, along, out, 1.1, under, walk, length, 1.0, Props.LIGHT_GREY, SceneryKit.BRICK)
+	var boards := [Color(theme.wall), Props.WHITE, Props.YELLOW, Props.BLUE, Props.RED]
+	var count := maxi(1, int(length / 8.0))
+	for k in count:
+		var a := -length * 0.5 + (k + 0.5) * length / count
+		var spot := centre + along * a
+		var board: Color = boards[(k + int(absf(spot.x + spot.y) / 8.0)) % boards.size()]
+		_stand_box(spot, along, out, -0.05, walk - 0.2, walk + 0.8, length / count - 0.4, 0.1, board, SceneryKit.SMOOTH)
+	# The rows of seats, the crowd on them.
+	for k in STAND_ROWS:
+		var o := 1.6 + (k + 0.5) * ROW_DEPTH
+		_stand_box(centre, along, out, o, under, walk + (k + 1) * ROW_RISE, length, ROW_DEPTH, seats, SceneryKit.CROWD)
+	_stand_box(centre, along, out, depth + 0.4, under, base + roof, length, 0.8, back_wall, SceneryKit.BRICK)
+	if indoor:
+		return
+	# A roof over the back rows, with a coloured edge and lights under it.
+	var lip := depth * 0.45
+	_stand_box(centre, along, out, (lip + depth + 0.8) * 0.5, base + roof, base + roof + 0.5, length, depth + 0.8 - lip, Props.WHITE, SceneryKit.SMOOTH)
+	_stand_box(centre, along, out, lip, base + roof - 0.9, base + roof + 0.7, length, 0.4, Color(theme.wall), SceneryKit.SMOOTH)
+	_stand_box(centre, along, out, lip + 0.4, base + roof - 1.2, base + roof - 0.9, length - 2.0, 0.4, Color("#fff4d6"), SceneryKit.GLOW)
+	# Speedway stands have a tall catch fence in front.
+	if theme.get("stadium", "") == "speedway":
+		var a := -length * 0.5
+		while a < length * 0.5:
+			_stand_box(centre + along * a, along, out, -0.3, under, walk + 6.0, 0.15, 0.15, Props.DARK_GREY, SceneryKit.SMOOTH)
+			a += 5.0
+		for k in 5:
+			_stand_box(centre, along, out, -0.3, walk + 1.5 + k * 1.1, walk + 1.55 + k * 1.1, length, 0.05, Props.LIGHT_GREY, SceneryKit.SMOOTH)
+
+
+## A box along a stand: `o` out from the field's edge, from `low` up to
+## `high`, `length` along it and `thick` across.
+func _stand_box(centre: Vector2, along: Vector2, out: Vector2, o: float, low: float, high: float, length: float, thick: float, colour: Color, surface: int) -> void:
+	var spot := centre + out * o
+	var size := Vector3(length, high - low, thick) if absf(along.x) > 0.5 else Vector3(thick, high - low, length)
+	_kit.box(Vector3(spot.x, low, spot.y), size, colour, surface, false)
+
+
+## A big screen showing the race order, up over the middle of one end of the
+## stadium and facing the field.
+func _big_screen(edge: Vector2, along: Vector2, out: Vector2, base: float, depth: float, roof: float, indoor: bool, wide: float) -> void:
+	# Indoors it's on the back wall, between the top row and the beams.
+	var top := STAND_FRONT + STAND_ROWS * ROW_RISE
+	var high := wide * 0.42 if not indoor else minf(wide * 0.42, roof - top - 3.0)
+	var bottom := base + (roof + 0.6 if not indoor else top + 1.0)
+	var o := depth * 0.7 if not indoor else depth - 0.2
+	_stand_box(edge, along, out, o, bottom, bottom + high, wide, 1.0, Props.DARK_GREY, SceneryKit.SMOOTH)
+	_stand_box(edge, along, out, o - 0.55, bottom + 0.5, bottom + high - 0.5, wide - 1.0, 0.1, Props.BLACK, SceneryKit.SMOOTH)
+	if not indoor:
+		for a in [-wide * 0.3, wide * 0.3]:
+			_stand_box(edge + along * a, along, out, o, base + roof, bottom, 0.8, 0.8, Props.DARK_GREY, SceneryKit.SMOOTH)
+	var places := [Props.YELLOW, Props.LIGHT_GREY, Props.ORANGE, Props.WHITE, Props.WHITE]
+	var row := (high - 1.6) / places.size()
+	for k in places.size():
+		var y := bottom + high - 0.8 - (k + 1) * row
+		var name := wide * (0.3 + 0.15 * float((k * 7 + 3) % 5) / 4.0)
+		_stand_box(edge + along * (-wide * 0.5 + 1.4), along, out, o - 0.62, y + row * 0.2, y + row * 0.8, row * 0.6, 0.05, places[k], SceneryKit.GLOW)
+		_stand_box(edge + along * (-wide * 0.5 + 2.4 + name * 0.5), along, out, o - 0.62, y + row * 0.35, y + row * 0.65, name, 0.05, Props.WHITE, SceneryKit.GLOW)
+		_stand_box(edge + along * (wide * 0.5 - 2.5), along, out, o - 0.62, y + row * 0.35, y + row * 0.65, 3.0, 0.05, Props.YELLOW, SceneryKit.GLOW)
+	_stand_box(edge, along, out, o - 0.6, bottom + high - 0.45, bottom + high + 0.6, wide, 0.2, Color(theme.wall), SceneryKit.SMOOTH)
+
+
+## A floodlight tower outside a corner of an open stadium, its bank of lamps
+## tilted down at the field.
+func _floodlight(foot: Vector3, top: float, middle: Vector2) -> void:
+	_kit.box(foot + Vector3.DOWN, Vector3(3.0, 2.0, 3.0), Props.CONCRETE, SceneryKit.BRICK, false)
+	_kit.box(foot + Vector3.UP, Vector3(1.2, top - foot.y - 1.0, 1.2), Props.LIGHT_GREY, SceneryKit.SMOOTH, false)
+	var to := Vector3(middle.x - foot.x, 0.0, middle.y - foot.z).normalized()
+	var face := Basis.looking_at(to, Vector3.UP) * Basis(Vector3.RIGHT, -0.45)
+	var head := Vector3(foot.x, top + 2.5, foot.z)
+	_kit.turned_box(head, Vector3(9.0, 6.0, 0.6), face, Props.DARK_GREY)
+	for x in 4:
+		for y in 3:
+			_kit.turned_box(head + face * Vector3(-3.3 + x * 2.2, -1.9 + y * 1.9, -0.35), Vector3(1.8, 1.4, 0.2), face, Color("#fff8e0"), SceneryKit.GLOW)
+
+
+## The roof of an indoor stadium: beams right across it the narrow way, with
+## lights along them over the field and a screen hanging in the middle.
+func _stadium_roof(r: Rect2, y: float, middle: Vector2, long_x: bool) -> void:
+	var light := Color(theme.get("lights", "#fff4d6"))
+	var length := r.size.x if long_x else r.size.y
+	var span := r.size.y if long_x else r.size.x
+	var field := _hall
+	var along := STADIUM_BEAMS * 0.5
+	while along < length:
+		var x := r.position.x + along if long_x else middle.x
+		var z := middle.y if long_x else r.position.y + along
+		var beam := Vector3(0.8, 1.4, span) if long_x else Vector3(span, 1.4, 0.8)
+		_kit.box(Vector3(x, y - 1.4, z), beam, Props.DARK_GREY, SceneryKit.SMOOTH, false)
+		var across := LIGHT_EVERY * 0.5
+		while across < span:
+			var at := Vector3(x, y - 1.8, r.position.y + across) if long_x else Vector3(r.position.x + across, y - 1.8, z)
+			if field.has_point(Vector2(at.x, at.z)):
+				var size := Vector3(0.6, 0.3, 3.0) if long_x else Vector3(3.0, 0.3, 0.6)
+				_kit.box(at, size, light, SceneryKit.GLOW, false)
+			across += LIGHT_EVERY * 1.5
+		along += STADIUM_BEAMS
+	# A screen on each side of a box hung over the middle.
+	var hang := Vector3(middle.x, y - 12.0, middle.y)
+	_kit.box(hang, Vector3(10.0, 6.0, 10.0), Props.DARK_GREY, SceneryKit.SMOOTH, false)
+	for side in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, side * PI * 0.5)
+		var size := Vector3(9.0, 4.6, 0.1) if side % 2 == 0 else Vector3(0.1, 4.6, 9.0)
+		_kit.box(hang + out * 5.05 + Vector3.UP * 0.7, size, Props.BLACK, SceneryKit.SMOOTH, false)
+		for k in 3:
+			var bar := Vector3(6.0 - k * 1.2, 0.5, 0.05) if side % 2 == 0 else Vector3(0.05, 0.5, 6.0 - k * 1.2)
+			_kit.box(hang + out * 5.12 + Vector3.UP * (3.9 - k * 1.2), bar, [Props.YELLOW, Props.WHITE, Props.WHITE][k], SceneryKit.GLOW, false)
+	for c in [Vector2(-4.0, -4.0), Vector2(4.0, -4.0), Vector2(-4.0, 4.0), Vector2(4.0, 4.0)]:
+		_kit.box(hang + Vector3(c.x, 6.0, c.y), Vector3(0.1, 10.6, 0.1), Props.DARK_GREY, SceneryKit.SMOOTH, false)
+
+
+## What stands on the field: the goals at the ends of a football pitch, each
+## left out if the road's in the way. The rest of each field is drawn on the
+## ground (see field_lines()).
+func _field_props() -> void:
+	if theme.get("stadium", "") != "football":
+		return
+	var area := field_area(track)
+	var long_x := area.size.x >= area.size.y
+	var half := area.size * 0.5 - Vector2.ONE * 6.0
+	var wide := clampf((half.y if long_x else half.x) * 0.22, 7.0, 14.0)
+	var high := minf(wide * 0.33, 4.5)
+	for end in [-1.0, 1.0]:
+		var line := area.get_center() + (Vector2(end * half.x, 0.0) if long_x else Vector2(0.0, end * half.y))
+		var back := Vector2(end, 0.0) if long_x else Vector2(0.0, end)
+		var along := Vector2(back.y, back.x)
+		var clear := true
+		for a in [-0.5, 0.0, 0.5]:
+			for o in [0.0, 2.5]:
+				var spot: Vector2 = line + along * wide * a + back * o
+				if _distance_at(Vector3(spot.x, 0.0, spot.y)) < _road_clear - RUNOFF + 2.0:
+					clear = false
+		if not clear:
+			continue
+		var y: float = ground.call(line.x, line.y)
+		_goal(Vector3(line.x, y, line.y), along, back, wide, high)
+
+
+## A football goal: posts and a crossbar, with a net back from them.
+func _goal(at: Vector3, along: Vector2, back: Vector2, wide: float, high: float) -> void:
+	var a3 := Vector3(along.x, 0.0, along.y)
+	var b3 := Vector3(back.x, 0.0, back.y)
+	var basis := Basis(a3, Vector3.UP, a3.cross(Vector3.UP))
+	var net := Props.LIGHT_GREY.lightened(0.3)
+	for side in [-0.5, 0.5]:
+		_kit.turned_box(at + a3 * wide * side + Vector3.UP * high * 0.5, Vector3(0.3, high, 0.3), basis, Props.WHITE, SceneryKit.SMOOTH)
+		_kit.turned_box(at + a3 * wide * side + b3 * 1.25 + Vector3.UP * high * 0.5, Vector3(0.05, high, 2.5), basis, net, SceneryKit.SMOOTH)
+	_kit.turned_box(at + Vector3.UP * (high - 0.15), Vector3(wide + 0.3, 0.3, 0.3), basis, Props.WHITE, SceneryKit.SMOOTH)
+	_kit.turned_box(at + b3 * 1.25 + Vector3.UP * (high - 0.05), Vector3(wide, 0.05, 2.5), basis, net, SceneryKit.SMOOTH)
+	for k in 9:
+		_kit.turned_box(at + a3 * wide * (k / 8.0 - 0.5) + b3 * 2.5 + Vector3.UP * high * 0.5, Vector3(0.05, high, 0.05), basis, net, SceneryKit.SMOOTH)
+	for k in 4:
+		_kit.turned_box(at + b3 * 2.5 + Vector3.UP * high * (k + 1) / 4.0, Vector3(wide, 0.05, 0.05), basis, net, SceneryKit.SMOOTH)
+
+
+## Where a stadium's field is drawn: inside the stands, all round the course.
+static func field_area(path: TrackPath) -> Rect2:
+	return hall_floor(path).grow(-FIELD_GAP)
+
+
+## Draws a stadium theme's field on the ground under `material`: the
+## pitch's lines, the oval, the diamond, the rink or the running track (see
+## "field" in BrickShaders.BASEPLATE). The road covers whatever's under it.
+static func field_lines(material: ShaderMaterial, path: TrackPath) -> void:
+	var kind: String = theme_named(path.theme).get("stadium", "")
+	if kind == "" or path.points.is_empty():
+		return
+	var area := field_area(path)
+	var centre := area.get_center()
+	material.set_shader_parameter("field", float(FIELDS.get(kind, 0)))
+	material.set_shader_parameter("field_area", Color(centre.x, centre.y, area.size.x * 0.5, area.size.y * 0.5))
+
+
 ## The spot halfway across the grass between the road at sample `k` and other
 ## road out to one side (-1 left, 1 right), or INF if there's none close.
 func _between(k: int, side: float, edge: float) -> Vector3:
@@ -2643,7 +2970,7 @@ static func under_jump(id: String) -> String:
 		return ""
 	if looks.get("jump_hay", false):
 		return "hay"
-	if looks.get("peaks", false) and looks.get("floor", "") == "snow":
+	if looks.get("peaks", false) and looks.get("floor", "") == "snow" or looks.get("floor", "") == "ice":
 		return "ice"
 	return "lava" if id.begins_with("volcano") else "water"
 

@@ -513,6 +513,7 @@ func _ready() -> void:
 	var theme := Scenery.theme_named(track.theme)
 	look.material_override = TrackBuilder.ground_material(theme)
 	Scenery.grass_patches(look.material_override, track)
+	Scenery.field_lines(look.material_override, track)
 	add_child(look)
 	var shape := CollisionShape3D.new()
 	shape.shape = mesh.create_trimesh_shape()
