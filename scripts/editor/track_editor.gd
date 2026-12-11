@@ -710,7 +710,7 @@ func drop_landmark() -> void:
 	if _holding.is_empty():
 		return
 	if not _clear_of_road(_holding):
-		ui.toast("That's too close to the road")
+		ui.toast("Boats go on water" if Props.AFLOAT.has(_holding.prop) and not _afloat_ok(_holding) else "That's too close to the road")
 		Sounds.play("fx/nope")
 		return
 	_remember()
@@ -762,7 +762,36 @@ func _clear_of_road(mark: Dictionary) -> bool:
 		for p in track.points:
 			if Vector2(p.x, p.z).distance_to(at) < room:
 				return false
+	if Props.AFLOAT.has(mark.prop):
+		return _afloat_ok(mark)
 	return not _in_paint(at, own)
+
+
+## Whether water of the lakes and rivers is under all of a boat.
+func _afloat_ok(mark: Dictionary) -> bool:
+	return not is_nan(_afloat_height(mark))
+
+
+func _afloat_height(mark: Dictionary) -> float:
+	if track == null or not track.waters.has_real():
+		return NAN
+	track.waters.ensure(track)
+	return Props.afloat_height(mark, track.waters)
+
+
+## How high a landmark stands: a boat on the water's surface, anything else
+## on the ground, up on an island where there is one.
+func _mark_height(mark: Dictionary) -> float:
+	var x := float(mark.at[0])
+	var z := float(mark.at[1])
+	var afloat := _afloat_height(mark) if Props.AFLOAT.has(mark.prop) else NAN
+	if not is_nan(afloat):
+		return afloat
+	var h := _ground_height(x, z)
+	if track != null and track.waters.has_real():
+		track.waters.ensure(track)
+		h += track.waters.raised_at(x, z)
+	return h
 
 
 ## Whether ground that sinks or burns is at the point or within `room` of it.
@@ -816,7 +845,7 @@ func _landmark_node(mark: Dictionary, index: int) -> Node3D:
 	node.collision_layer = LANDMARK_LAYER
 	node.collision_mask = 0
 	node.set_meta("landmark", index)
-	var at := Vector3(float(mark.at[0]), _ground_height(float(mark.at[0]), float(mark.at[1])), float(mark.at[1]))
+	var at := Vector3(float(mark.at[0]), _mark_height(mark), float(mark.at[1]))
 	node.position = at
 	var kit := SceneryKit.new()
 	var rng := RandomNumberGenerator.new()
@@ -1214,7 +1243,7 @@ func _on_drag(event: InputEventScreenDrag) -> void:
 	if not _holding.is_empty() and _ghost != null and _camera.unproject_position(_ghost.global_position).distance_to(_press_at) < GRAB_RADIUS * 2.0:
 		var at := _ground_point(event.position)
 		_holding.at = [at.x, at.z]
-		_ghost.position = Vector3(at.x, _ground_height(at.x, at.z), at.z)
+		_ghost.position = Vector3(at.x, _mark_height(_holding), at.z)
 		_ghost_look.albedo_color = _ring_colour(_clear_of_road(_holding))
 		_press_at = event.position
 		return

@@ -90,6 +90,16 @@ const ROOM := {
 	"satellite_dish": 3.0, "astronauts": 1.2, "rock_ring": 3.8, "kites": 3.0, "moon_flag": 1.2,
 	"swing_ride": 6.4, "hot_dog_stand": 1.8, "balloon_seller": 1.0,
 	"scoreboard": 3.4, "podium": 3.6, "start_lights": 14.0, "camera_tower": 1.8,
+	"jet_skis": 2.6, "ferry": 17.0, "pedalo": 1.6, "buoy": 1.0, "duck_family": 1.8,
+}
+## Props that float on a lake or river: placed by hand they only go where
+## water covers them and sit at its surface. Each is [how far its spot sits
+## above the surface (under it if less than 0), half its length along the way
+## it faces, half its width], in metres at size 1.
+const AFLOAT := {
+	"container_ship": [-0.4, 30.0, 6.0], "icebreaker": [-0.4, 18.0, 4.5], "boats": [-0.3, 4.0, 3.2],
+	"windsurf": [-0.03, 1.3, 1.3], "jet_skis": [0.0, 1.8, 2.0], "ferry": [0.0, 16.0, 4.5],
+	"pedalo": [0.0, 1.2, 0.8], "buoy": [0.0, 0.0, 0.0], "duck_family": [0.0, 1.4, 0.4],
 }
 ## Props that sit all or mostly under the road, so they only suit courses up
 ## in the sky.
@@ -170,6 +180,36 @@ static func angle_of(mark: Dictionary) -> int:
 	if mark.has("angle"):
 		return posmod(int(mark.angle), 360)
 	return posmod(int(mark.get("facing", 0)), 4) * 90
+
+
+## The spots of a placed afloat landmark that need water under them: its
+## middle, both ends and both sides, as turned and sized.
+static func afloat_spots(mark: Dictionary) -> PackedVector2Array:
+	var size: Array = AFLOAT.get(mark.get("prop", ""), [0.0, 0.0, 0.0])
+	var grown := float(mark.get("scale", 1.0))
+	var turn := Basis(Vector3.UP, deg_to_rad(angle_of(mark)))
+	var at := Vector2(float(mark.at[0]), float(mark.at[1]))
+	var out := PackedVector2Array([at])
+	for local: Vector3 in [Vector3(0.0, 0.0, size[1]), Vector3(0.0, 0.0, -size[1]), Vector3(size[2], 0.0, 0.0), Vector3(-size[2], 0.0, 0.0)]:
+		var spot := turn * (local * grown)
+		out.append(at + Vector2(spot.x, spot.z))
+	return out
+
+
+## Where a placed afloat landmark's spot goes up and down: its lift over the
+## water's surface at its middle, or NAN unless water (not lava) of the lakes
+## and rivers is under all its afloat_spots().
+static func afloat_height(mark: Dictionary, waters: Waters) -> float:
+	if not AFLOAT.has(mark.get("prop", "")) or waters == null or not waters.settled:
+		return NAN
+	var middle := NAN
+	for spot in afloat_spots(mark):
+		var top := waters.surface_at(spot.x, spot.y)
+		if is_nan(top) or waters.kind != "water":
+			return NAN
+		if is_nan(middle):
+			middle = top
+	return middle + float(AFLOAT[mark.prop][0]) * float(mark.get("scale", 1.0))
 
 
 ## Builds a placed landmark: turned by its angle and scaled by its size
@@ -448,6 +488,11 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"podium": podium(kit, at_grid, facing, rng)
 		"start_lights": start_lights(kit, at_grid, facing)
 		"camera_tower": camera_tower(kit, at_grid, facing, rng)
+		"jet_skis": jet_skis(kit, at_grid, facing, rng)
+		"ferry": ferry(kit, at_grid, facing, rng)
+		"pedalo": pedalo(kit, at_grid, facing, rng)
+		"buoy": buoy(kit, at_grid, rng)
+		"duck_family": duck_family(kit, at_grid, facing, rng)
 		"boats":
 			boat(kit, at_grid + _turn(Vector3(-2.2, 0.0, 0.0), facing), facing * PI * 0.5, rng)
 			boat(kit, at_grid + _turn(Vector3(2.2, 0.0, 1.0), facing), facing * PI * 0.5 + 0.2, rng)
@@ -5399,3 +5444,120 @@ static func camera_tower(kit: SceneryKit, at: Vector3, facing: int, rng: RandomN
 	kit.turned_box(tripod + Vector3.UP * 1.15, Vector3(0.3, 0.36, 0.6), face, DARK_GREY)
 	kit.turned_cylinder(tripod + Vector3.UP * 1.15 + face * Vector3(0.0, 0.0, 0.42), 0.12, 0.3, face * Basis(Vector3.RIGHT, PI * 0.5), BLACK)
 	fan(kit, at, Vector3(0.2, deck + 0.15, -0.35), facing, rng)
+
+
+# Afloat.
+
+## Two jet skis side by side, each with a rider, bobbing on the water.
+static func jet_skis(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5)
+	var colours := [RED, YELLOW, AZURE, ORANGE, BRIGHT_GREEN]
+	for side in [-1.0, 1.0]:
+		var spot := at + face * Vector3(side * 1.3, 0.0, side * 0.6)
+		var turn := face * Basis(Vector3.UP, side * 0.15)
+		var hull: Color = colours[rng.randi() % colours.size()]
+		kit.begin_mover(Transform3D(Basis.IDENTITY, spot), {"bob": 0.05, "rate": 1.6 + rng.randf() * 0.4})
+		kit.turned_box(spot + turn * Vector3(0.0, 0.15, 0.0), Vector3(0.9, 0.4, 2.6), turn, WHITE)
+		kit.turned_box(spot + turn * Vector3(0.0, 0.3, 1.2), Vector3(0.7, 0.3, 0.6), turn * Basis(Vector3.RIGHT, 0.35), hull)
+		kit.turned_box(spot + turn * Vector3(0.0, 0.42, 0.0), Vector3(0.84, 0.1, 2.2), turn, hull)
+		kit.turned_box(spot + turn * Vector3(0.0, 0.55, -0.3), Vector3(0.4, 0.16, 1.0), turn, BLACK)
+		kit.turned_box(spot + turn * Vector3(0.0, 0.75, 0.55), Vector3(0.7, 0.06, 0.08), turn, DARK_GREY)
+		_rider(kit, spot + turn * Vector3(0.0, 0.63, -0.15), turn, [BLUE, RED, BLACK, YELLOW][rng.randi() % 4])
+		kit.end_mover()
+
+
+## A small brick figure sitting astride something, facing +Z in `face`,
+## with its hands forward on the bars.
+static func _rider(kit: SceneryKit, seat: Vector3, face: Basis, shirt: Color) -> void:
+	for x: float in [-0.12, 0.12]:
+		kit.turned_box(seat + face * Vector3(x, 0.05, 0.15), Vector3(0.14, 0.14, 0.4), face, DARK_BLUE)
+	kit.turned_box(seat + face * Vector3(0.0, 0.35, 0.0), Vector3(0.38, 0.42, 0.22), face, shirt)
+	for x: float in [-0.24, 0.24]:
+		kit.turned_box(seat + face * Vector3(x, 0.4, 0.25), Vector3(0.1, 0.1, 0.45), face, shirt)
+	kit.ball(seat + face * Vector3(0.0, 0.7, 0.0), Vector3(0.24, 0.26, 0.24), face, YELLOW)
+	kit.turned_box(seat + face * Vector3(0.0, 0.8, 0.0), Vector3(0.26, 0.08, 0.26), face, RED)
+
+
+## A car ferry, its length along the way it faces: a dark hull, a white
+## superstructure with rows of windows, cars on the open deck at the back, a
+## bridge up front and a funnel. The hull's waterline is where it stands.
+static func ferry(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var length := 30.0
+	var beam := 9.0
+	var stripe: Color = [RED, BLUE, BRIGHT_GREEN, ORANGE][rng.randi() % 4]
+	_box(kit, at, Vector3(0.0, -1.6, 0.0), Vector3(beam, 2.0, length), facing, DOCK_NAVY)
+	_box(kit, at, Vector3(0.0, 0.4, 0.0), Vector3(beam, 2.2, length), facing, WHITE)
+	_box(kit, at, Vector3(0.0, 1.3, 0.0), Vector3(beam + 0.06, 0.4, length + 0.06), facing, stripe, SceneryKit.SMOOTH, false)
+	# A pointed bow from turned blocks.
+	var face := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5)
+	for side in [-1.0, 1.0]:
+		kit.turned_box(at + face * Vector3(side * 2.2, 0.0, length * 0.5 + 1.6), Vector3(beam * 0.5, 4.2, 4.6), face * Basis(Vector3.UP, side * 0.6), WHITE)
+	kit.turned_box(at + face * Vector3(0.0, -1.0, length * 0.5 + 1.2), Vector3(beam * 0.7, 1.6, 3.0), face * Basis(Vector3.UP, PI * 0.25), DOCK_NAVY)
+	_box(kit, at, Vector3(0.0, 2.6, -length * 0.5 + 6.0), Vector3(beam - 0.4, 0.1, 11.0), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	for k in 4:
+		var colour: Color = [RED, YELLOW, BLUE, WHITE, BLACK, AZURE][rng.randi() % 6]
+		var lane := -2.0 if k % 2 == 0 else 2.0
+		var z := -length * 0.5 + 3.0 + (k / 2) * 5.0
+		_box(kit, at, Vector3(lane, 2.7, z), Vector3(1.8, 0.7, 3.8), facing, colour, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(lane, 3.4, z - 0.3), Vector3(1.6, 0.6, 2.0), facing, GLASS, SceneryKit.SMOOTH, false)
+	# Two decks of cabins with windows down each side, then the bridge.
+	var cabins := 4.0
+	for deck in 2:
+		var long := 16.0 - deck * 4.0
+		var middle := cabins + deck * 1.0
+		_box(kit, at, Vector3(0.0, 2.6 + deck * 2.4, middle), Vector3(beam - 1.0 - deck, 2.4, long), facing, WHITE)
+		for side in [-1.0, 1.0]:
+			_box(kit, at, Vector3(side * (beam - 1.0 - deck) * 0.5, 3.6 + deck * 2.4, middle), Vector3(0.06, 0.7, long - 1.0), facing, GLASS, SceneryKit.SMOOTH, false)
+	_box(kit, at, Vector3(0.0, 7.4, cabins + 4.0), Vector3(beam - 2.4, 1.6, 4.0), facing, WHITE, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, 7.9, cabins + 6.02), Vector3(beam - 2.6, 0.8, 0.06), facing, GLASS, SceneryKit.LAMP, false)
+	kit.cylinder(at + _turn(Vector3(0.0, 7.4, cabins - 3.0), facing), 0.9, 3.0, stripe, SceneryKit.BRICK)
+	kit.cylinder(at + _turn(Vector3(0.0, 10.4, cabins - 3.0), facing), 0.95, 0.6, BLACK, SceneryKit.SMOOTH)
+
+
+## A swan pedalo: two white floats, a bench with two riders, a canopy and a
+## swan's neck and head at the front. It bobs on the water.
+static func pedalo(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at), {"bob": 0.06, "rate": 1.2 + rng.randf() * 0.3})
+	for side in [-0.55, 0.55]:
+		kit.turned_box(at + face * Vector3(side, 0.1, 0.0), Vector3(0.45, 0.4, 2.4), face, WHITE)
+	kit.ball(at + face * Vector3(0.0, 0.45, 0.2), Vector3(1.5, 0.6, 2.0), face, WHITE)
+	kit.turned_box(at + face * Vector3(0.0, 0.7, -0.5), Vector3(1.3, 0.12, 0.6), face, AZURE)
+	kit.turned_box(at + face * Vector3(0.0, 1.0, -0.8), Vector3(1.3, 0.6, 0.12), face, AZURE)
+	kit.turned_box(at + face * Vector3(0.0, 1.2, 1.15), Vector3(0.22, 1.1, 0.22), face * Basis(Vector3.RIGHT, -0.15), WHITE)
+	kit.ball(at + face * Vector3(0.0, 1.8, 1.25), Vector3(0.36, 0.32, 0.48), face, WHITE)
+	kit.turned_box(at + face * Vector3(0.0, 1.76, 1.55), Vector3(0.12, 0.1, 0.2), face, ORANGE)
+	for x: float in [-0.1, 0.1]:
+		kit.turned_box(at + face * Vector3(x * 1.8, 1.86, 1.38), Vector3(0.04, 0.05, 0.04), face, BLACK)
+	var shirts := [RED, YELLOW, BLUE, BRIGHT_GREEN]
+	for x: float in [-0.32, 0.32]:
+		_rider(kit, at + face * Vector3(x, 0.76, -0.45), face, shirts[rng.randi() % shirts.size()])
+	kit.end_mover()
+
+
+## A red and white channel buoy with a light on top, bobbing.
+static func buoy(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var colour: Color = [RED, BRIGHT_GREEN, YELLOW][rng.randi() % 3]
+	kit.begin_mover(Transform3D(Basis.IDENTITY, at), {"bob": 0.1, "rate": 0.9 + rng.randf() * 0.4})
+	kit.cylinder(at + Vector3.DOWN * 0.4, 0.7, 0.8, colour, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 0.4, 0.75, 0.15, WHITE, SceneryKit.SMOOTH)
+	kit.cone(at + Vector3.UP * 0.55, 0.45, 1.3, colour, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 1.1, 0.47, 0.2, WHITE, SceneryKit.SMOOTH)
+	kit.cylinder(at + Vector3.UP * 1.85, 0.05, 0.3, DARK_GREY, SceneryKit.SMOOTH)
+	kit.ball(at + Vector3.UP * 2.2, Vector3(0.2, 0.2, 0.2), Basis.IDENTITY, YELLOW, SceneryKit.LAMP)
+	kit.end_mover()
+
+
+## A mother duck swimming the way it faces, four ducklings in a line behind.
+static func duck_family(kit: SceneryKit, at: Vector3, facing: int, rng: RandomNumberGenerator) -> void:
+	var face := Basis(Vector3.UP, posmod(facing, 4) * PI * 0.5)
+	_duck(kit, at + face * Vector3(0.0, 0.0, 1.2), face, 1, rng)
+	for k in 4:
+		var wiggle := sin(k * 1.7) * 0.25
+		var spot := at + face * Vector3(wiggle, 0.0, 0.3 - k * 0.55)
+		var own := face * Basis(Vector3.UP, wiggle * 0.8)
+		kit.begin_mover(Transform3D(own, spot), {"bob": 0.02, "rate": 1.8 + rng.randf()})
+		kit.ball(spot + own * Vector3(0.0, 0.08, 0.0), Vector3(0.22, 0.16, 0.3), own, YELLOW)
+		kit.ball(spot + own * Vector3(0.0, 0.22, 0.1), Vector3(0.14, 0.14, 0.14), own, YELLOW)
+		kit.turned_box(spot + own * Vector3(0.0, 0.21, 0.19), Vector3(0.07, 0.03, 0.07), own, ORANGE)
+		kit.end_mover()

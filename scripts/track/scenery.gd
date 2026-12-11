@@ -1082,7 +1082,9 @@ func _grounded_prop(prop: String, at: Vector3) -> Vector3:
 
 
 func _add(prop: String, at: Vector3, facing := -1, mark := {}) -> void:
-	at = _grounded_prop(prop, at)
+	# A boat put down by hand on a lake or river floats on it.
+	var afloat := Props.afloat_height(mark, track.waters) if not mark.is_empty() else NAN
+	at = _grounded_prop(prop, at) if is_nan(afloat) else Vector3(at.x, afloat, at.z)
 	var f := facing if facing >= 0 else _facing_road(at)
 	var stack := prop == "tire_stack" or prop == "barrier_stack"
 	if stack:

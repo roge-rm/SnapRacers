@@ -119,6 +119,7 @@ const LANDMARKS := [
 	["Satellite dish", "satellite_dish"], ["Astronauts", "astronauts"], ["Ring of rocks", "rock_ring"], ["Kites", "kites"], ["Moon flag", "moon_flag"],
 	["Swing ride", "swing_ride"], ["Hot dog stand", "hot_dog_stand"], ["Balloon seller", "balloon_seller"],
 	["Scoreboard", "scoreboard"], ["Podium", "podium"], ["Start lights", "start_lights"], ["Camera tower", "camera_tower"],
+	["Jet skis", "jet_skis"], ["Ferry", "ferry"], ["Swan pedalo", "pedalo"], ["Buoy", "buoy"], ["Duck family", "duck_family"],
 ]
 ## The first group, "This theme", has no list here: it's the course theme's
 ## own props (see _group_props).
@@ -136,6 +137,7 @@ const LANDMARK_GROUPS := [
 	["Jungle", ["stepped_pyramid", "stone_head", "waterfall", "rope_bridge", "canopy_walk", "karst", "jungle_hut", "parrots", "tree_house", "monkeys", "temple_stairs", "totem"]],
 	["City", ["skyscraper", "neon_tower", "lantern_gate", "tunnel_mouth", "spire_tower", "clock_tower", "overpass", "chedi", "city_block", "townhouses", "double_decker", "tuk_tuk", "traffic_light", "neon_sign", "phone_box", "billboard", "bus_stop", "fountain", "taxi_rank", "food_truck"]],
 	["Beach", ["beach_hotel", "beach_hut", "lifeguard_tower", "sandcastle", "watchtower", "harbour_fort", "penguins", "parasols", "windsurf", "boats", "palm_hut", "surfboards", "deck_chairs", "ice_cream_van", "crabs", "pier_end"]],
+	["On water", ["boats", "windsurf", "jet_skis", "pedalo", "duck_family", "buoy", "ferry", "container_ship", "icebreaker"]],
 	["Sky", ["hot_air_balloon", "airship", "sky_dock", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_isle", "cloud_puff", "kites", "rock_ring"]],
 	["Moon", ["glass_dome", "lander", "launch_gantry", "moon_rover", "crater", "big_crater", "satellite_dish", "astronauts", "rock_ring", "moon_flag"]],
 	["Polar", ["penguins", "igloo", "iceberg", "icebreaker", "ice_cave", "snowmobiles", "snowman", "snowy_pine", "snowy_peak", "snowy_chalet", "penguin_colony", "snowman_family", "ski_hut", "sled_dogs", "seals", "ice_fishing_hut", "polar_bear"]],
