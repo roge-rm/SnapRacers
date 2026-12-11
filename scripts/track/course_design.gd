@@ -220,7 +220,7 @@ func problems(path: TrackPath = null) -> Array[String]:
 	if _below_ground(path):
 		out.append("The road goes below the ground.")
 	if _raised_split(path):
-		out.append("Road splits have to be on the ground.")
+		out.append("Jump splits have to be on the ground.")
 	var crossing := LevelCrossing.problem(path)
 	if crossing != "":
 		out.append(crossing)
@@ -298,14 +298,14 @@ func ground_problem_spots(path: TrackPath) -> PackedVector3Array:
 	return out
 
 
-## Whether any split piece sits above the ground. Its branches and island
-## have no walls, so it only works on the ground.
+## Whether any jump split sits above the ground. Other splits get walls up
+## there, but a jump split's jump has a gap in its road.
 func _raised_split(path: TrackPath) -> bool:
 	if not path.has_splits:
 		return false
 	for k in path.points.size():
 		var ground := path.grounds[k] if k < path.grounds.size() else 0.0
-		if path.pieces[path.piece_of[k]].is_split() and path.points[k].y > ground + 0.1:
+		if path.pieces[path.piece_of[k]].type == "jump_split" and path.points[k].y > ground + 0.1:
 			return true
 	return false
 

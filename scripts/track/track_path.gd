@@ -16,6 +16,9 @@ const HEADING_STEP := TAU / HEADINGS
 const BEND_SPAN := 6.0
 ## Room beside the road's edge line, where the curbs go on the corners.
 const KERB := 1.5
+## A split this far above the ground is walled, the same as
+## TrackBuilder.RAISED.
+const SPLIT_RAISED := 0.5
 ## How wide the road is. Eight karts race at once, and this is room for three
 ## abreast through a bend with some to spare.
 const WIDTH := 13.0
@@ -137,6 +140,9 @@ var branch_rights := PackedVector2Array()
 var piece_ts := PackedFloat32Array()
 ## Whether any piece is a split.
 var has_splits := false
+## The split pieces up off the ground, which get walls down their outside
+## edges and a deck under their island, by piece index.
+var walled_splits := {}
 ## Whether it has a loop or a corkscrew: -1 until has_turns_over() looks.
 var _turns_over := -1
 var _corkscrew := -1
@@ -385,6 +391,7 @@ func build() -> void:
 	branch_rights.clear()
 	piece_ts.clear()
 	has_splits = false
+	walled_splits = {}
 	piece_starts.clear()
 	grounds.clear()
 	var end := start
@@ -459,6 +466,10 @@ func build() -> void:
 		total += points[k].distance_to(points[(k + 1) % points.size()])
 	length = total
 	_make_lookups()
+	if has_splits:
+		for k in points.size():
+			if split_sample(k) and pieces[piece_of[k]].type != "jump_split" and points[k].y - grounds[k] > SPLIT_RAISED:
+				walled_splits[piece_of[k]] = true
 
 
 ## Tables that make looking things up along the track quick, since the AI
@@ -960,6 +971,55 @@ func grip_and_drag(surface: String) -> Array:
 ## Grip and drag off the road, for the ground beside it.
 func offroad_grip_and_drag(surface: String) -> Array:
 	return OFFROAD.get(surface, OFFROAD["grass"])
+
+
+## Whether sample k is on a split that's up off the ground.
+func walled_split_sample(k: int) -> bool:
+	return not walled_splits.is_empty() and walled_splits.has(piece_of[k])
+
+
+## How far `at` (flat x and z) is from the road across sample k, going by
+## each split branch's own edges, 0 if it's on the road there.
+func lane_gap(k: int, at: Vector2) -> float:
+	var p := Vector2(points[k].x, points[k].z)
+	var right := Vector2(rights[k].x, rights[k].z)
+	var best := INF
+	for lane in lanes_of(k):
+		var from := p + right * lane.x
+		var to := p + right * lane.y
+		best = minf(best, Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at))
+	return best
+
+
+## Whether `at` (flat x and z) is in the island of a split, between its two
+## branches across one of its samples, and that sample if so, or -1.
+func island_sample(at: Vector2) -> int:
+	if not has_splits:
+		return -1
+	var best := -1
+	var best_gap := INF
+	for k in points.size():
+		if not split_sample(k):
+			continue
+		var gap := Vector2(points[k].x, points[k].z).distance_squared_to(at)
+		if gap < best_gap:
+			best_gap = gap
+			best = k
+	if best < 0:
+		return -1
+	var lanes := lanes_of(best)
+	if lanes.size() < 2:
+		return -1
+	var flat := Vector2(rights[best].x, rights[best].z).normalized()
+	var across := (at - Vector2(points[best].x, points[best].z)).dot(flat)
+	return best if across > lanes[0].y and across < lanes[1].x else -1
+
+
+## How high the deck of a raised split's island is at `at` (flat x and z),
+## or NAN where there's no raised island.
+func island_deck(at: Vector2) -> float:
+	var k := island_sample(at)
+	return points[k].y if k >= 0 and walled_split_sample(k) else NAN
 
 
 ## How far apart the nearest edges of the road at samples i and j are, flat,

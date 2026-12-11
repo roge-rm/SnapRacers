@@ -255,11 +255,12 @@ static func from_spec(spec: Dictionary) -> TrackPiece:
 			piece.wall_right = false
 		else:
 			piece.wall_left = false
-	# A split lies on the ground and runs out onto grass both sides.
+	# A split runs out onto grass both sides on the ground, and has walls
+	# down its outside edges up off it (see TrackPath.walled_splits).
 	if piece.is_split():
 		piece.edges = "auto"
-		piece.wall_left = false
-		piece.wall_right = false
+		piece.wall_left = piece.type != "jump_split"
+		piece.wall_right = piece.type != "jump_split"
 	return piece
 
 

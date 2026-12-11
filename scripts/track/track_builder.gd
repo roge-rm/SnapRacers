@@ -451,6 +451,12 @@ func _piece_mesh(index: int, sides := [0, 1]) -> ArrayMesh:
 			var before := samples[n - 1] if n > 0 else (samples[0] - 1 + count) % count
 			var after := samples[n + 2] if n + 2 < samples.size() else (samples[-1] + 1) % count
 			_split_segment(tool, [before, samples[n], samples[n + 1], after], piece, sides)
+		# A raised split's outside walls are closed off where they start and
+		# stop. Beside more walled road the end is hidden in the wall.
+		if track.walled_splits.has(index):
+			for side: int in sides:
+				_wall_end(tool, samples[0], side == 1, -1.0)
+				_wall_end(tool, samples[-1], side == 1, 1.0)
 		return tool.commit()
 	var had := [false, false]
 	for n in samples.size() - 1:
@@ -601,6 +607,7 @@ func _split_segment(tool: SurfaceTool, around: Array, piece: TrackPiece, sides: 
 	var at_a := _split_strips(a)
 	var at_b := _split_strips(b)
 	var apart := maxf(at_a[2], at_b[2]) > 0.0
+	var walled := track.walled_splits.has(track.piece_of[a])
 	for side: int in sides:
 		if not track.branch_solid(a, side) or not track.branch_solid(b, side):
 			continue
@@ -625,17 +632,57 @@ func _split_segment(tool: SurfaceTool, around: Array, piece: TrackPiece, sides: 
 			if strip[1] - strip[0] <= 0.0 and strip[3] - strip[2] <= 0.0:
 				continue
 			_sweep_moving(tool, a, b, [Vector2(strip[0], ya), Vector2(strip[1], ya), Vector2(strip[2], yb), Vector2(strip[3], yb)], strip[4], strip[5])
-		_sweep_moving(tool, a, b, [Vector2(sa.y, -DECK), Vector2(sa.x, -DECK), Vector2(sb.y, -DECK), Vector2(sb.x, -DECK)], DECK_COLOUR, KIND["deck"])
+		if walled:
+			_split_wall(tool, a, b, sa, sb, side, colour, road_kind)
+		var under_a := sa
+		var under_b := sb
+		# A walled branch's deck reaches out under its wall.
+		if walled and side == 0:
+			under_a.x -= TrackPath.KERB + WALL_THICKNESS
+			under_b.x -= TrackPath.KERB + WALL_THICKNESS
+		elif walled:
+			under_a.y += TrackPath.KERB + WALL_THICKNESS
+			under_b.y += TrackPath.KERB + WALL_THICKNESS
+		_sweep_moving(tool, a, b, [Vector2(under_a.y, -DECK), Vector2(under_a.x, -DECK), Vector2(under_b.y, -DECK), Vector2(under_b.x, -DECK)], DECK_COLOUR, KIND["deck"])
 		# The sides of the deck, outside, and by the island once they've parted.
-		if side == 0 or apart:
+		if (side == 0 and not walled) or (side == 1 and apart):
 			_sweep_moving(tool, a, b, [Vector2(sa.x, -DECK), Vector2(sa.x, ya), Vector2(sb.x, -DECK), Vector2(sb.x, yb)], DECK_COLOUR, KIND["deck"])
-		if side == 1 or apart:
+		if (side == 1 and not walled) or (side == 0 and apart):
 			_sweep_moving(tool, a, b, [Vector2(sa.y, ya), Vector2(sa.y, -DECK), Vector2(sb.y, yb), Vector2(sb.y, -DECK)], DECK_COLOUR, KIND["deck"])
+		# Up off the ground the island has a deck under it too.
+		if walled and side == 0 and apart:
+			_sweep_moving(tool, a, b, [Vector2(at_a[1].x, -DECK), Vector2(at_a[0].y, -DECK), Vector2(at_b[1].x, -DECK), Vector2(at_b[0].y, -DECK)], DECK_COLOUR, KIND["deck"])
 		# Close off the road where it stops for the jump's gap.
 		if not track.branch_solid(around[0], side):
 			_branch_cap(tool, a, sa, ya, -1.0)
 		if not track.branch_solid(around[3], side):
 			_branch_cap(tool, b, sb, yb, 1.0)
+
+
+## The shoulder and wall down the outside edge of a raised split's branch
+## `side` (0 left, 1 right) between samples a and b, where its road runs
+## across `sa` and `sb`, like _profile()'s.
+func _split_wall(tool: SurfaceTool, a: int, b: int, sa: Vector2, sb: Vector2, side: int, colour: Color, road_kind: float) -> void:
+	var wall_colour := Color(_theme.wall)
+	var s := -1.0 if side == 0 else 1.0
+	var edge_a := sa.x if side == 0 else sa.y
+	var edge_b := sb.x if side == 0 else sb.y
+	# Each edge as [across from the branch's edge, up] at its two ends.
+	var edges := [
+		[Vector2(0.0, 0.0), Vector2(TrackPath.KERB, 0.0), colour, road_kind],
+		[Vector2(TrackPath.KERB, 0.0), Vector2(TrackPath.KERB, WALL_HEIGHT), wall_colour, KIND["wall"]],
+		[Vector2(TrackPath.KERB, WALL_HEIGHT), Vector2(TrackPath.KERB + WALL_THICKNESS, WALL_HEIGHT), wall_colour, KIND["walltop"]],
+		[Vector2(TrackPath.KERB + WALL_THICKNESS, WALL_HEIGHT), Vector2(TrackPath.KERB + WALL_THICKNESS, -DECK), wall_colour, KIND["wall"]],
+	]
+	for edge: Array in edges:
+		var from: Vector2 = edge[0]
+		var to: Vector2 = edge[1]
+		# Out to the left it runs the other way, so it still faces out.
+		if side == 0:
+			var swap := from
+			from = to
+			to = swap
+		_sweep_moving(tool, a, b, [Vector2(edge_a + s * from.x, from.y), Vector2(edge_a + s * to.x, to.y), Vector2(edge_b + s * from.x, from.y), Vector2(edge_b + s * to.x, to.y)], edge[2], edge[3])
 
 
 ## A flat end across one branch, from `strip.x` to `strip.y` right of the
@@ -919,8 +966,11 @@ func _add_islands() -> void:
 			# Just under the road, so the road wins where they meet.
 			var y := -LIFT * 0.5
 			_sweep_moving(tool, a, b, [Vector2(at_a[0].y, y), Vector2(at_a[1].x, y), Vector2(at_b[0].y, y), Vector2(at_b[1].x, y)], green, 0.0)
+		var walled := track.walled_splits.has(track.piece_of[samples[0]])
 		for side in [-1, 1]:
-			_split_kerb(samples, side, false)
+			# A raised split has walls down its outside instead of curbs.
+			if not walled:
+				_split_kerb(samples, side, false)
 			_split_kerb(samples, side, true)
 	var body := StaticBody3D.new()
 	body.collision_layer = Kart.LAYER_WORLD
@@ -1066,12 +1116,22 @@ func _add_pillars() -> void:
 		# Each way of building it, best first, made only when it's needed. Each
 		# gives [box, solid] pairs, or nothing if it doesn't fit.
 		var tries: Array[Callable] = []
+		# Where a split's branches have parted, under both branches.
+		var lanes := track.lanes_of(k)
+		var parted := track.walled_split_sample(k) and lanes.size() > 1
 		if rock:
-			tries = [_rock.bind(k, ground, bottom)]
+			if parted:
+				tries = [_rock.bind(k, ground, bottom, (lanes[0].x + lanes[1].y) * 0.5, lanes[1].y - lanes[0].x)]
+			else:
+				tries = [_rock.bind(k, ground, bottom)]
 		elif lattice:
+			if parted:
+				tries.append(_lattice.bind(k, lanes[0].x + 0.5, lanes[1].y - 0.5))
 			for legs in LATTICE_INSETS:
 				tries.append(_lattice_inset.bind(k, legs[0], legs[1]))
 		else:
+			if parted:
+				tries.append(_split_pillars.bind(k))
 			for across: float in PILLAR_ACROSS:
 				tries.append(_pillar.bind(k, across))
 		var built := false
@@ -1127,6 +1187,28 @@ func _underside(k: int, across: float) -> Vector3:
 func _pillar(k: int, across: float) -> Array:
 	if absf(across) > track.width * 0.5 - PILLAR_SIZE * 0.5 - 0.5:
 		return []
+	return _pillar_at(k, across)
+
+
+## A pillar under the middle of each branch of a raised split at sample k,
+## and one under the island if it's wide enough, or nothing unless both
+## branches get one.
+func _split_pillars(k: int) -> Array:
+	var lanes := track.lanes_of(k)
+	var out := []
+	for lane in lanes:
+		var one := _pillar_at(k, (lane.x + lane.y) * 0.5)
+		if one.is_empty():
+			return []
+		out.append_array(one)
+	if lanes[1].x - lanes[0].y > PILLAR_SIZE + 4.0:
+		out.append_array(_pillar_at(k, (lanes[0].y + lanes[1].x) * 0.5))
+	return out
+
+
+## A solid pillar this far right of the middle of the road at sample k, up
+## to the road's underside, or nothing if it's too short.
+func _pillar_at(k: int, across: float) -> Array:
 	var top := _underside(k, across)
 	# Lined up with the stud grid, like everything else built on the
 	# baseplate.
@@ -1155,19 +1237,23 @@ func _pillar(k: int, across: float) -> Array:
 ## neither end pokes up through the road, sits lower on a banked bend so its
 ## low side doesn't either, and reaches down far enough that the uphill end
 ## still meets the ground. Nothing if the banked road leaves too little room.
-func _rock(k: int, ground: float, bottom: float) -> Array:
-	var p := track.points[k]
+## Under a raised split it's `wide` across, centred `middle` right of the
+## middle line.
+func _rock(k: int, ground: float, bottom: float, middle := 0.0, wide := -1.0) -> Array:
+	if wide < 0.0:
+		wide = track.width
+	var p := track.points[k] + track.rights[k] * middle
 	var forward := track.forwards[k]
 	var flat := Vector2(forward.x, forward.z).length()
 	var slope := absf(forward.y) / maxf(flat, 0.01)
 	var length := ROCK_EVERY + 1.5
 	var basis := Basis.looking_at(forward.normalized(), Vector3.UP)
-	var bank := (track.width - 1.0) * 0.5 * absf(track.rights[k].normalized().y)
+	var bank := (wide - 1.0) * 0.5 * absf(track.rights[k].normalized().y)
 	if bottom - bank < 0.5:
 		return []
 	var height := bottom - bank + length * slope
 	var top := Vector3(p.x, ground + bottom - bank, p.z)
-	var size := Vector3(track.width - 1.0, height, length)
+	var size := Vector3(wide - 1.0, height, length)
 	var where := Transform3D(basis, top - basis.y * height * 0.5)
 	return [[where.scaled_local(size), true]]
 
@@ -1322,14 +1408,20 @@ func _add_coaster() -> void:
 		var add := func(offset: Vector3, size: Vector3, colour: Color) -> void:
 			spots.append(Transform3D(basis, p + offset).scaled_local(size))
 			colours.append(colour)
+		# On a raised split the rails run along its branches' outside walls.
+		var reaches := [side_reach, side_reach]
+		if track.walled_split_sample(k):
+			var lanes := track.lanes_of(k)
+			var extra := side_reach - track.width * 0.5
+			reaches = [-lanes[0].x + extra, lanes[-1].y + extra]
 		for side in [-1.0, 1.0]:
-			var out: Vector3 = right * side * side_reach
+			var out: Vector3 = right * side * reaches[0 if side < 0.0 else 1]
 			add.call(out + up * (WALL_HEIGHT + 1.0), Vector3(0.35, 0.35, long), rail)
 			add.call(out + right * side * 0.5 + up * (-DECK - 0.5), Vector3(0.5, 0.5, long), rail)
 			if n % COASTER_TIE_EVERY == 0:
 				add.call(out + up * (WALL_HEIGHT * 0.5 + 0.5), Vector3(0.25, WALL_HEIGHT + 1.2, 0.25), Props.WHITE)
 		if n % COASTER_TIE_EVERY == 0:
-			add.call(up * (-DECK - 0.55), Vector3(side_reach * 2.0 + 1.4, 0.2, 0.35), Props.DARK_GREY)
+			add.call(right * (reaches[1] - reaches[0]) * 0.5 + up * (-DECK - 0.55), Vector3(reaches[0] + reaches[1] + 1.4, 0.2, 0.35), Props.DARK_GREY)
 		if track.forwards[k].y > COASTER_CHAIN_SLOPE:
 			add.call(up * 0.07, Vector3(0.9, 0.14, long), Props.BLACK)
 			add.call(up * 0.14, Vector3(1.3, 0.1, 0.4), Props.LIGHT_GREY)
