@@ -131,6 +131,20 @@ func _run() -> void:
 	Props.add_mark(kit_big, {"prop": "windmill", "at": [0, 0], "facing": 0, "angle": 45, "scale": 2.0}, Vector3.ZERO, rng)
 	check(kit_plain.boxes.size() == kit_big.boxes.size() and kit_big.bounds().size.y > kit_plain.bounds().size.y * 1.9, "a double size landmark is twice as tall")
 
+	# Every landmark in the drawer has its room and builds something.
+	var empty: Array = []
+	for entry: Array in TrackEditorUI.LANDMARKS:
+		var built := SceneryKit.new()
+		Props.add(built, entry[1], Vector3.ZERO, rng, 0)
+		if not Props.ROOM.has(entry[1]) or built.boxes.size() + built.cylinders.size() + built.cones.size() + built.balls.size() + built.movers.size() == 0:
+			empty.append(entry[1])
+	check(empty.is_empty(), "every landmark has a room and builds bricks %s" % [empty])
+	var road := PackedVector3Array()
+	for z in range(-30, 31, 2):
+		road.append(Vector3(0.0, 0.0, z))
+	var clear := TrackPath.WIDTH * 0.5 + TrackPath.KERB + TrackBuilder.WALL_THICKNESS + Props.LANDMARK_GAP
+	check(not Props.solid_near({"prop": "start_lights", "at": [0, 0], "facing": 0}, road, clear), "start lights stand over the road at their usual size")
+
 	# The pad picks one up.
 	editor._select(-1)
 	check(editor.pick_next_landmark() and editor._holding.index == 0 and editor._holding.angle == 345 and editor._holding.scale == 1.5, "the pad picks up a placed landmark with its angle and size")

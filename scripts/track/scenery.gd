@@ -687,6 +687,37 @@ const THEMES := {
 	},
 }
 
+## More props each theme offers in the track editor's "This theme" tab. The
+## scenery never places these by itself, so built courses look the same.
+const THEME_EXTRAS := {
+	"orchard": ["beehives", "well"], "trulli": ["well"], "kent_downs": ["sheep", "duck_pond"], "brittany": ["sheep", "well"],
+	"alps_meadow": ["sheep", "beehives"], "golden_hills": ["sheep"],
+	"farm_fields": ["sheep", "well", "duck_pond", "beehives"], "farm_corn": ["well", "beehives", "duck_pond"],
+	"frost": ["snowman_family", "sled_dogs"], "alps_snow": ["snowman_family", "ski_hut"], "trondelag": ["ice_fishing_hut"],
+	"phillip_island": ["penguin_colony", "seals"],
+	"polar_plain": ["penguin_colony", "snowman_family", "sled_dogs", "polar_bear"],
+	"polar_glacier": ["penguin_colony", "seals", "polar_bear"],
+	"polar_fjord": ["seals", "ice_fishing_hut", "sled_dogs"],
+	"polar_night": ["snowman_family", "sled_dogs", "ice_fishing_hut", "polar_bear"],
+	"desert": ["camels", "oasis", "tumbleweed"], "park_desert": ["cactus_garden", "rusty_car"],
+	"canyon_cactus": ["cactus_garden", "tumbleweed"], "canyon_ranch": ["rusty_car", "tumbleweed"],
+	"canyon_mesa": ["tumbleweed", "rusty_car"], "canyon_mine": ["rusty_car"],
+	"jungle_canopy": ["tree_house", "monkeys"], "jungle_falls": ["monkeys", "totem"],
+	"jungle_temple": ["temple_stairs", "totem", "monkeys"], "jungle_swamp": ["tree_house"],
+	"city_tokyo": ["bus_stop", "taxi_rank", "food_truck"], "city_dubai": ["fountain", "taxi_rank"],
+	"city_london": ["bus_stop", "fountain", "taxi_rank"], "city_bangkok": ["food_truck", "bus_stop"],
+	"gran_canaria": ["palm_hut", "surfboards", "deck_chairs", "ice_cream_van", "crabs"],
+	"sardinia": ["deck_chairs", "crabs", "pier_end"], "malta": ["pier_end", "ice_cream_van"],
+	"island": ["palm_hut", "surfboards", "crabs"], "harbour_breakwater": ["pier_end"],
+	"sky": ["kites", "rock_ring"], "sky_falls": ["rock_ring"], "sky_isles": ["rock_ring", "kites"], "sky_balloons": ["kites"],
+	"space": ["satellite_dish", "astronauts"], "moon_base": ["satellite_dish", "astronauts", "moon_flag"],
+	"moon_leap": ["astronauts", "rock_ring", "moon_flag"], "moon_rim": ["satellite_dish", "rock_ring", "moon_flag"],
+	"park_wonder": ["swing_ride", "hot_dog_stand", "balloon_seller"], "park_lake": ["hot_dog_stand", "balloon_seller"],
+	"park_carolina": ["hot_dog_stand"], "fair_rides": ["swing_ride", "hot_dog_stand", "balloon_seller"], "fair_coaster": ["swing_ride", "balloon_seller"],
+	"hall_red": ["scoreboard", "podium", "camera_tower"], "hall_green": ["scoreboard", "podium", "camera_tower"],
+	"hall_blue": ["scoreboard", "podium", "camera_tower"], "hall_neon": ["scoreboard", "podium", "camera_tower"],
+}
+
 var track: TrackPath
 var theme: Dictionary
 ## Only the landmarks put down by hand, with no trackside things or trees,

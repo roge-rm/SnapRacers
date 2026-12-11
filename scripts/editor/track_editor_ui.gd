@@ -108,26 +108,37 @@ const LANDMARKS := [
 	["Parasols", "parasols"], ["Windsurfers", "windsurf"], ["Boats", "boats"],
 	["Grandstand", "grandstand"], ["Pit building", "pit_building"], ["Billboard", "billboard"], ["Marshal post", "marshal_post"],
 	["Flag", "flag"], ["Lamp post", "lamp_post"], ["Fans", "fans"], ["Tire stack", "tire_stack"], ["Barrier stack", "barrier_stack"],
+	["Sheep", "sheep"], ["Well", "well"], ["Duck pond", "duck_pond"], ["Beehives", "beehives"],
+	["Penguin colony", "penguin_colony"], ["Snowman family", "snowman_family"], ["Ski lift hut", "ski_hut"], ["Sled dogs", "sled_dogs"],
+	["Seals on ice", "seals"], ["Ice fishing hut", "ice_fishing_hut"], ["Polar bears", "polar_bear"],
+	["Cactus garden", "cactus_garden"], ["Camels", "camels"], ["Oasis", "oasis"], ["Rusty car", "rusty_car"], ["Tumbleweed", "tumbleweed"],
+	["Tree house", "tree_house"], ["Monkeys", "monkeys"], ["Temple stairs", "temple_stairs"], ["Totem pole", "totem"],
+	["Bus stop", "bus_stop"], ["Fountain", "fountain"], ["Taxi rank", "taxi_rank"], ["Food truck", "food_truck"],
+	["Palm hut", "palm_hut"], ["Surfboards", "surfboards"], ["Deck chairs", "deck_chairs"], ["Ice cream van", "ice_cream_van"],
+	["Crabs", "crabs"], ["Pier end", "pier_end"],
+	["Satellite dish", "satellite_dish"], ["Astronauts", "astronauts"], ["Ring of rocks", "rock_ring"], ["Kites", "kites"], ["Moon flag", "moon_flag"],
+	["Swing ride", "swing_ride"], ["Hot dog stand", "hot_dog_stand"], ["Balloon seller", "balloon_seller"],
+	["Scoreboard", "scoreboard"], ["Podium", "podium"], ["Start lights", "start_lights"], ["Camera tower", "camera_tower"],
 ]
 ## The first group, "This theme", has no list here: it's the course theme's
 ## own props (see _group_props).
 const LANDMARK_GROUPS := [
 	["This theme", []],
-	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales", "tractor", "igloo"]],
+	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales", "tractor", "igloo", "sheep", "well", "duck_pond", "beehives"]],
 	["Castles", ["castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
 	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump", "market_stalls", "container_ship", "drawbridge_towers", "gantry_crane", "icebreaker"]],
-	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras", "oryx", "iceberg", "ice_cave", "basalt_columns", "smoking_vent", "obsidian"]],
+	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras", "oryx", "iceberg", "ice_cave", "basalt_columns", "smoking_vent", "obsidian", "polar_bear", "seals", "tumbleweed"]],
 	["Trees & plants", ["broadleaf", "maple", "sakura", "gum_tree", "peach", "lemon", "cobnut_tree", "birch", "pine", "snowy_pine", "cypress", "palm", "olive", "stone_pine", "jungle_tree", "jungle_sapling", "cactus", "jungle_bush", "fern", "reeds", "bush", "tree_clump", "hedge_row", "mango_tree"]],
-	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles", "dragon_boat", "egg_tart_stall", "hoopla", "coconut_shy", "candyfloss_stall", "bulb_arch"]],
-	["Parks", ["station", "ferris_wheel", "old_banking", "control_tower", "spectator_bank", "viewing_deck", "kart_office", "kart_row", "carousel", "drop_tower", "waltzer", "teacups", "helter_skelter", "big_top", "dodgems", "coaster_station"]],
-	["Alpine", ["chalet", "alpine_church", "cable_car", "ski_jump", "snowy_peak"]],
-	["Desert", ["dune", "mesa", "butte", "saloon", "water_tower", "saguaro", "mine_carts", "windpump"]],
-	["Jungle", ["stepped_pyramid", "stone_head", "waterfall", "rope_bridge", "canopy_walk", "karst", "jungle_hut", "parrots"]],
-	["City", ["skyscraper", "neon_tower", "lantern_gate", "tunnel_mouth", "spire_tower", "clock_tower", "overpass", "chedi", "city_block", "townhouses", "double_decker", "tuk_tuk", "traffic_light", "neon_sign", "phone_box"]],
-	["Beach", ["beach_hotel", "beach_hut", "lifeguard_tower", "sandcastle", "watchtower", "harbour_fort", "penguins", "parasols", "windsurf", "boats"]],
-	["Sky", ["hot_air_balloon", "airship", "sky_dock", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_isle", "cloud_puff"]],
-	["Moon", ["glass_dome", "lander", "launch_gantry", "moon_rover", "crater", "big_crater"]],
-	["Polar", ["penguins", "igloo", "iceberg", "icebreaker", "ice_cave", "snowmobiles", "snowman", "snowy_pine", "snowy_peak", "snowy_chalet"]],
+	["Trackside", ["grandstand", "pit_building", "billboard", "marshal_post", "flag", "lamp_post", "fans", "tire_stack", "barrier_stack", "snowmobiles", "dragon_boat", "egg_tart_stall", "hoopla", "coconut_shy", "candyfloss_stall", "bulb_arch", "scoreboard", "podium", "start_lights", "camera_tower"]],
+	["Parks", ["station", "ferris_wheel", "old_banking", "control_tower", "spectator_bank", "viewing_deck", "kart_office", "kart_row", "carousel", "drop_tower", "waltzer", "teacups", "helter_skelter", "big_top", "dodgems", "coaster_station", "swing_ride", "hot_dog_stand", "balloon_seller"]],
+	["Alpine", ["chalet", "alpine_church", "cable_car", "ski_jump", "snowy_peak", "snowman_family", "ski_hut", "sled_dogs"]],
+	["Desert", ["dune", "mesa", "butte", "saloon", "water_tower", "saguaro", "mine_carts", "windpump", "cactus_garden", "camels", "oasis", "rusty_car", "tumbleweed"]],
+	["Jungle", ["stepped_pyramid", "stone_head", "waterfall", "rope_bridge", "canopy_walk", "karst", "jungle_hut", "parrots", "tree_house", "monkeys", "temple_stairs", "totem"]],
+	["City", ["skyscraper", "neon_tower", "lantern_gate", "tunnel_mouth", "spire_tower", "clock_tower", "overpass", "chedi", "city_block", "townhouses", "double_decker", "tuk_tuk", "traffic_light", "neon_sign", "phone_box", "billboard", "bus_stop", "fountain", "taxi_rank", "food_truck"]],
+	["Beach", ["beach_hotel", "beach_hut", "lifeguard_tower", "sandcastle", "watchtower", "harbour_fort", "penguins", "parasols", "windsurf", "boats", "palm_hut", "surfboards", "deck_chairs", "ice_cream_van", "crabs", "pier_end"]],
+	["Sky", ["hot_air_balloon", "airship", "sky_dock", "falls_isle", "rainbow", "weather_vane", "windmill_isle", "sky_lighthouse", "sky_isle", "cloud_puff", "kites", "rock_ring"]],
+	["Moon", ["glass_dome", "lander", "launch_gantry", "moon_rover", "crater", "big_crater", "satellite_dish", "astronauts", "rock_ring", "moon_flag"]],
+	["Polar", ["penguins", "igloo", "iceberg", "icebreaker", "ice_cave", "snowmobiles", "snowman", "snowy_pine", "snowy_peak", "snowy_chalet", "penguin_colony", "snowman_family", "ski_hut", "sled_dogs", "seals", "ice_fishing_hut", "polar_bear"]],
 ]
 const SURFACES := [["Road", "asphalt"], ["Concrete", "concrete"], ["Dirt", "dirt"], ["Gravel", "gravel"], ["Grass", "grass"], ["Mud", "mud"], ["Sand", "sand"], ["Shallows", "shallows"], ["Ice", "ice"]]
 ## "Auto" has walls only where you'd fall off, and grass runoff everywhere
@@ -854,15 +865,15 @@ func _name_tile(tile: Control, text: String) -> void:
 	label.offset_right = -3.0
 
 
-## The props a group offers. "This theme" is the theme's landmarks and
-## fillers that have a landmark entry, each once.
+## The props a group offers. "This theme" is the theme's landmarks, fillers
+## and extras (see Scenery.THEME_EXTRAS) that have a landmark entry, each once.
 func _group_props(index: int) -> Array:
 	if index != 0:
 		return LANDMARK_GROUPS[index][1]
 	var theme := Scenery.theme_named(_theme_id)
 	var known := LANDMARKS.map(func(l): return l[1])
 	var found: Array = []
-	for prop in theme.get("landmarks", []) + theme.get("fillers", {}).keys():
+	for prop in theme.get("landmarks", []) + theme.get("fillers", {}).keys() + Scenery.THEME_EXTRAS.get(_theme_id, []):
 		if prop in known and not prop in found:
 			found.append(prop)
 	return found

@@ -253,7 +253,8 @@ func _landmarks() -> void:
 	ui.show_course(sky_course, 0.0, [], false)
 	await frames()
 	var focused := get_viewport().gui_get_focus_owner()
-	check(_shown_props().size() == 2 and focused != null and ui._tiles.is_ancestor_of(focused), "changing from sky to ground removes excluded landmarks and safely restores tile focus")
+	var on_ground := ui._group_props(sky_group).filter(func(prop): return not prop in Props.BELOW_ROAD)
+	check(_shown_props().size() == on_ground.size() and on_ground.size() < ui._group_props(sky_group).size() and focused != null and ui._tiles.is_ancestor_of(focused), "changing from sky to ground removes excluded landmarks and safely restores tile focus")
 
 
 func _shown_props() -> Array:

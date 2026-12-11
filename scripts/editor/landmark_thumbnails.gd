@@ -86,6 +86,9 @@ func _process(_delta: float) -> void:
 	_camera.size = room * 2.8
 	# Tall thin things, like trees, are framed by their height instead.
 	var built := kit.bounds()
+	# Props that are nearly all moving parts, like kites, are framed by those.
+	if built.size.y < 1.0:
+		built = kit.bounds(true)
 	if not _current in Props.OFF_THE_GROUND and built.size.y > room * 2.4:
 		middle = Vector3(0.0, built.get_center().y, 0.0)
 		_camera.size = built.size.y * 1.2
