@@ -25,6 +25,8 @@ const LANDMARK_LAYER := 1 << 19
 ## A landmark keeps this far from the edge of the road, as well as its own
 ## room.
 const LANDMARK_GAP := Props.LANDMARK_GAP
+## From a landmark's room to the curb along a split's island.
+const ISLAND_GAP := 1.0
 const HIGHLIGHT := Color(0.702, 0.616, 1.0, 0.45)
 
 ## Each kind of piece's road, made once: key -> [mesh, collision shape].
@@ -759,12 +761,30 @@ func _clear_of_road(mark: Dictionary) -> bool:
 		if Props.solid_near(mark, track.points, course.width * 0.5 + TrackPath.KERB + TrackBuilder.WALL_THICKNESS + LANDMARK_GAP):
 			return false
 	else:
-		for p in track.points:
-			if Vector2(p.x, p.z).distance_to(at) < room:
+		for k in track.points.size():
+			var p := track.points[k]
+			if track.has_splits and track.split_sample(k):
+				if not _clear_of_split(at, own, k):
+					return false
+			elif Vector2(p.x, p.z).distance_to(at) < room:
 				return false
 	if Props.AFLOAT.has(mark.prop):
 		return _afloat_ok(mark)
 	return not _in_paint(at, own)
+
+
+## Whether a landmark at `at` taking `own` room is clear of a split's road
+## at sample k, measured from each branch's own edge. In the island between
+## the branches it can come closer, as there's only the curb there.
+func _clear_of_split(at: Vector2, own: float, k: int) -> bool:
+	var p := Vector2(track.points[k].x, track.points[k].z)
+	var lanes := track.lanes_of(k)
+	var gap := TrackPath.KERB + TrackBuilder.WALL_THICKNESS + LANDMARK_GAP
+	if lanes.size() > 1:
+		var across := (at - p).dot(Vector2(track.rights[k].x, track.rights[k].z).normalized())
+		if across > lanes[0].y and across < lanes[1].x:
+			gap = TrackPath.KERB + ISLAND_GAP
+	return track.lane_gap(k, at) >= own + gap
 
 
 ## Whether water of the lakes and rivers is under all of a boat.
@@ -787,6 +807,10 @@ func _mark_height(mark: Dictionary) -> float:
 	var afloat := _afloat_height(mark) if Props.AFLOAT.has(mark.prop) else NAN
 	if not is_nan(afloat):
 		return afloat
+	if track != null:
+		var deck := track.island_deck(Vector2(x, z))
+		if not is_nan(deck):
+			return deck
 	var h := _ground_height(x, z)
 	if track != null and track.waters.has_real():
 		track.waters.ensure(track)

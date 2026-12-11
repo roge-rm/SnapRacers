@@ -910,7 +910,7 @@ func _ready() -> void:
 	# the road itself may be, or karts would pile into it (the walls keep
 	# them off everything else).
 	var road_edge := track.width * 0.5 + TrackPath.KERB
-	_kit.solids = _kit.solids.filter(func(s): return _distance_at(s[0].origin) < SOLID_REACH and not _near_other_road(s[0].origin, road_edge, 0, 0.0))
+	_kit.solids = _kit.solids.filter(func(s): return _distance_at(s[0].origin) < SOLID_REACH and not _on_road(s[0].origin, road_edge))
 	_kit.build(self).gravity = float(theme.get("gravity", 1.0))
 
 
@@ -1059,6 +1059,31 @@ func _near_other_road(at: Vector3, radius: float, own: int, skip: float) -> bool
 	return false
 
 
+## _near_other_road() for the whole road, except that beside a split's
+## island it goes by the branches' own edges, so things in the island can
+## still be solid.
+func _on_road(at: Vector3, radius: float) -> bool:
+	if not track.has_splits:
+		return _near_other_road(at, radius, 0, 0.0)
+	var flat := Vector2(at.x, at.z)
+	var key := Vector2i(floori(at.x / 16.0), floori(at.z / 16.0))
+	for dx in range(-2, 3):
+		for dy in range(-2, 3):
+			for k in _hash.get(key + Vector2i(dx, dy), []):
+				var p := track.points[k]
+				var lanes := track.lanes_of(k) if track.split_sample(k) else PackedVector2Array()
+				if lanes.size() > 1:
+					var across := (flat - Vector2(p.x, p.z)).dot(Vector2(track.rights[k].x, track.rights[k].z).normalized())
+					if across > lanes[0].y and across < lanes[1].x:
+						if track.lane_gap(k, flat) < radius - track.width * 0.5:
+							return true
+						continue
+				var wider := radius + track.outer_half(k) - track.width * 0.5
+				if Vector2(p.x - at.x, p.z - at.z).length() < wider:
+					return true
+	return false
+
+
 func _free(at: Vector3, radius: float, runoff := RUNOFF) -> bool:
 	if _distance_at(at) < _road_clear - RUNOFF + runoff + radius:
 		return false
@@ -1155,7 +1180,14 @@ func _grounded_prop(prop: String, at: Vector3) -> Vector3:
 func _add(prop: String, at: Vector3, facing := -1, mark := {}) -> void:
 	# A boat put down by hand on a lake or river floats on it.
 	var afloat := Props.afloat_height(mark, track.waters) if not mark.is_empty() else NAN
-	at = _grounded_prop(prop, at) if is_nan(afloat) else Vector3(at.x, afloat, at.z)
+	# One put in a raised split's island stands on its deck.
+	var deck := track.island_deck(Vector2(at.x, at.z)) if not mark.is_empty() else NAN
+	if not is_nan(deck):
+		at = Vector3(at.x, deck, at.z)
+	elif is_nan(afloat):
+		at = _grounded_prop(prop, at)
+	else:
+		at = Vector3(at.x, afloat, at.z)
 	var f := facing if facing >= 0 else _facing_road(at)
 	var stack := prop == "tire_stack" or prop == "barrier_stack"
 	if stack:
@@ -1163,7 +1195,7 @@ func _add(prop: String, at: Vector3, facing := -1, mark := {}) -> void:
 	elif not UNBREAKABLE.has(prop):
 		_kit.begin(prop, Props.ROOM.get(prop, 3.0) <= SMALL)
 	var had := _kit.boxes.size()
-	_kit.ground = ground
+	_kit.ground = ground if is_nan(deck) else Callable()
 	if prop == "lamp_post":
 		lamps.append(Props.lamp_post(_kit, at, f))
 	elif mark.has("angle") or mark.has("scale"):
@@ -1171,6 +1203,7 @@ func _add(prop: String, at: Vector3, facing := -1, mark := {}) -> void:
 	else:
 		Props.add(_kit, prop, at, _rng, f)
 	_kit.done()
+	_kit.ground = ground
 	# A lake or pond's water tiles are deep water.
 	if prop == "lake" or prop == "pond":
 		for k in range(had, _kit.boxes.size()):
