@@ -145,6 +145,58 @@ func _run() -> void:
 	var clear := TrackPath.WIDTH * 0.5 + TrackPath.KERB + TrackBuilder.WALL_THICKNESS + Props.LANDMARK_GAP
 	check(not Props.solid_near({"prop": "start_lights", "at": [0, 0], "facing": 0}, road, clear), "start lights stand over the road at their usual size")
 
+	# Castles you drive through: clear of the road and kerb, with headroom.
+	check(Props.GATE_CLEAR >= 2.0 * KartDesign.BUILD_SIZE.y * Grid.PLATE, "castle gates are twice as high as the tallest kart")
+	var lane := TrackPath.WIDTH * 0.5 + TrackPath.KERB
+	for prop in ["castle_gate", "drive_through_castle"]:
+		check(not Props.solid_near({"prop": prop, "at": [0, 0], "facing": 0}, road, clear), "%s stands over a straight road at its usual size" % prop)
+		var castle := SceneryKit.new()
+		Props.add(castle, prop, Vector3.ZERO, RandomNumberGenerator.new(), 0)
+		var low := INF
+		for list: Array in [castle.boxes, castle.cylinders, castle.cones, castle.balls]:
+			for shape: Array in list:
+				var box: AABB = shape[0] * AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
+				if box.position.x < lane and box.end.x > -lane:
+					low = minf(low, box.position.y)
+		for mover: Dictionary in castle.movers:
+			for list: String in ["boxes", "cylinders", "cones", "balls"]:
+				for shape: Array in mover[list]:
+					var box: AABB = (mover.pivot * shape[0]) * AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
+					if box.position.x < lane and box.end.x > -lane:
+						low = minf(low, box.position.y)
+		check(low >= Props.GATE_CLEAR - 0.01, "and nothing over the road and kerb is under %.1f m (%.2f)" % [Props.GATE_CLEAR, low])
+		var across := {"prop": prop, "at": [on_road.x, on_road.z], "facing": 0, "angle": 0}
+		check(editor._clear_of_road(across), "the editor takes %s across the road" % prop)
+		across.angle = 90
+		across.facing = 1
+		check(not editor._clear_of_road(across), "but not turned along it")
+	var bent := CourseDesign.new()
+	bent.name = "Bent"
+	bent.pieces = [{"type": "straight", "length": 3}, {"type": "curve", "turn": "right", "size": 2}, {"type": "straight", "length": 3}]
+	var bent_path := "user://courses/landmark_bent_test.json"
+	bent.save(bent_path)
+	var bent_editor := TrackEditor.new(bent_path)
+	add_child(bent_editor)
+	await get_tree().process_frame
+	# Halfway round the bend, a normal curve being 48 m in radius.
+	var curve := 96.0 + PI * 48.0 * 0.25
+	var middle := bent_editor.track.point_at(curve)
+	var tangent := bent_editor.track.point_at(curve + 1.0) - bent_editor.track.point_at(curve - 1.0)
+	var turned := posmod(roundi(rad_to_deg(atan2(tangent.x, tangent.z)) / 15.0) * 15, 360)
+	var taken := 0
+	for tried in range(turned - 30, turned + 31, 15):
+		var on_bend := {"prop": "drive_through_castle", "at": [middle.x, middle.z], "facing": posmod(roundi(tried / 90.0), 4), "angle": posmod(tried, 360)}
+		if bent_editor._clear_of_road(on_bend):
+			taken += 1
+	check(taken == 0, "the castle is refused on a bend, even turned to match it (%d degrees)" % turned)
+	var before := bent_editor.track.point_at(48.0)
+	var ahead := bent_editor.track.point_at(49.0) - bent_editor.track.point_at(47.0)
+	var straight_angle := posmod(roundi(rad_to_deg(atan2(ahead.x, ahead.z)) / 15.0) * 15, 360)
+	var on_straight := {"prop": "drive_through_castle", "at": [before.x, before.z], "facing": posmod(roundi(straight_angle / 90.0), 4), "angle": straight_angle}
+	check(bent_editor._clear_of_road(on_straight), "but taken on that course's straight (%d degrees)" % straight_angle)
+	bent_editor.queue_free()
+	DirAccess.remove_absolute(bent_path)
+
 	# The pad picks one up.
 	editor._select(-1)
 	check(editor.pick_next_landmark() and editor._holding.index == 0 and editor._holding.angle == 345 and editor._holding.scale == 1.5, "the pad picks up a placed landmark with its angle and size")

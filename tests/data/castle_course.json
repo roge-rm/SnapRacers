@@ -1,0 +1,20 @@
+{
+	"grid": 32.0,
+	"hills": 0.0,
+	"landmarks": [
+		{"prop": "castle_gate", "at": [0.0, -96.0], "facing": 0, "angle": 0},
+		{"prop": "drive_through_castle", "at": [96.0, -64.0], "facing": 0, "angle": 0}
+	],
+	"laps": 3,
+	"made_by": "",
+	"name": "Castle Test",
+	"theme": "castle",
+	"pieces": [
+		{"type": "straight", "length": 4},
+		{"type": "curve", "turn": "right", "size": 2},
+		{"type": "curve", "turn": "right", "size": 2},
+		{"type": "straight", "length": 4},
+		{"type": "curve", "turn": "right", "size": 2},
+		{"type": "curve", "turn": "right", "size": 2}
+	]
+}

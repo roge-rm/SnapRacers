@@ -59,7 +59,7 @@ const CLOSE_FAILED := "Couldn't close this layout with the available pieces. Adj
 ## The landmarks you can put down, as [name, prop].
 const LANDMARKS := [
 	["Barn", "barn"], ["Silo", "silo"], ["Windmill", "big_windmill"], ["Church", "church"],
-	["Castle", "castle"], ["Tower", "tower"], ["Castle wall", "castle_wall"], ["Lighthouse", "lighthouse"],
+	["Castle", "castle"], ["Castle gate", "castle_gate"], ["Drive through castle", "drive_through_castle"], ["Tower", "tower"], ["Castle wall", "castle_wall"], ["Lighthouse", "lighthouse"],
 	["Rocket", "rocket"], ["Radar", "radar"], ["Factory", "factory"], ["Crane", "crane"],
 	["Tanks", "tanks"], ["Chimney", "chimney"], ["Pithead", "headframe"], ["Digger", "excavator"],
 	["Wind turbine", "wind_turbine"], ["Skyscraper", "skyscraper"], ["Station", "station"], ["Villa", "villa"],
@@ -126,7 +126,7 @@ const LANDMARKS := [
 const LANDMARK_GROUPS := [
 	["This theme", []],
 	["Countryside", ["barn", "silo", "big_windmill", "church", "villa", "cottage", "cabin", "trullo", "stilt_hut", "oast_house", "red_roof", "house", "windmill", "bridge", "snowy_chalet", "tent", "cows", "hay", "cranberry_bog", "drive_through_barn", "corn", "scarecrow", "bales", "tractor", "igloo", "sheep", "well", "duck_pond", "beehives"]],
-	["Castles", ["castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
+	["Castles", ["castle", "castle_gate", "drive_through_castle", "tower", "castle_wall", "turret", "lighthouse", "ruins", "pagoda", "standing_stones"]],
 	["Industry", ["rocket", "radar", "factory", "crane", "tanks", "chimney", "headframe", "excavator", "wind_turbine", "slag_heap", "containers", "tire_pile", "pallets", "smokestacks", "tailings_dump", "market_stalls", "container_ship", "drawbridge_towers", "gantry_crane", "icebreaker"]],
 	["Nature", ["volcano", "mountain", "lake", "pond", "lava_pool", "rocks", "red_rocks", "snowman", "condors", "wombats", "rheas", "kiwis", "capybaras", "oryx", "iceberg", "ice_cave", "basalt_columns", "smoking_vent", "obsidian", "polar_bear", "seals", "tumbleweed"]],
 	["Trees & plants", ["broadleaf", "maple", "sakura", "gum_tree", "peach", "lemon", "cobnut_tree", "birch", "pine", "snowy_pine", "cypress", "palm", "olive", "stone_pine", "jungle_tree", "jungle_sapling", "cactus", "jungle_bush", "fern", "reeds", "bush", "tree_clump", "hedge_row", "mango_tree"]],

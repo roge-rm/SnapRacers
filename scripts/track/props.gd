@@ -49,7 +49,7 @@ const ROOM := {
 	"skyscraper": 9.0, "dune": 9.0, "tower": 4.0, "castle_wall": 8.0, "church": 7.0, "stilt_hut": 4.0,
 	"windmill": 4.5, "wind_turbine": 4.0, "fence": 3.0, "tent": 3.5, "ruins": 5.0, "cactus": 1.2,
 	"headframe": 9.0, "slag_heap": 14.0, "excavator": 22.0, "rocket": 14.0, "radar": 5.0,
-	"volcano": 45.0, "mountain": 40.0, "castle": 26.0, "station": 14.0, "bridge": 16.0,
+	"volcano": 45.0, "mountain": 40.0, "castle": 26.0, "castle_gate": 20.0, "drive_through_castle": 30.0, "station": 14.0, "bridge": 16.0,
 	"lake": 20.0, "pond": 9.0, "lava_pool": 7.0, "lighthouse": 4.0, "big_windmill": 6.0,
 	"sakura": 2.5, "pagoda": 6.0, "ferris_wheel": 16.0, "old_banking": 48.0,
 	"oast_house": 7.0, "standing_stones": 7.0, "control_tower": 5.0, "spectator_bank": 13.0,
@@ -116,7 +116,7 @@ const DEPTH := {"falls_isle": 38.0}
 ## their solid parts is near the road: the cable car, rope bridge, lantern
 ## gate, overpass and start lights put across the road, and the canopy walk at
 ## 1.5 times its size or more.
-const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave", "bulb_arch", "start_lights"]
+const SPANNING := ["canopy_walk", "cable_car", "rope_bridge", "lantern_gate", "overpass", "drive_through_barn", "drawbridge_towers", "gantry_crane", "ice_cave", "bulb_arch", "start_lights", "castle_gate", "drive_through_castle"]
 ## How far past the wall a placed landmark keeps from the road.
 const LANDMARK_GAP := 3.0
 ## Landmarks turn in steps of this many degrees, and come in these sizes.
@@ -332,6 +332,8 @@ static func add(kit: SceneryKit, prop: String, at: Vector3, rng: RandomNumberGen
 		"volcano": volcano(kit, at_grid)
 		"mountain": mountain(kit, at_grid, rng)
 		"castle": castle(kit, at_grid, facing)
+		"castle_gate": castle_gate(kit, at_grid, facing)
+		"drive_through_castle": drive_through_castle(kit, at_grid, facing)
 		"station": station(kit, at_grid, facing)
 		"bridge": stone_bridge(kit, at_grid, facing)
 		"lake": water(kit, at_grid, 18.0, rng)
@@ -1046,6 +1048,139 @@ static func castle(kit: SceneryKit, at: Vector3, facing: int) -> void:
 	kit.cylinder(at + Vector3.UP * 16.0, 0.12, 6.0, BROWN, SceneryKit.SMOOTH)
 	kit.box(at + Vector3(1.0, 20.5, 0.0), Vector3(2.0, 1.2, 0.1), BLUE, SceneryKit.SMOOTH, false)
 	kit.box(at + _turn(Vector3(0.0, 0.0, 10.5), facing), _turn_size(Vector3(3.0, 4.0, 0.3), facing), BROWN, SceneryKit.SMOOTH, false)
+
+
+## Headroom under a castle gate over the road and kerb, in metres: twice the
+## tallest kart (KartDesign.BUILD_SIZE.y plates is 3 m), and more than the
+## barn's 5 m beams.
+const GATE_CLEAR := 7.0
+## How far the gate towers stand from the middle of the road, to their inner
+## faces. Like the barn's walls, it keeps them clear of the road and kerb.
+const GATE_HALF := 12.5
+
+
+## A castle gatehouse over a straight: a square tower either side of the
+## road, the gate arch between them at least GATE_CLEAR high, the portcullis
+## pulled up, banners, flags and a short wall off each tower. Only the towers
+## and walls are solid (see SPANNING). The road runs along its z.
+static func castle_gate(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	_gatehouse(kit, at, 0.0, facing, RED)
+	for side: float in [-1.0, 1.0]:
+		_battlement(kit, at, Vector3(side * 21.5, 0.0, 0.0), 8.0, 7.0, facing)
+
+
+## A whole castle the road drives through: in one gatehouse, through the
+## courtyard and out the other, with curtain walls along both sides. The
+## courtyard reaches out on +x, with the keep, a well and round corner
+## towers. Only walls, towers, the keep and the well are solid, all clear of
+## the road (see SPANNING). The road runs along its z.
+static func drive_through_castle(kit: SceneryKit, at: Vector3, facing: int) -> void:
+	var gate := 16.0
+	var east := 32.0
+	_gatehouse(kit, at, -gate, facing, BLUE)
+	_gatehouse(kit, at, gate, facing, BLUE)
+	# The curtain walls: one beside the road on -x, the far one on +x, and
+	# the front and back walls from the gate towers to the corner towers.
+	var along := gate * 2.0 - 5.0
+	_battlement(kit, at, Vector3(-(GATE_HALF + 1.7), 0.0, 0.0), along, 8.0, facing, true)
+	_battlement(kit, at, Vector3(east, 0.0, 0.0), along - 1.0, 8.0, facing, true)
+	for z: float in [-gate, gate]:
+		_battlement(kit, at, Vector3((GATE_HALF + 5.0 + east - 3.0) * 0.5, 0.0, z), east - 3.0 - GATE_HALF - 5.0, 8.0, facing)
+		tower(kit, at + _turn(Vector3(east, 0.0, z), facing), LIGHT_GREY)
+	# Banners down the wall by the road, facing it.
+	for k in 3:
+		_box(kit, at, Vector3(-(GATE_HALF + 0.45), 3.5, -8.0 + k * 8.0), Vector3(0.1, 3.6, 2.0), facing, [RED, YELLOW, RED][k], SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(-(GATE_HALF + 0.5), 7.0, -8.0 + k * 8.0), Vector3(0.2, 0.2, 2.4), facing, BROWN, SceneryKit.SMOOTH, false)
+	# The keep, with a turret on each corner, a door on the road side and a
+	# flag on top.
+	var keep := Vector3(23.0, 0.0, 0.0)
+	_box(kit, at, keep, Vector3(10.0, 16.0, 10.0), facing, DARK_GREY)
+	for x: float in [-4.5, -1.5, 1.5, 4.5]:
+		for z: float in [-4.55, 4.55]:
+			_box(kit, at, keep + Vector3(x, 16.0, z), Vector3(1.0, 0.9, 0.9), facing, DARK_GREY, SceneryKit.BRICK, false)
+			_box(kit, at, keep + Vector3(z, 16.0, x), Vector3(0.9, 0.9, 1.0), facing, DARK_GREY, SceneryKit.BRICK, false)
+	for x: float in [-5.0, 5.0]:
+		for z: float in [-5.0, 5.0]:
+			var corner := at + _turn(keep + Vector3(x, 0.0, z), facing)
+			kit.cylinder(corner, 1.4, 18.0, DARK_GREY, SceneryKit.BRICK, true)
+			kit.cone(corner + Vector3.UP * 18.0, 1.8, 3.5, RED)
+	_box(kit, at, keep + Vector3(-5.05, 0.0, 0.0), Vector3(0.2, 3.6, 2.4), facing, BROWN, SceneryKit.SMOOTH, false)
+	_box(kit, at, keep + Vector3(-6.0, 0.0, 0.0), Vector3(2.0, 0.4, 3.4), facing, LIGHT_GREY, SceneryKit.BRICK, false)
+	for y: float in [6.0, 10.5]:
+		for z: float in [-2.5, 2.5]:
+			_box(kit, at, keep + Vector3(-5.05, y, z), Vector3(0.2, 1.4, 0.6), facing, BLACK, SceneryKit.SMOOTH, false)
+	_pennant(kit, at + _turn(keep + Vector3(0.0, 16.0, 0.0), facing), 5.0, BLUE)
+	# Life in the courtyard.
+	well(kit, at + _turn(Vector3(18.0, 0.0, 10.5), facing), facing)
+	bales(kit, at + _turn(Vector3(28.0, 0.0, -10.5), facing), facing + 1)
+
+
+## A gatehouse across the road `z` along the prop: two square towers with
+## their inner faces GATE_HALF either side, the stepped arch between them,
+## the portcullis pulled up into it, the wooden doors swung back against the
+## towers, banners and flags.
+static func _gatehouse(kit: SceneryKit, at: Vector3, z: float, facing: int, banner: Color) -> void:
+	var high := 13.0
+	var deep := 5.0
+	var stone := LIGHT_GREY
+	var trim := LIGHT_GREY.darkened(0.15)
+	for side: float in [-1.0, 1.0]:
+		var middle := Vector3(side * (GATE_HALF + 2.5), 0.0, z)
+		_box(kit, at, middle, Vector3(5.0, high, deep), facing, stone)
+		for k in 3:
+			for e: float in [-2.2, 2.2]:
+				_box(kit, at, middle + Vector3(-2.0 + k * 2.0, high, e), Vector3(1.0, 0.9, 0.6), facing, stone, SceneryKit.BRICK, false)
+				_box(kit, at, middle + Vector3(e, high, -2.0 + k * 2.0), Vector3(0.6, 0.9, 1.0), facing, stone, SceneryKit.BRICK, false)
+		for y: float in [4.5, 8.5]:
+			for e: float in [-1.0, 1.0]:
+				_box(kit, at, middle + Vector3(0.0, y, e * (deep * 0.5 + 0.03)), Vector3(0.5, 1.3, 0.1), facing, BLACK, SceneryKit.SMOOTH, false)
+		_pennant(kit, at + _turn(middle + Vector3(0.0, high, 0.0), facing), 4.0, banner)
+		# A door leaf swung back flat against the tower, and a lamp over it.
+		_box(kit, at, Vector3(side * (GATE_HALF - 0.2), 0.0, z), Vector3(0.3, GATE_CLEAR - 1.0, deep - 0.6), facing, BROWN, SceneryKit.SMOOTH, false)
+		for y: float in [1.2, 4.2]:
+			_box(kit, at, Vector3(side * (GATE_HALF - 0.4), y, z), Vector3(0.12, 0.3, deep - 0.8), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+		for e: float in [-1.0, 1.0]:
+			_box(kit, at, Vector3(side * (GATE_HALF - 0.25), 5.0, z + e * (deep * 0.5 + 0.2)), Vector3(0.5, 0.5, 0.4), facing, Color("#fff1d6"), SceneryKit.LAMP, false)
+	# Over the road: stepped down at the sides like an arch, GATE_CLEAR at the
+	# lowest, with crenels along the top.
+	_box(kit, at, Vector3(0.0, GATE_CLEAR + 2.0, z), Vector3(GATE_HALF * 2.0, high - GATE_CLEAR - 2.0, deep), facing, stone, SceneryKit.BRICK, false)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, at, Vector3(side * (GATE_HALF - 1.5), GATE_CLEAR, z), Vector3(3.0, 2.0, deep + 0.3), facing, trim, SceneryKit.BRICK, false)
+		_box(kit, at, Vector3(side * (GATE_HALF - 4.75), GATE_CLEAR + 1.0, z), Vector3(3.5, 1.0, deep + 0.3), facing, trim, SceneryKit.BRICK, false)
+	_box(kit, at, Vector3(0.0, GATE_CLEAR + 2.0, z), Vector3(GATE_HALF * 2.0 - 13.0, 0.5, deep + 0.3), facing, trim, SceneryKit.BRICK, false)
+	for k in 12:
+		for e: float in [-1.0, 1.0]:
+			_box(kit, at, Vector3(-11.0 + k * 2.0, high, z + e * 2.2), Vector3(1.0, 0.9, 0.6), facing, stone, SceneryKit.BRICK, false)
+	# The portcullis, pulled up so only its points show under the arch.
+	for k in 11:
+		var x := -10.0 + k * 2.0
+		var under := GATE_CLEAR + (2.0 if absf(x) < 6.0 else 1.0 if absf(x) < 9.5 else 0.0)
+		_box(kit, at, Vector3(x, under - 0.6, z), Vector3(0.25, 0.6, 0.25), facing, DARK_GREY, SceneryKit.SMOOTH, false)
+	# A banner over the arch on each face.
+	for e: float in [-1.0, 1.0]:
+		_box(kit, at, Vector3(0.0, GATE_CLEAR + 2.8, z + e * (deep * 0.5 + 0.05)), Vector3(2.4, 2.6, 0.1), facing, banner, SceneryKit.SMOOTH, false)
+		_box(kit, at, Vector3(0.0, GATE_CLEAR + 3.8, z + e * (deep * 0.5 + 0.11)), Vector3(1.0, 1.0, 0.04), facing, YELLOW, SceneryKit.SMOOTH, false)
+
+
+## A stretch of castle wall `length` long and `high` tall centred on
+## `middle`, along the prop's x, or its z if `across`, with crenels along
+## both edges of its top.
+static func _battlement(kit: SceneryKit, at: Vector3, middle: Vector3, length: float, high: float, facing: int, across := false) -> void:
+	var turn := 1 if across else 0
+	_box(kit, at, middle, _turn_size(Vector3(length, high, 2.4), turn), facing, LIGHT_GREY)
+	var count := maxi(1, floori(length / 2.0))
+	for k in count:
+		var step := (k - (count - 1) * 0.5) * 2.0
+		for e: float in [-0.9, 0.9]:
+			_box(kit, at, middle + _turn(Vector3(step, high, e), turn), _turn_size(Vector3(1.0, 0.9, 0.6), turn), facing, LIGHT_GREY, SceneryKit.BRICK, false)
+
+
+## A flag pole `pole` metres tall standing on `foot`, its flag flapping.
+static func _pennant(kit: SceneryKit, foot: Vector3, pole: float, colour: Color) -> void:
+	kit.cylinder(foot, 0.08, pole, WHITE, SceneryKit.SMOOTH)
+	kit.begin_mover(Transform3D(Basis.IDENTITY, foot + Vector3.UP * (pole - 0.7)), {"swing": Vector3.UP, "angle": 0.35, "rate": 2.2})
+	kit.box(foot + Vector3(0.8, pole - 1.2, 0.0), Vector3(1.6, 1.0, 0.06), colour, SceneryKit.SMOOTH, false)
+	kit.end_mover()
 
 
 static func station(kit: SceneryKit, at: Vector3, facing: int) -> void:
