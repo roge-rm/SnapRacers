@@ -43,6 +43,7 @@ func _ready() -> void:
 	_design()
 	await _editor(false)
 	await _editor(true)
+	await _wide_island()
 	await _run()
 	Game.settings.clear()
 	Game.settings.parse(saved)
@@ -112,6 +113,31 @@ func _editor(raised: bool) -> void:
 	else:
 		check(absf(height) < 0.2, "on the ground split it stands on the ground (%.2f m)" % height)
 	editor.queue_free()
+	await get_tree().process_frame
+
+
+## With a wide adjustable split up off the ground, the fillers the scenery
+## puts in its island stand on the deck.
+func _wide_island() -> void:
+	var data := _load()
+	data.pieces[2] = {"type": "adjustable_split", "metres": 96.0, "island": 40.0}
+	var track := TrackPath.from_dict(data)
+	var dressing := Scenery.new(track, track.theme)
+	host.add_child(dressing)
+	await get_tree().process_frame
+	var on_deck := 0
+	var off_deck := 0
+	for spot: Array in dressing._placed:
+		var at: Vector3 = spot[0]
+		var deck := track.island_deck(Vector2(at.x, at.z))
+		if is_nan(deck):
+			continue
+		if absf(at.y - deck) < 0.2:
+			on_deck += 1
+		else:
+			off_deck += 1
+	check(not track.walled_splits.is_empty() and on_deck > 0 and off_deck == 0, "on a wide raised split the island's fillers stand on its deck (%d on, %d off)" % [on_deck, off_deck])
+	dressing.queue_free()
 	await get_tree().process_frame
 
 

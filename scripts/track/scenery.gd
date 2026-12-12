@@ -1177,11 +1177,13 @@ func _grounded_prop(prop: String, at: Vector3) -> Vector3:
 	return Vector3(at.x, low, at.z)
 
 
-func _add(prop: String, at: Vector3, facing := -1, mark := {}) -> void:
+## `island` is for fillers put in a split's island, which stand on its deck
+## when it's raised, like props put down by hand.
+func _add(prop: String, at: Vector3, facing := -1, mark := {}, island := false) -> void:
 	# A boat put down by hand on a lake or river floats on it.
 	var afloat := Props.afloat_height(mark, track.waters) if not mark.is_empty() else NAN
 	# One put in a raised split's island stands on its deck.
-	var deck := track.island_deck(Vector2(at.x, at.z)) if not mark.is_empty() else NAN
+	var deck := track.island_deck(Vector2(at.x, at.z)) if island or not mark.is_empty() else NAN
 	if not is_nan(deck):
 		at = Vector3(at.x, deck, at.z)
 	elif is_nan(afloat):
@@ -1349,7 +1351,7 @@ func _island_props() -> void:
 		for spot in _placed:
 			clear = clear and Vector2(spot[0].x - at.x, spot[0].z - at.z).length() >= spot[1] + 3.0
 		if clear:
-			_add(choices[_rng.randi() % choices.size()], at)
+			_add(choices[_rng.randi() % choices.size()], at, -1, {}, true)
 
 
 ## Lamp posts along the road, just past the runoff, taking turns on each side,

@@ -145,6 +145,8 @@ var has_splits := false
 var walled_splits := {}
 ## Whether it has a loop or a corkscrew: -1 until has_turns_over() looks.
 var _turns_over := -1
+## The split samples, for island_sample(), found on first use after build().
+var _split_ks := PackedInt32Array()
 var _corkscrew := -1
 ## How high the road's ground is under each sample (see road_ground()).
 var grounds := PackedFloat32Array()
@@ -377,6 +379,7 @@ static func grown_landmarks(marks: Array, grow: float) -> Array:
 ## Clicks the pieces together and samples the line down the middle.
 func build() -> void:
 	_turns_over = -1
+	_split_ks.clear()
 	_corkscrew = -1
 	_line = null
 	points.clear()
@@ -996,11 +999,13 @@ func lane_gap(k: int, at: Vector2) -> float:
 func island_sample(at: Vector2) -> int:
 	if not has_splits:
 		return -1
+	if _split_ks.is_empty():
+		for k in points.size():
+			if split_sample(k):
+				_split_ks.append(k)
 	var best := -1
 	var best_gap := INF
-	for k in points.size():
-		if not split_sample(k):
-			continue
+	for k in _split_ks:
 		var gap := Vector2(points[k].x, points[k].z).distance_squared_to(at)
 		if gap < best_gap:
 			best_gap = gap
@@ -1018,6 +1023,8 @@ func island_sample(at: Vector2) -> int:
 ## How high the deck of a raised split's island is at `at` (flat x and z),
 ## or NAN where there's no raised island.
 func island_deck(at: Vector2) -> float:
+	if walled_splits.is_empty():
+		return NAN
 	var k := island_sample(at)
 	return points[k].y if k >= 0 and walled_split_sample(k) else NAN
 
