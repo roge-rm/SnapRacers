@@ -198,6 +198,22 @@ class Runner:
 		Sounds.music(name)
 		check(Sounds._music == race, "asking for the current race tune leaves it playing")
 
+		Sounds.music(name, true, true)
+		var looped := Sounds._music
+		var length := looped.stream.get_length()
+		var fade := minf(Sounds.RACE_FADE, length * 0.5)
+		check(looped != race and (looped.stream as AudioStreamOggVorbis).loop, "a race's shuffle plays a looping tune")
+		Sounds._menu_near_end(length - fade + 0.05)
+		check(Sounds._music == looped, "the race tune doesn't fade at the end of its first play")
+		Sounds._menu_near_end(0.5)
+		Sounds._menu_near_end(length - fade - 0.5)
+		check(Sounds._music == looped, "it loops round and plays again")
+		Sounds._menu_near_end(length - fade + 0.05)
+		var next := Sounds._music
+		check(next != looped and Sounds.music_playing() != name, "after two plays it moves on to another tune")
+		await get_tree().create_timer(1.0).timeout
+		check(looped.is_inside_tree() and next.volume_linear < db_to_linear(Sounds.MUSIC_LEVEL) * 0.5, "and fades over about ten seconds")
+
 		Sounds.music("menu")
 		check(Sounds.music_playing() != "menu" and Sounds.music_playing() != last, "returning from a race continues the shuffle")
 		var remaining := Sounds._menu_bag.duplicate()

@@ -36,6 +36,10 @@ const SUB_BUSES := {
 }
 ## How long one tune takes to fade into the next.
 const CROSSFADE := 1.2
+## In a race each tune plays this many times through, joined with no fade,
+## then fades into the next over RACE_FADE seconds.
+const RACE_PLAYS := 2
+const RACE_FADE := 10.0
 ## How loud the music plays at full volume. The tunes are mixed loud, and
 ## under the karts they want to sit back a little.
 const MUSIC_LEVEL := -6.0
@@ -78,6 +82,11 @@ static var _music: AudioStreamPlayer
 static var _music_fade: Tween
 static var _music_name := ""
 static var _shuffling := false
+## Whether the shuffle is a race's, which loops each tune RACE_PLAYS times.
+static var _racing := false
+## How many times the race tune has come back round to its start.
+static var _race_loops := 0
+static var _race_last_position := 0.0
 ## What music() was last asked for.
 static var _asked := ""
 static var _menu_started := false
@@ -219,14 +228,17 @@ static func play_at(name: String, where: Node3D, volume_db := 0.0, pitch := 1.0,
 ## that's already playing leaves it going. "" fades the music out.
 ## "menu" plays the menu tune once, then shuffles through the race tunes.
 ## With `shuffle` any other tune plays once and the shuffle follows too.
-static func music(name: String, shuffle := false) -> void:
+## With `racing` too, each tune plays RACE_PLAYS times through before the next.
+static func music(name: String, shuffle := false, racing := false) -> void:
 	shuffle = shuffle or name == "menu"
-	if shuffle == _shuffling and name == _asked:
+	racing = racing and shuffle
+	if shuffle == _shuffling and racing == _racing and name == _asked:
 		return
 	var host := _host_node()
 	if host == null:
 		return
 	_shuffling = shuffle
+	_racing = racing
 	_asked = name
 	if shuffle and not _menu_started:
 		_menu_started = true
@@ -238,8 +250,10 @@ static func music(name: String, shuffle := false) -> void:
 	_start_music(name, host)
 
 
-static func _start_music(name: String, host: SoundHost) -> void:
+static func _start_music(name: String, host: SoundHost, fade := CROSSFADE) -> void:
 	_music_name = name
+	_race_loops = 0
+	_race_last_position = 0.0
 	if _music_fade != null:
 		_music_fade.kill()
 		_music_fade = null
@@ -249,12 +263,12 @@ static func _start_music(name: String, host: SoundHost) -> void:
 	var tree := host.get_tree() if host.is_inside_tree() else Engine.get_main_loop() as SceneTree
 	if old != null:
 		var out := tree.create_tween().bind_node(old)
-		out.tween_property(old, "volume_linear", 0.001, CROSSFADE)
+		out.tween_property(old, "volume_linear", 0.001, fade)
 		out.tween_callback(old.queue_free)
 	var tune := stream("music/" + name) if name != "" else null
 	if tune == null:
 		return
-	if _shuffling:
+	if _shuffling and not _racing:
 		# The imported tunes loop. Only this player ends.
 		tune = tune.duplicate()
 		(tune as AudioStreamOggVorbis).loop = false
@@ -263,11 +277,11 @@ static func _start_music(name: String, host: SoundHost) -> void:
 	_music.bus = MUSIC_BUS
 	_music.volume_db = -60.0
 	_music.autoplay = audible()
-	if _shuffling:
+	if _shuffling and not _racing:
 		_music.finished.connect(_menu_finished.bind(_music))
 	host.add_child(_music)
 	_music_fade = tree.create_tween().bind_node(_music)
-	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), CROSSFADE)
+	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), fade)
 	host.set_process(_shuffling and _music.autoplay)
 
 
@@ -281,6 +295,17 @@ static func _menu_near_end(position: float) -> void:
 	if not _shuffling or _music == null:
 		return
 	var length := _music.stream.get_length()
+	if _racing:
+		# The race player loops, so count each time it jumps back to the start.
+		if position < _race_last_position - length * 0.5:
+			_race_loops += 1
+		_race_last_position = position
+		var fade := minf(RACE_FADE, length * 0.5)
+		if _race_loops >= RACE_PLAYS - 1 and position >= length - fade:
+			var host := _host_node()
+			if host != null:
+				_start_music(_next_menu_tune(), host, fade)
+		return
 	if length > CROSSFADE and position >= length - CROSSFADE:
 		_menu_finished(_music)
 
