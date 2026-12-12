@@ -65,7 +65,7 @@ const ROAD_KEEP := 4.0
 ## Painted ground that makes an island where it's in water, how high an
 ## island stands over the water, and how wide the shelf round it is, which
 ## comes up under the water to just below the surface at the paint's edge.
-const ISLAND_PAINT := ["grass", "sand", "mud", "gravel"]
+const ISLAND_PAINT := ["grass", "sand", "gravel"]
 const ISLAND_TOP := 0.7
 const ISLAND_SHELF := 12.0
 
@@ -681,6 +681,16 @@ func _raise_islands() -> void:
 	for square: Vector2i in land.squares:
 		lo = lo.min(Vector2(square) * PaintedAreas.CELL)
 		hi = hi.max(Vector2(square + Vector2i.ONE) * PaintedAreas.CELL)
+	# The paint is on the course as made; a mirror is its own inverse, so
+	# its corners mirrored bound it in the race layout.
+	if _layout.is_valid():
+		var corners: Array[Vector2] = [lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]
+		lo = Vector2(INF, INF)
+		hi = Vector2(-INF, -INF)
+		for corner in corners:
+			var at: Vector2 = _layout.call(corner.x, corner.y)
+			lo = lo.min(at)
+			hi = hi.max(at)
 	var reach := ISLAND_SHELF * 0.5
 	var x0 := maxi(0, floori((lo.x - reach - origin.x) / CELL))
 	var x1 := mini(cols - 1, ceili((hi.x + reach - origin.x) / CELL))
@@ -692,6 +702,8 @@ func _raise_islands() -> void:
 			if wet[i] == 0 or bodies[wet[i] - 1].type != "water":
 				continue
 			var spot := origin + Vector2(x, z) * CELL
+			if _layout.is_valid():
+				spot = _layout.call(spot.x, spot.y)
 			var wide := land.field_of(spot.x, spot.y, ISLAND_PAINT, ISLAND_SHELF)
 			if wide <= 0.0:
 				continue

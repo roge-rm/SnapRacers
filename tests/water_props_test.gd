@@ -42,6 +42,7 @@ func _ready() -> void:
 	Game.settings.set_value("race", "time", "day")
 	var data := course_data()
 	await _editor(data)
+	_mirrored(data)
 	await _race(data)
 	Game.settings.clear()
 	Game.settings.parse(saved)
@@ -115,6 +116,24 @@ func _editor(data: Dictionary) -> void:
 	editor._holding = {}
 	editor.queue_free()
 	await get_tree().process_frame
+
+
+## On the mirrored layout the island is at the island's mirrored spot, and
+## a palm put down on it is mirrored onto it, over the water.
+func _mirrored(data: Dictionary) -> void:
+	var mirrored_data := data.duplicate()
+	mirrored_data.landmarks = [{"prop": "palm", "at": [ISLAND.x, ISLAND.y], "facing": 0, "angle": 0}]
+	var track := TrackPath.from_dict(mirrored_data)
+	track.apply_layout(true, false)
+	var waters := track.waters
+	waters.ensure(track)
+	var level: float = waters.levels[0]
+	var at: Array = track.landmarks[0].at
+	var palm := Vector2(float(at[0]), float(at[1]))
+	var ground := waters.ground_at(palm.x, palm.y)
+	check(palm.distance_to(ISLAND) > 20.0, "mirroring moves the palm (%.0f m)" % palm.distance_to(ISLAND))
+	check(ground > level + 0.4 and is_nan(waters.level_at(palm.x, palm.y)), "on a mirrored race the palm stands on the island over the lake (%.2f, the lake %.2f)" % [ground, level])
+	check(is_finite(waters.level_at(palm.x + 16.0, palm.y)) or is_finite(waters.level_at(palm.x - 16.0, palm.y)), "and there's water just off it")
 
 
 ## Somewhere well off the road and away from the water.
