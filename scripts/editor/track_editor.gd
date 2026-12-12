@@ -312,8 +312,10 @@ func delete_selected() -> void:
 ## Puts the start line on the picked out piece of a finished course, and
 ## keeps it there when it's saved.
 func start_here() -> void:
-	if selected < 0 or selected >= course.pieces.size() or not track.closes:
+	cancel_join()
+	if _closing != -1 or selected < 0 or selected >= course.pieces.size() or not track.closes:
 		return
+	_drop_holding()
 	var moved := course.with_start_at(selected)
 	if moved == null:
 		ui.toast("The grid needs %d m of flat straight behind the start and %d m ahead." % [CourseDesign.GRID_TILES * TrackPiece.TILE, TrackPiece.TILE])
