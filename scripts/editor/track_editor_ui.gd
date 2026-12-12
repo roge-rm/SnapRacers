@@ -41,6 +41,7 @@ signal join_cancelled
 signal dimension_changed(key: String, metres: float)
 signal setting_stepped(key: String, direction: int)
 signal delete_pressed
+signal start_here_pressed
 signal add_after_pressed
 signal surface_chosen(surface: String)
 signal edges_chosen(edges: String)
@@ -229,6 +230,7 @@ var _hills: Dictionary = {}
 var _weathers: Dictionary = {}
 var _times: Dictionary = {}
 var _close_up: Button
+var _start_here: Button
 var _join_ends: Button
 var _join_actions: PanelContainer
 var _join_accept: Button
@@ -405,6 +407,12 @@ func show_course(course: CourseDesign, length: float, problems: Array[String], c
 	_chip.add_theme_color_override("font_color", DANGER if _problem_count > 0 else DATA)
 	_race.disabled = _problem_count > 0
 	_show_status()
+
+
+## Whether the road comes back around to the start, for what only a finished
+## course can do.
+func show_closed(closed: bool) -> void:
+	_start_here.visible = closed
 
 
 func set_undo_state(can_undo: bool, can_redo: bool) -> void:
@@ -1233,6 +1241,9 @@ func _build_actions() -> void:
 	body.add_child(row)
 	row.add_child(BuilderStyle.word("Add after", UiKit.ACCENT, func() -> void: add_after_pressed.emit()))
 	row.add_child(BuilderStyle.word("Take out", DANGER, func() -> void: delete_pressed.emit()))
+	_start_here = BuilderStyle.word("Start here", UiKit.ACCENT, func() -> void: start_here_pressed.emit())
+	_start_here.visible = false
+	row.add_child(_start_here)
 	body.add_child(_choices(SURFACES, _surfaces, func(id: String) -> void: surface_chosen.emit(id), 3))
 	body.add_child(_choices(EDGES, _edges, func(id: String) -> void: edges_chosen.emit(id), 3))
 	_join_actions = PanelContainer.new()

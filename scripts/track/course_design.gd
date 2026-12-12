@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## It knows what stops it being raced (problems()), how to finish the road
 ## off back to the start (close_up()), and where the start line should go
-## (with_start_on_longest_straight()).
+## (with_start_on_longest_straight(), or with_start_at() for one you pick).
 
 const FOLDER := "user://courses"
 ## The shortest lap worth racing, in metres.
@@ -59,6 +59,9 @@ var waters := Waters.new()
 ## Where the start line is. Moving it to another straight keeps the road
 ## where it was, so this is wherever that straight is.
 var start := Transform3D.IDENTITY
+## Whether the start was put on a piece by hand (see with_start_at()), so
+## saving leaves it there.
+var start_picked := false
 
 
 static func from_dict(data: Dictionary) -> CourseDesign:
@@ -84,6 +87,7 @@ static func from_dict(data: Dictionary) -> CourseDesign:
 		if mark is Dictionary and Props.ROOM.has(str(mark.get("prop", ""))):
 			c.landmarks.append(mark.duplicate())
 	c.start = TrackPath.start_from(data.get("start", []))
+	c.start_picked = bool(data.get("start_picked", false))
 	c.paint = PaintedAreas.from_dict(data.get("paint"), TrackPath.growth(data))
 	c.ground = GroundMap.from_dict(data.get("ground"), TrackPath.growth(data))
 	c.waters = Waters.read_course(data, c.paint, c.ground)
@@ -110,6 +114,8 @@ func to_dict() -> Dictionary:
 		"start": position + [turns],
 		"pieces": pieces.duplicate(true), "landmarks": landmarks.duplicate(true),
 	}
+	if start_picked:
+		out.start_picked = true
 	if ground != null:
 		out.ground = ground.to_dict()
 	else:
@@ -313,26 +319,27 @@ func _raised_split(path: TrackPath) -> bool:
 # Where the start line goes.
 
 ## Plain full and metre-sized straights split into grid-length sections.
-## Every entry keeps its spec and level.
+## Every entry keeps its spec, level and the index of the piece it's from.
 func _units() -> Array:
 	var units := []
 	var level := 0.0
-	for spec in pieces:
+	for index in pieces.size():
+		var spec: Dictionary = pieces[index]
 		if spec.get("type") == "straight" and not spec.has("surface") and not spec.has("edges"):
 			for k in int(spec.get("length", 1)):
-				units.append([{"type": "straight", "length": 1}, level])
+				units.append([{"type": "straight", "length": 1}, level, index])
 		elif spec.get("type") == "adjustable_straight":
 			var remaining := float(spec.metres)
 			while remaining > TrackPiece.TILE + 0.249999:
 				var chunk: Dictionary = spec.duplicate(true)
 				chunk.metres = TrackPiece.TILE
-				units.append([chunk, level])
+				units.append([chunk, level, index])
 				remaining -= TrackPiece.TILE
 			var last: Dictionary = spec.duplicate(true)
 			last.metres = remaining
-			units.append([last, level])
+			units.append([last, level, index])
 		else:
-			units.append([spec, level])
+			units.append([spec, level, index])
 			if spec.get("type") in ["ramp", "curve", "arc", "slant", "adjustable_offset"]:
 				level += float(spec.get("rise", 0))
 	return units
@@ -407,13 +414,55 @@ func _grid_split(units: Array, found: Array, require_room := true) -> int:
 func with_start_on_longest_straight() -> CourseDesign:
 	var units := _units()
 	var found := _best_run(units)
-	var n := units.size()
-	var copy := duplicate_design()
-	if n == 0 or found[1] == 0:
-		return copy
+	if units.is_empty() or found[1] == 0:
+		return duplicate_design()
 	var split := _grid_split(units, found)
 	if split < 0:
 		split = _grid_split(units, found, false)
+	return _started_at(split, units)
+
+
+## The same course with its start line at the beginning of piece `index`, or
+## as far along it as leaves room for the grid behind, picked by hand so
+## saving leaves it there. Null if the grid doesn't fit on that piece.
+func with_start_at(index: int) -> CourseDesign:
+	var units := _units()
+	for k in units.size():
+		if units[k][2] == index and _grid_fits(units, k):
+			var copy := _started_at(k, units)
+			copy.start_picked = true
+			return copy
+	return null
+
+
+## Whether the grid fits behind the start line where it is now.
+func grid_fits() -> bool:
+	return _grid_fits(_units(), 0)
+
+
+## Whether a start line at the beginning of unit `k` has the same room as
+## _grid_split() asks for: GRID_TILES of plain straight behind it and a tile
+## ahead.
+func _grid_fits(units: Array, k: int) -> bool:
+	var n := units.size()
+	var ahead := 0.0
+	for step in n:
+		var length := _grid_length(units[(k + step) % n])
+		if length == 0.0:
+			break
+		ahead += length
+	var behind := 0.0
+	for step in n:
+		var length := _grid_length(units[posmod(k - 1 - step, n)])
+		if length == 0.0:
+			break
+		behind += length
+	return ahead >= 1.0 and behind >= GRID_TILES
+
+
+## The course turned to start at unit `split`. The road stays where it is.
+func _started_at(split: int, units: Array) -> CourseDesign:
+	var copy := duplicate_design()
 	var turned := units.slice(split) + units.slice(0, split)
 	copy.pieces.clear()
 	var run := 0

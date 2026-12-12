@@ -249,6 +249,8 @@ static func _read_course(data: Dictionary, saved := false) -> Dictionary:
 			return {"why": "That course has an invalid description."}
 	if data.has("fixed_time") and not data.fixed_time is bool:
 		return {"why": "That course has an invalid time setting."}
+	if data.has("start_picked") and not data.start_picked is bool:
+		return {"why": "That course has an invalid start."}
 	if not _start(data.get("start", [])):
 		return {"why": "That course has an invalid start."}
 	for spec in data.pieces:

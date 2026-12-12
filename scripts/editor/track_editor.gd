@@ -248,6 +248,7 @@ func _ready() -> void:
 	ui.dimension_changed.connect(set_dimension)
 	ui.setting_stepped.connect(step_setting)
 	ui.delete_pressed.connect(delete_selected)
+	ui.start_here_pressed.connect(start_here)
 	ui.add_after_pressed.connect(func() -> void:
 		insert_after = selected
 		ui.set_hint("New pieces go in after piece %d" % (selected + 1))
@@ -304,6 +305,23 @@ func delete_selected() -> void:
 	course.pieces.remove_at(selected)
 	Sounds.play("fx/unsnap")
 	_select(-1)
+	_refresh()
+
+
+## Puts the start line on the picked out piece of a finished course, and
+## keeps it there when it's saved.
+func start_here() -> void:
+	if selected < 0 or selected >= course.pieces.size() or not track.closes:
+		return
+	var moved := course.with_start_at(selected)
+	if moved == null:
+		ui.toast("The grid needs %d m of flat straight behind the start and %d m ahead." % [CourseDesign.GRID_TILES * TrackPiece.TILE, TrackPiece.TILE])
+		Sounds.play("fx/nope")
+		return
+	_remember()
+	course = moved
+	_select(-1)
+	Sounds.play("fx/snap")
 	_refresh()
 
 
@@ -582,11 +600,13 @@ func _update_hint() -> void:
 # Files.
 
 ## Saves the course. A finished one gets its start line moved onto its
-## longest straight first, where the grid has room.
+## longest straight first, where the grid has room, unless you picked where
+## it goes and the grid still fits there.
 func save() -> String:
 	_drop_holding()
-	if course.problems().is_empty():
+	if course.problems().is_empty() and not (course.start_picked and course.grid_fits()):
 		var moved := course.with_start_on_longest_straight()
+		moved.start_picked = false
 		if JSON.stringify(moved.to_dict()) != JSON.stringify(course.to_dict()):
 			_remember()
 			course = moved
@@ -943,6 +963,7 @@ func _refresh(immediate := false) -> void:
 	var problems := course.problems(track)
 	_show_problem_spots()
 	ui.show_course(course, track.length, problems, not track.closes and not course.pieces.is_empty(), track, course.warnings(track))
+	ui.show_closed(track.closes)
 	ui.set_undo_state(not _undo.is_empty(), not _redo.is_empty())
 	_update_hint()
 	_keep()
