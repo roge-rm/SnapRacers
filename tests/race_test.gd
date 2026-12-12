@@ -5,7 +5,8 @@ extends Node
 ##
 ## It runs as a scene because the race uses the Game autoload. --fixed-fps lets
 ## it run as fast as it can with the physics still stepping 1/60 s at a time.
-## Pass a track's file name after -- to race there instead of Peach Pit.
+## Pass a track's file name after -- to race there instead of Peach Pit, or
+## "built", "crossing" or "reversed" for a course made here.
 ##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/race_test.tscn -- launchpad_loop
 
 ## Race time to give up after: long enough for the whole race at no worse
@@ -98,6 +99,18 @@ func _ready() -> void:
 		])
 		course.pieces.append_array(course.close_up())
 		check(course.problems().is_empty(), "a course built in the editor is ready to race %s" % [course.problems()])
+		path = course.with_start_on_longest_straight().save()
+		built_path = path
+	if which == "reversed":
+		# A course with a raised split, a jump and a jump split on the ground,
+		# turned round in the track editor.
+		var course := CourseDesign.from_dict(JSON.parse_string(FileAccess.get_file_as_string("res://tests/data/raised_split_course.json")))
+		var long := course.pieces.find_custom(func(spec): return spec.get("type") == "straight" and int(spec.get("length", 1)) == 7)
+		course.pieces[long] = {"type": "jump"}
+		course.pieces.insert(long + 1, {"type": "jump_split", "side": "left"})
+		course.name = "Race Test Reversed"
+		course = course.reversed()
+		check(course.problems().is_empty(), "a course with splits and a jump reversed in the editor is ready to race %s" % [course.problems()])
 		path = course.with_start_on_longest_straight().save()
 		built_path = path
 	if which == "crossing":

@@ -249,6 +249,7 @@ func _ready() -> void:
 	ui.setting_stepped.connect(step_setting)
 	ui.delete_pressed.connect(delete_selected)
 	ui.start_here_pressed.connect(start_here)
+	ui.reverse_pressed.connect(reverse)
 	ui.add_after_pressed.connect(func() -> void:
 		insert_after = selected
 		ui.set_hint("New pieces go in after piece %d" % (selected + 1))
@@ -320,6 +321,19 @@ func start_here() -> void:
 		return
 	_remember()
 	course = moved
+	_select(-1)
+	Sounds.play("fx/snap")
+	_refresh()
+
+
+## Turns a finished course round so it's driven the other way.
+func reverse() -> void:
+	cancel_join()
+	if _closing != -1 or course.pieces.is_empty() or not track.closes:
+		return
+	_drop_holding()
+	_remember()
+	course = course.reversed()
 	_select(-1)
 	Sounds.play("fx/snap")
 	_refresh()

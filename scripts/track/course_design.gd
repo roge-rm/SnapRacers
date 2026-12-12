@@ -492,6 +492,20 @@ func _pose_before(index: int, units: Array) -> Transform3D:
 	return pose
 
 
+## The same course driven the other way round, like racing it reversed:
+## the pieces in reverse order, each driven back from its end, and the start
+## line in the same place with the karts facing the other way. A start you
+## picked stays picked if the grid fits behind it that way round.
+func reversed() -> CourseDesign:
+	var copy := duplicate_design()
+	copy.pieces.clear()
+	for i in range(pieces.size() - 1, -1, -1):
+		copy.pieces.append(TrackPiece.reversed_spec(pieces[i]))
+	copy.start.basis = start.basis * TrackPath.heading_basis(TrackPath.HEADINGS / 2)
+	copy.start_picked = start_picked and copy.grid_fits()
+	return copy
+
+
 # Closing it up.
 
 ## Pieces that would bring the end of the road back around to the start,

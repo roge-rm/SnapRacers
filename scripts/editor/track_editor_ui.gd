@@ -42,6 +42,7 @@ signal dimension_changed(key: String, metres: float)
 signal setting_stepped(key: String, direction: int)
 signal delete_pressed
 signal start_here_pressed
+signal reverse_pressed
 signal add_after_pressed
 signal surface_chosen(surface: String)
 signal edges_chosen(edges: String)
@@ -231,6 +232,7 @@ var _weathers: Dictionary = {}
 var _times: Dictionary = {}
 var _close_up: Button
 var _start_here: Button
+var _reverse: Button
 var _join_ends: Button
 var _join_actions: PanelContainer
 var _join_accept: Button
@@ -413,6 +415,7 @@ func show_course(course: CourseDesign, length: float, problems: Array[String], c
 ## course can do.
 func show_closed(closed: bool) -> void:
 	_start_here.visible = closed
+	_reverse.visible = closed
 
 
 func set_undo_state(can_undo: bool, can_redo: bool) -> void:
@@ -1185,6 +1188,9 @@ func _build_card() -> void:
 	box.add_child(_close_up)
 	_join_ends = BuilderStyle.dark_pill("Join ends", func() -> void: join_ends_pressed.emit())
 	box.add_child(_join_ends)
+	_reverse = BuilderStyle.dark_pill("Reverse", func() -> void: reverse_pressed.emit())
+	_reverse.visible = false
+	box.add_child(_reverse)
 
 
 func _build_actions() -> void:

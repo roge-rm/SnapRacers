@@ -261,6 +261,10 @@ static func from_spec(spec: Dictionary) -> TrackPiece:
 		piece.edges = "auto"
 		piece.wall_left = piece.type != "jump_split"
 		piece.wall_right = piece.type != "jump_split"
+	# A piece saved driven the other way. Its edges are already as driven.
+	if bool(spec.get("inverted", false)):
+		piece.inverted = true
+		piece.jump_reversed = piece.type == "jump"
 	return piece
 
 
@@ -323,6 +327,8 @@ func to_spec() -> Dictionary:
 		spec["surface"] = surface
 	if edges != "auto" and not (cut and edges in ["left_open", "right_open"]):
 		spec["edges"] = edges
+	if inverted:
+		spec["inverted"] = true
 	return spec
 
 
@@ -823,13 +829,53 @@ func mirror() -> void:
 	_swap_sides()
 
 
-## Makes the piece run from its old exit back to its old start.
+## Makes the piece run from its old exit back to its old start. Doing it
+## again turns it back.
 func invert() -> void:
-	if inverted:
-		return
-	inverted = true
-	jump_reversed = type == "jump"
+	inverted = not inverted
+	jump_reversed = inverted and type == "jump"
 	_swap_sides()
+
+
+## The spec of the same piece driven from its exit back to its start. Most
+## pieces are another plain piece that way round: a right bend driven back is
+## a left one, a ramp up is a ramp down. Loops and corkscrews aren't, so they
+## get "inverted", which a second reverse takes off again.
+static func reversed_spec(spec: Dictionary) -> Dictionary:
+	var out := spec.duplicate(true)
+	var kind := str(spec.get("type", "straight"))
+	match kind:
+		"curve", "arc", "split_bend":
+			out["turn"] = "right" if str(spec.get("turn", "right")) == "left" else "left"
+		"rough_split":
+			out["side"] = "right" if str(spec.get("side", "right")) == "left" else "left"
+		"jump_split":
+			var jump_side := str(spec.get("side", "right"))
+			if jump_side != "both":
+				out["side"] = "right" if jump_side == "left" else "left"
+		"connector":
+			var piece := from_spec(spec)
+			piece.invert()
+			var end := piece.exit().origin
+			out["end"] = [end.x, end.z]
+			out["heading"] = posmod(-piece.connector_heading + 12, 24) - 12
+			out["handles"] = [piece.handles.y, piece.handles.x]
+		"loop", "corkscrew":
+			if bool(spec.get("inverted", false)):
+				out.erase("inverted")
+			else:
+				out["inverted"] = true
+	# Climbs become drops. A ramp climbs a level unless it says.
+	if kind == "ramp" or spec.has("rise"):
+		var rise: Variant = spec.get("rise", 1)
+		if float(rise) != 0.0:
+			out["rise"] = -rise
+	var edges := str(spec.get("edges", ""))
+	if edges == "left_open":
+		out["edges"] = "right_open"
+	elif edges == "right_open":
+		out["edges"] = "left_open"
+	return out
 
 
 func _swap_sides() -> void:

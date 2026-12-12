@@ -399,7 +399,7 @@ static func _piece(spec: Variant) -> bool:
 	for key in ["turn", "side", "surface", "edges"]:
 		if spec.has(key) and not _text(spec[key], MOST_NAME):
 			return false
-	for key in ["cut", "sticky"]:
+	for key in ["cut", "sticky", "inverted"]:
 		if spec.has(key) and not spec[key] is bool:
 			return false
 	if spec.get("type") == "arc":
