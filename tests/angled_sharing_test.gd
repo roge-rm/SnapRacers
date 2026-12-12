@@ -148,8 +148,8 @@ func _network() -> void:
 	var net := NetSession.new()
 	get_tree().root.add_child(net)
 	net.ended.connect(func(_reason: String): refused += 1)
-	check(NetSession.VERSION == 34 and Sharing.VERSION == 1, "engine tuning and reverse or mirrored layouts require network protocol 34 and retain sharing format 1")
-	check(net._check({"version": 33}).contains("different version") and net._check({"version": 34, "players": []}) == "Nobody to race.", "online peers reject protocol 33 and accept the protocol 34 handshake")
+	check(NetSession.VERSION == 35 and Sharing.VERSION == 1, "engine tuning and reverse or mirrored layouts require network protocol 35 and retain sharing format 1")
+	check(net._check({"version": 34}).contains("different version") and net._check({"version": 35, "players": []}) == "Nobody to race.", "online peers reject protocol 34 and accept the protocol 35 handshake")
 	var bad := _course()
 	bad.start[3] = 0.25
 	var values: Array = [bad]
