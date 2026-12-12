@@ -278,9 +278,11 @@ static func _read_course(data: Dictionary, saved := false) -> Dictionary:
 
 ## A landmark's turn, in 15 degree steps, and its size, one of the set ones.
 static func _mark_turn_and_size(mark: Dictionary) -> bool:
-	if mark.has("angle") and (not _integer(mark.angle, 0, 345) or int(mark.angle) % Props.TURN_STEP != 0):
+	# Any whole angle and size in the editor's range, as built-in courses use
+	# angles and sizes between the editor's steps.
+	if mark.has("angle") and not _integer(mark.angle, 0, 359):
 		return false
-	return not mark.has("scale") or (_number(mark.scale) and Props.SCALES.has(float(mark.scale)))
+	return not mark.has("scale") or (_number(mark.scale) and float(mark.scale) >= Props.SCALES.front() and float(mark.scale) <= Props.SCALES.back())
 
 
 ## Painted ground: runs of squares on the current grid, inside MOST_SPAN, with

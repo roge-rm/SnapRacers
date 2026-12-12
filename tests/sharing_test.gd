@@ -55,6 +55,13 @@ func _initialize() -> void:
 	var wrapped := "Try this one!\n" + message.substr(0, cut) + "\n" + message.substr(cut, 50) + " \n" + message.substr(cut + 50) + "\nsee you"
 	check(same(Sharing.read(wrapped).get("data"), data), "a code's found in a chat message, even split over lines")
 	check(same(Sharing.read(Sharing.file_for(data)).get("data"), data), "and the file's JSON works too")
+	var refused := []
+	for file in DirAccess.get_files_at("res://data/tracks"):
+		if file.ends_with(".json"):
+			var built_in := CourseDesign.from_dict(JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/" + file))).to_dict()
+			if Sharing.read(Sharing.code_for(built_in)).has("why"):
+				refused.append(file)
+	check(refused.is_empty(), "every built-in course can be shared (%s)" % ", ".join(refused))
 	check(Sharing.read("hello there").has("why"), "nonsense is turned away")
 	check(Sharing.read(code.substr(0, code.length() / 2)).has("why"), "and so is half a code")
 	var huge := data.duplicate(true)
