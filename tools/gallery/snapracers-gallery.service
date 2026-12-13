@@ -1,0 +1,12 @@
+[Unit]
+Description=SnapRacers gallery bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gallery
+Group=gallery
+ExecStart=/usr/bin/python3 /opt/snapracers-gallery/gallery_bot.py --config /etc/snapracers-gallery.json
+Nice=10
+NoNewPrivileges=true

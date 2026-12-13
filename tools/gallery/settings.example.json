@@ -1,0 +1,12 @@
+{
+  "guild_id": "000000000000000000",
+  "forum_id": "000000000000000000",
+  "token_file": "/etc/snapracers-gallery.token",
+  "wait_days": 7,
+  "output_dir": "/srv/snapracers-gallery",
+  "state_file": "/var/lib/snapracers-gallery/state.json",
+  "checker": [
+    "/opt/snapracers-gallery/server/godot", "--headless",
+    "--main-pack", "/opt/snapracers-gallery/server/snapracers.pck", "--"
+  ]
+}
