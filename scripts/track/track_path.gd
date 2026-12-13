@@ -266,6 +266,12 @@ func apply_layout(mirrored_: bool, reversed_: bool) -> void:
 	if mirrored:
 		_mirror_layout()
 		waters.flip_all(_laid_out)
+		var along := Vector2(start.basis.z.x, start.basis.z.z)
+		var across := Vector2(start.basis.x.x, start.basis.x.z)
+		paint.grid_to_world = Transform2D(
+			along * along.x - across * across.x,
+			along * along.y - across * across.y,
+			_laid_out(0.0, 0.0))
 	if reversed:
 		pieces.reverse()
 		for piece in pieces:
@@ -296,20 +302,17 @@ func _mirror_layout() -> void:
 			mark.angle = posmod(roundi(rad_to_deg(turned) / Props.TURN_STEP) * Props.TURN_STEP, 360)
 
 
-## Whether the ground rises and falls, from the hills or a map.
-## The painted ground with the squares of old lakes that kept them (see
-## Waters.old_squares()).
+## The painted ground and old lakes' squares in the race layout.
 func all_paint() -> PaintedAreas:
-	var old := waters.old_squares()
-	if old.is_empty():
+	var all := waters.old_squares()
+	if all.is_empty():
 		return paint
-	var all := paint.duplicate_areas()
-	for square: Vector2i in old.squares:
-		if not all.squares.has(square):
-			all.squares[square] = old.squares[square]
+	all.squares.merge(paint.squares, true)
+	all.grid_to_world = paint.grid_to_world
 	return all
 
 
+## Whether the ground rises and falls, from the hills or a map.
 func has_relief() -> bool:
 	return ground != null or hills > 0.0
 

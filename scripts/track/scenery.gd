@@ -1669,7 +1669,8 @@ static func island_shore(path: TrackPath) -> PackedVector2Array:
 ## at sea. Just island_shore() if no painted land reaches past it, and empty
 ## if there's no road.
 static func island_shores(path: TrackPath) -> Array[PackedVector2Array]:
-	var painted := hash(path.all_paint().to_dict())
+	var paint := path.all_paint()
+	var painted := hash([paint.to_dict(), paint.grid_to_world])
 	if _shores_of != null and _shores_of.get_ref() == path and _shores_paint == painted:
 		return _shores_were.duplicate()
 	var shores := _work_out_shores(path)
@@ -1723,15 +1724,23 @@ static func _land_patches(path: TrackPath) -> Array[PackedVector2Array]:
 	for p in path.points:
 		ground = ground.expand(Vector2(p.x, p.z))
 	ground = ground.grow(REACH + 45.0 - COAST - COAST_WOBBLE)
+	var ground_outline := PackedVector2Array([ground.position, Vector2(ground.end.x, ground.position.y), ground.end, Vector2(ground.position.x, ground.end.y)])
+	var mirrored := paint.grid_to_world.determinant() < 0.0
 	# Each row of land squares as one box, grown round, then joined up.
 	for run: Array in paint.to_dict().runs:
 		if not run[3] in LAND_PAINT:
 			continue
 		var low := Vector2(run[1], run[0]) * PaintedAreas.CELL
-		var box := Rect2(low, Vector2(run[2], 1) * PaintedAreas.CELL).intersection(ground)
+		var box := Rect2(low, Vector2(run[2], 1) * PaintedAreas.CELL)
+		if not mirrored:
+			box = box.intersection(ground)
 		if box.size.x <= 0.0 or box.size.y <= 0.0:
 			continue
 		var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+		if mirrored:
+			corners = largest(Geometry2D.intersect_polygons(paint.grid_to_world * corners, ground_outline))
+			if corners.is_empty():
+				continue
 		var piece := largest(Geometry2D.offset_polygon(corners, COAST, Geometry2D.JOIN_ROUND))
 		for k in range(patches.size() - 1, -1, -1):
 			if not Geometry2D.intersect_polygons(patches[k], piece).is_empty():
@@ -2219,8 +2228,12 @@ static func paint_of(path: TrackPath) -> PaintedAreas:
 		return all
 	var shores := island_shores(path)
 	var kept := PaintedAreas.new()
+	kept.grid_to_world = all.grid_to_world
 	if shores.is_empty():
 		return kept
+	# Read the shore against the square centres in the paint's own grid.
+	for i in shores.size():
+		shores[i] = all.grid_to_world * shores[i]
 	# The grid only covers the islands, so its size goes by the course.
 	var reach := Rect2(shores[0][0], Vector2.ZERO)
 	for shore in shores:
@@ -2247,7 +2260,7 @@ func _build_paint() -> void:
 	if paint.is_empty():
 		return
 	var step := PAINT_STEP
-	var base := terrain.origin if terrain != null else Vector2.ZERO
+	var base := paint.grid_to_world * terrain.origin if terrain != null else Vector2.ZERO
 	var reach := PaintedAreas.BLUR * 0.5 + step
 	# Each type's field at every node near a square, added up square by square:
 	# node -> its row in `weights`, which has a slot per type.
@@ -2343,9 +2356,11 @@ func _build_paint() -> void:
 				continue
 			var shore := false
 			if pool and hills:
-				var level := water.paint_top(corners[0].x, corners[0].y) - PAINT_LIFT
-				for c: Vector4 in corners:
-					shore = shore or terrain.surface_at(c.x, c.y) > level - 0.05
+				var first := paint.world_at(Vector2(corners[0].x, corners[0].y))
+				var level := water.paint_top(first.x, first.y) - PAINT_LIFT
+				for corner: Vector4 in corners:
+					var at := paint.world_at(Vector2(corner.x, corner.y))
+					shore = shore or terrain.surface_at(at.x, at.y) > level - 0.05
 			if low >= PaintedAreas.DEEP and apart >= 0.0 and (not hills or (pool and not shore)):
 				if not full.has(node.y):
 					full[node.y] = []
@@ -2454,7 +2469,7 @@ func _paint_lamps() -> void:
 		if near:
 			continue
 		taken[square] = square
-		var middle := PaintedAreas.middle_of(square)
+		var middle := paint.world_at(PaintedAreas.middle_of(square))
 		lamp_colours[lamps.size()] = GLOW_LIGHT.get(paint.squares[square], CourseLamps.COLOUR)
 		lamps.append(Vector3(middle.x, water.paint_top(middle.x, middle.y) + PAINT_LAMP_HEIGHT, middle.y))
 
@@ -2496,6 +2511,7 @@ func _paint_mesh(pieces: Array, pool: bool) -> ArrayMesh:
 	# where it is -> its index.
 	var placed := {}
 	var slopes := {}
+	var handedness := paint.grid_to_world.determinant()
 	for piece: Array in pieces:
 		for i in range(1, piece.size() - 1):
 			var corners := [piece[0], piece[i], piece[i + 1]]
@@ -2504,7 +2520,7 @@ func _paint_mesh(pieces: Array, pool: bool) -> ArrayMesh:
 			var turn := (Vector2(corners[1].x, corners[1].y) - a).cross(Vector2(corners[2].x, corners[2].y) - a)
 			if absf(turn) < 0.0001:
 				continue
-			if turn < 0.0:
+			if turn * handedness < 0.0:
 				corners = [corners[0], corners[2], corners[1]]
 			for c: Vector4 in corners:
 				var key := Vector2(c.x, c.y)
@@ -2512,12 +2528,13 @@ func _paint_mesh(pieces: Array, pool: bool) -> ArrayMesh:
 				if index < 0:
 					index = points.size()
 					placed[key] = index
+					var at := paint.world_at(key)
 					if pool:
-						points.append(Vector3(c.x, water.paint_top(c.x, c.y), c.y))
+						points.append(Vector3(at.x, water.paint_top(at.x, at.y), at.y))
 						normals.append(Vector3.UP)
 					else:
-						points.append(Vector3(c.x, _paint_ground(c.x, c.y) + PAINT_LIFT, c.y))
-						normals.append(_paint_normal(c.x, c.y, slopes))
+						points.append(Vector3(at.x, _paint_ground(at.x, at.y) + PAINT_LIFT, at.y))
+						normals.append(_paint_normal(at.x, at.y, slopes))
 				order.append(index)
 	if order.is_empty():
 		return null

@@ -358,10 +358,11 @@ func _basins(gap: PackedFloat32Array, edge: float) -> void:
 	var lo := Vector2i(cols, rows)
 	var hi := Vector2i(-1, -1)
 	for square: Vector2i in paint_levels:
-		var a := ((Vector2(square) * PaintedAreas.CELL - origin) / CELL).floor() - Vector2.ONE * 2.0
-		var b := ((Vector2(square + Vector2i.ONE) * PaintedAreas.CELL - origin) / CELL).ceil() + Vector2.ONE * 2.0
-		lo = lo.min(Vector2i(a))
-		hi = hi.max(Vector2i(b))
+		var corner := Vector2(square) * PaintedAreas.CELL
+		for offset in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+			var at := (paint.world_at(corner + offset * PaintedAreas.CELL) - origin) / CELL
+			lo = lo.min(Vector2i(at.floor()) - Vector2i(2, 2))
+			hi = hi.max(Vector2i(at.ceil()) + Vector2i(2, 2))
 	lo = lo.max(Vector2i.ZERO)
 	hi = hi.min(Vector2i(cols - 1, rows - 1))
 	for z in range(lo.y, hi.y + 1):
@@ -371,7 +372,7 @@ func _basins(gap: PackedFloat32Array, edge: float) -> void:
 			var i := z * cols + x
 			if field <= 0.0 or gap[i] < edge + 1.0:
 				continue
-			var level := PaintedAreas.level_near(paint_levels, at.x, at.y)
+			var level := paint.pool_level_at(paint_levels, at.x, at.y)
 			var h := heights[i]
 			if field < PaintedAreas.DEEP:
 				h = lerpf(maxf(h, level), level, smoothstep(0.0, PaintedAreas.DEEP, field))

@@ -159,5 +159,58 @@ func _initialize() -> void:
 	saved_course.paint = filling
 	check(not Sharing.validate_saved(Sharing.COURSE, saved_course.to_dict()).has("why"), "a full painting saves and loads")
 
+	_check_mirrored_paint()
 	print("All painted area checks passed." if failures == 0 else "%d painted area checks failed." % failures)
 	quit(1 if failures > 0 else 0)
+
+
+func _check_mirrored_paint() -> void:
+	var basalt := TrackPath.load_file("res://data/tracks/basalt_bluffs.json")
+	var lava := Vector2i(-5, 0)
+	var ash := Vector2i(-6, 0)
+	basalt.paint.set_square(ash, "ash")
+	check(basalt.all_paint().square_type(lava) == "lava", "Basalt Bluffs has lava beside the road")
+	basalt.apply_layout(true, true)
+	var flipped := basalt.all_paint()
+	check(flipped.kind_at(36.0, 4.0) == "lava" and flipped.kind_at(-36.0, 4.0) == "", "Basalt Bluffs' lava follows the mirrored layout")
+	check(flipped.kind_at(44.0, 4.0) == "ash" and flipped.kind_at(-44.0, 4.0) == "", "painted ground follows the mirrored layout too")
+
+	var angled := TrackPath.from_dict({"grid": TrackPiece.TILE, "start": [3.5, 0, -2.25, 1.0 / 6.0],
+		"pieces": [{"type": "straight", "length": 3}], "paint": {"cell": 8.0, "runs": [[-2, 2, 1, "lava"]]}})
+	var original := angled.all_paint()
+	angled.apply_layout(true, false)
+	var reflected := angled.all_paint()
+	var same_field := true
+	for sample_z in range(-17, -6):
+		for sample_x in range(14, 27):
+			var at := angled.laid_out(sample_x, sample_z)
+			same_field = same_field and absf(reflected.field_at(at.x, at.y, "lava") - original.field_at(sample_x, sample_z, "lava")) < 0.00001
+	check(same_field and reflected.to_dict() == original.to_dict(), "a 15 degree start mirrors the lava field without moving its saved squares")
+
+	var hazard := DeepWater.new()
+	hazard.paint = reflected
+	hazard.paint_tops = {Vector2i(2, -2): 2.0}
+	var wet := angled.laid_out(17.0, -12.0)
+	var dry := angled.laid_out(15.0, -12.0)
+	check(hazard.kind_at(Vector3(wet.x, 0.0, wet.y)) == "lava" and is_equal_approx(hazard.paint_top(wet.x, wet.y), 2.0)
+		and hazard.kind_at(Vector3(dry.x, 0.0, dry.y)) == "", "a kart starts to burn at the reflected edge of its lava square")
+
+	var scenery := Scenery.new(angled, angled.theme)
+	scenery.paint = reflected
+	scenery.water = hazard
+	scenery._build_paint()
+	var draw := scenery.get_node_or_null("Paint lava") as MultiMeshInstance3D
+	var covers_wet := false
+	var covers_dry := false
+	var faces_up := draw != null
+	if draw != null:
+		var faces := draw.multimesh.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var triangle := PackedVector2Array()
+			for j in range(i, i + 3):
+				triangle.append(Vector2(faces[j].x, faces[j].z))
+			faces_up = faces_up and (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]) > 0.0
+			covers_wet = covers_wet or Geometry2D.is_point_in_polygon(wet, triangle)
+			covers_dry = covers_dry or Geometry2D.is_point_in_polygon(dry, triangle)
+	check(covers_wet and not covers_dry and faces_up, "the reflected lava mesh faces up and follows the hazard edge")
+	scenery.free()

@@ -120,4 +120,4 @@ func kind_at(at: Vector3) -> String:
 
 ## How high the surface of a painted pool is at (x, z).
 func paint_top(x: float, z: float) -> float:
-	return PaintedAreas.level_near(paint_tops, x, z, Scenery.PAINT_LIFT)
+	return paint.pool_level_at(paint_tops, x, z, Scenery.PAINT_LIFT) if paint != null else Scenery.PAINT_LIFT

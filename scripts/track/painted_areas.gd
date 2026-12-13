@@ -52,6 +52,8 @@ const TYPES := {
 
 ## The type in each square, by Vector2i(x, z).
 var squares := {}
+## The authored grid's placement in the race. A reflection is its own inverse.
+var grid_to_world := Transform2D.IDENTITY
 
 
 func is_empty() -> bool:
@@ -65,7 +67,12 @@ func count() -> int:
 func duplicate_areas() -> PaintedAreas:
 	var copy := PaintedAreas.new()
 	copy.squares = squares.duplicate()
+	copy.grid_to_world = grid_to_world
 	return copy
+
+
+func world_at(at: Vector2) -> Vector2:
+	return grid_to_world * at
 
 
 ## Whether it sinks a kart, burns it or neither: "sink", "burn" or "".
@@ -278,6 +285,9 @@ func covered(at: Vector3, room := 0.0) -> bool:
 func deep_field_at(x: float, z: float) -> float:
 	if squares.is_empty():
 		return 0.0
+	var at := grid_to_world * Vector2(x, z)
+	x = at.x
+	z = at.y
 	var sum := 0.0
 	var half := BLUR * 0.5
 	for cz in range(floori((z - half) / CELL), floori((z + half) / CELL) + 1):
@@ -295,6 +305,9 @@ func deep_field_at(x: float, z: float) -> float:
 func field_of(x: float, z: float, types: Array, blur: float) -> float:
 	if squares.is_empty():
 		return 0.0
+	var at := grid_to_world * Vector2(x, z)
+	x = at.x
+	z = at.y
 	var sum := 0.0
 	var half := blur * 0.5
 	for cz in range(floori((z - half) / CELL), floori((z + half) / CELL) + 1):
@@ -350,16 +363,21 @@ func surface_levels(ground: Callable) -> Dictionary:
 						var side := Vector2(dx, dz)
 						var along := Vector2(-dz, dx)
 						for k in [-3.0, 0.0, 3.0]:
-							var at: Vector2 = middle + side * out + along * k
+							var at := world_at(middle + side * out + along * k)
 							low = minf(low, ground.call(at.x, at.y))
 					else:
-						var at := middle + Vector2(dx, dz) * (CELL * 0.5 + 1.0)
+						var at := world_at(middle + Vector2(dx, dz) * (CELL * 0.5 + 1.0))
 						low = minf(low, ground.call(at.x, at.y))
 		if low == INF:
 			low = 0.0
 		for square in pool:
 			levels[square] = low
 	return levels
+
+
+func pool_level_at(levels: Dictionary, x: float, z: float, none := 0.0) -> float:
+	var at := grid_to_world * Vector2(x, z)
+	return level_near(levels, at.x, at.y, none)
 
 
 ## The level from surface_levels() for the pool at a point: its square's, or
@@ -389,6 +407,9 @@ var _level := 0.0
 ## strongest if it reaches EDGE. Each square counts by how much of the blur's
 ## box over the point it covers, so it's at most four squares.
 func _look(x: float, z: float, only: String) -> void:
+	var at := grid_to_world * Vector2(x, z)
+	x = at.x
+	z = at.y
 	var half := BLUR * 0.5
 	var x0 := floori((x - half) / CELL)
 	var x1 := floori((x + half) / CELL)
@@ -403,12 +424,12 @@ func _look(x: float, z: float, only: String) -> void:
 			if type == "" or (only != "" and type != only):
 				continue
 			var ox := minf(x + half, (cx + 1) * CELL) - maxf(x - half, cx * CELL)
-			var at := names.find(type)
-			if at < 0:
+			var index := names.find(type)
+			if index < 0:
 				names.append(type)
 				weights.append(ox * oz / (BLUR * BLUR))
 			else:
-				weights[at] += ox * oz / (BLUR * BLUR)
+				weights[index] += ox * oz / (BLUR * BLUR)
 	_kind = ""
 	_level = 0.0
 	for k in names.size():
