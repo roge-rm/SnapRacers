@@ -1,7 +1,8 @@
 [Unit]
-Description=Run the SnapRacers gallery bot every hour
+Description=Run the SnapRacers gallery every hour
 
 [Timer]
+Unit=snapracers-gallery.service
 OnCalendar=hourly
 RandomizedDelaySec=300
 Persistent=true

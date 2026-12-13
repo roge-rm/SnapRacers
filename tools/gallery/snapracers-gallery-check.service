@@ -1,0 +1,26 @@
+[Unit]
+Description=SnapRacers gallery: check the queue with the game and write the gallery
+
+[Service]
+Type=oneshot
+User=gallery-check
+Group=gallery-check
+ExecStart=/usr/bin/python3 /opt/snapracers-gallery/gallery_bot.py publish --config /etc/snapracers-gallery.json
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Godot keeps its user data under HOME.
+Environment=HOME=/var/lib/snapracers-gallery-check
+StateDirectory=snapracers-gallery-check
+StateDirectoryMode=0700
+ReadWritePaths=/srv/snapracers-gallery
+InaccessiblePaths=-/var/lib/snapracers-gallery -/etc/snapracers-gallery
+UMask=0022
+Nice=10
+TimeoutStartSec=30min
+MemoryMax=1G
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

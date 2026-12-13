@@ -16,6 +16,9 @@ var selected := ""
 var _base := ""
 var _index: Array = []
 var _loaded := false
+var _loading := false
+## Try again had focus, so focus moves into the list once the index loads.
+var _refocus := false
 var _items: Array[Dictionary] = []
 var _rows: Array[Button] = []
 var _tabs: Array[Button] = []
@@ -122,7 +125,8 @@ func next_tab(by: int) -> void:
 func _tab(which: String) -> void:
 	kind = which
 	selected = ""
-	_status.text = ""
+	if _loaded:
+		_status.text = ""
 	_show_list()
 
 
@@ -131,9 +135,13 @@ func _load_index() -> void:
 	if _loaded:
 		_show_list()
 		return
+	if _retry.has_focus():
+		_refocus = true
+		_tabs[KINDS.find(kind)].grab_focus()
 	_retry.visible = false
 	_status.text = ""
-	_clear_list("Loading...")
+	_loading = true
+	_show_list()
 	_fetch(_base + "index.json", MOST_INDEX_BYTES, _got_index)
 
 
@@ -158,9 +166,11 @@ func _fetch(url: String, most: int, done: Callable) -> void:
 
 
 func _got_index(ok: bool, body: PackedByteArray) -> void:
+	_loading = false
 	var data = JSON.parse_string(body.get_string_from_utf8()) if ok else null
 	if not data is Dictionary or not data.get("items") is Array:
-		_clear_list("")
+		_refocus = false
+		_show_list()
 		_status.text = "Can't reach the gallery."
 		_retry.visible = true
 		_retry.grab_focus()
@@ -169,6 +179,14 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 	_index = data.items.filter(func(item) -> bool: return _good(item))
 	_retry.visible = false
 	_show_list()
+	if _refocus:
+		_refocus = false
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused == null or focused in _tabs:
+			if not _rows.is_empty():
+				_rows[0].grab_focus()
+			else:
+				_tabs[KINDS.find(kind)].grab_focus()
 
 
 func _good(item: Variant) -> bool:
@@ -195,9 +213,14 @@ func _clear_list(note: String) -> void:
 
 
 func _show_list() -> void:
-	_clear_list("")
 	for i in _tabs.size():
 		MenuStyle.mark_tab(_tabs[i], KINDS[i] == kind)
+	# Until the index is in, the list says it's loading, or stays empty under the error.
+	if not _loaded:
+		_clear_list("Loading..." if _loading else "")
+		_update_buttons()
+		return
+	_clear_list("")
 	for item in _index:
 		if item.kind == kind:
 			_items.append(item)

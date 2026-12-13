@@ -48,6 +48,12 @@ func _ready() -> void:
 	get_window().size = Vector2i(960, 540)
 	await frames()
 	check(menu._tabs.all(func(b): return b.get_global_rect().end.x <= menu.size.x) and menu._actions.all(func(b): return b.get_global_rect().end.x <= menu.size.x), "tabs and actions fit narrow landscape")
+	for window_size in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(2400, 1080), Vector2i(960, 540)]:
+		get_window().size = window_size
+		await frames()
+		var row: HBoxContainer = menu._tabs[0].get_parent()
+		var fits := row.get_combined_minimum_size().x <= row.size.x + 0.5 and row.get_global_rect().end.x <= menu.size.x
+		check(fits and row.get_children().all(func(b): return b.size.x >= b.get_combined_minimum_size().x), "the tab row with Browse online fits at %s" % window_size)
 	check(menu.kind == Sharing.COURSE and menu._entries.is_empty(), "the empty library starts on Courses without stock")
 	check(menu._actions.all(func(b): return b.disabled), "empty tabs disable item actions")
 	menu.next_tab(-1)

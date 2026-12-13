@@ -122,6 +122,10 @@ func _run() -> void:
 	await frames()
 	var menu: GalleryMenu = screen()
 	check(menu is GalleryMenu, "Browse online opens from Your creations")
+	if not menu._loaded:
+		menu._tab(Sharing.CUP)
+		check(_list_text(menu) == "Loading...", "switching tabs while loading still says Loading")
+		menu._tab(Sharing.COURSE)
 	check(await until(func(): return menu._loaded), "the list loads")
 	check(menu._items.size() == 2 and menu._rows.size() == 2, "Courses lists the two courses")
 	check(menu._items[0].id == "2" and menu._items[1].id == "1", "newest first")
@@ -166,8 +170,24 @@ func _run() -> void:
 	var down: GalleryMenu = screen()
 	check(await until(func(): return down._retry.visible), "a server that's down shows Try again")
 	check(down._status.text != "" and down._items.is_empty(), "with one short line and no list")
+	var error := down._status.text
+	down._tab(Sharing.KART)
+	check(down._status.text == error and _list_text(down) == "", "switching tabs keeps the error")
+	down._tab(Sharing.COURSE)
+	down._retry.grab_focus()
 	pid = OS.create_process("python3", ["-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", folder])
 	await _wait_for_server()
 	down._retry.pressed.emit()
 	var back_up: bool = await until(func(): return down._loaded)
 	check(back_up, "Try again loads once it's back")
+	await frames()
+	var focused := down.get_viewport().gui_get_focus_owner()
+	check(not down._rows.is_empty() and focused == down._rows[0], "focus moves to the first item after Try again")
+
+
+func _list_text(menu: GalleryMenu) -> String:
+	var texts: Array[String] = []
+	for child in menu._list.get_children():
+		if child is Label and not child.is_queued_for_deletion():
+			texts.append(child.text)
+	return " ".join(texts)

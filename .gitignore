@@ -29,6 +29,7 @@ core.[0-9]*
 /tools/parts/__pycache__/
 /tools/stock-karts/__pycache__/
 /tools/characters/__pycache__/
+/tools/gallery/__pycache__/
 
 # The Android network plugin, built by tools/build-plugin.sh.
 /addons/snapracers_net/bin/
