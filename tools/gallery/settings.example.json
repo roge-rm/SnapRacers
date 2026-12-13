@@ -4,6 +4,7 @@
   "token_file": "/etc/snapracers-gallery/token",
   "wait_days": 7,
   "queue_dir": "/var/lib/snapracers-gallery-queue",
+  "done_dir": "/var/lib/snapracers-gallery-done",
   "fetch_state": "/var/lib/snapracers-gallery/state.json",
   "check_state": "/var/lib/snapracers-gallery-check/state.json",
   "output_dir": "/srv/snapracers-gallery",

@@ -11,7 +11,8 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=HOME=/var/lib/snapracers-gallery-check
 StateDirectory=snapracers-gallery-check
 StateDirectoryMode=0700
-ReadWritePaths=/srv/snapracers-gallery
+ReadWritePaths=/srv/snapracers-gallery /var/lib/snapracers-gallery-done
+ReadOnlyPaths=/var/lib/snapracers-gallery-queue
 InaccessiblePaths=-/var/lib/snapracers-gallery -/etc/snapracers-gallery
 UMask=0022
 Nice=10

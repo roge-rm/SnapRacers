@@ -8,15 +8,17 @@ Reads the forum channel on Discord, and a week after a post it checks what's in 
 - Everything in that message is checked on its own: each `SNAPRACERS:` ... `.` code in the text, each .json (1 MB at most) and each .json inside each .zip (8 MB at most). A zip can hold 50 files, 1 MB each and 16 MB in all. Only the ones that pass are listed, up to 200 per post, and the same file twice is listed once.
 - The week counts from that message, or from its last edit if later.
 - A listed version stays listed. A newer message or an edit replaces it once it has waited its own week.
-- Deleting the thread, or the message the listed version came from, takes the post off on the next run, unless a newer version has waited its week.
-- A post where nothing passes isn't listed. It's checked again when there's a newer message or edit, or the checker's game version changes. If the checker crashes or times out on a post 3 times, it waits for the same.
+- Deleting the thread, or the message the listed version came from, takes the post off on the next run. If a newer version is already in the queue, the post waits for it: it's listed if anything in it passes, and taken off if not.
+- A post where nothing passes isn't listed. It's checked again when there's a newer message or edit, or the checker's game version changes (the run after publish first sees the new version). The same goes for a post the checker crashes or times out on 3 times, and one that takes over 10 minutes to check in all.
 - A message with a download that fails or only files that are too big is skipped until it's edited or a newer message comes.
-- Once a post is listed, fetch adds a checkered flag reaction to its first message. It comes off when the post does. If Discord won't take it (thread archived, missing permission) it's tried again next run.
+- Fetch downloads at most 10 posts and 64 MB a run, oldest ready first. The rest wait for the next hour.
+- Publish checks for at most 20 minutes a run, oldest in the queue first, and saves after each post. The rest wait for the next hour. One check stops after 30 seconds.
+- Once a post is listed, fetch adds a checkered flag reaction to its first message. It comes off when the post does. If Discord won't take it (thread archived, missing permission) it's tried again a day later.
 
 ## Two parts
 
-- `gallery_bot.py fetch` runs as `gallery` in `snapracers-gallery.service`. It has the token and the network. It downloads each post that's waited its week into the queue folder, and the ids of posts to take off go in the queue's `takedown.json`. It reads `index.json` in the output folder (read only) to know which posts get the flag.
-- `gallery_bot.py publish` runs as `gallery-check` in `snapracers-gallery-check.service`, started when fetch works. It has no network and can't see the token or fetch's state. It opens the zips in memory, runs the game's checker on each code and file, and writes `index.json` and `items/` in the output folder.
+- `gallery_bot.py fetch` runs as `gallery` in `snapracers-gallery.service`. It has the token and the network. It downloads each post that's waited its week into the queue folder, and the ids of posts to take off go in the queue's `takedown.json`. It reads `index.json` in the output folder to know which posts get the flag, and the done folder to know which version of each post is listed. Once publish has listed or rejected a queued version, fetch deletes its queue file.
+- `gallery_bot.py publish` runs as `gallery-check` in `snapracers-gallery-check.service`, started when fetch works. It has no network and can't see the token or fetch's state. It opens the zips in memory, runs the game's checker on each code and file, and writes `index.json` and `items/` in the output folder. In the done folder it writes `<thread id>.json` with the listed version and its last decision, and `game.json` with the checker's game version.
 
 `index.json` is version 2: `{"version": 2, "posts": [{"id", "title", "by", "posted", "added", "items": [{"kind", "name", "about", "game", "file", "size"}]}]}`, newest post first. Item files are `items/<thread id>-<n>.json`.
 
@@ -25,6 +27,7 @@ Reads the forum channel on Discord, and a week after a post it checks what's in 
     sudo useradd -r -s /usr/sbin/nologin gallery
     sudo useradd -r -s /usr/sbin/nologin gallery-check
     sudo install -d -o gallery -g gallery-check -m 2750 /var/lib/snapracers-gallery-queue
+    sudo install -d -o gallery-check -g gallery -m 2750 /var/lib/snapracers-gallery-done
     sudo install -d -o gallery-check -g gallery-check -m 755 /srv/snapracers-gallery
     sudo install -d -m 700 /etc/snapracers-gallery
 
@@ -34,6 +37,7 @@ Reads the forum channel on Discord, and a week after a post it checks what's in 
 | `/etc/snapracers-gallery.json` | root | 644 | settings, from `settings.example.json` |
 | `/var/lib/snapracers-gallery` | gallery | 700 | fetch's state, made by systemd |
 | `/var/lib/snapracers-gallery-queue` | gallery, group gallery-check | 2750 | the queue, readable by publish |
+| `/var/lib/snapracers-gallery-done` | gallery-check, group gallery | 2750 | what publish listed and rejected, readable by fetch |
 | `/var/lib/snapracers-gallery-check` | gallery-check | 700 | publish's state and Godot's user data, made by systemd |
 | `/srv/snapracers-gallery` | gallery-check | 755 | what Caddy serves |
 
@@ -45,7 +49,7 @@ Reads the forum channel on Discord, and a week after a post it checks what's in 
 ## By hand
 
     sudo -u gallery-check gallery_bot.py publish --list    what's listed and rejected
-    sudo -u gallery gallery_bot.py fetch --list            what's queued, skipped, taken down and flagged
+    sudo -u gallery gallery_bot.py fetch --list            what's listed, queued, skipped, taken down and flagged
     sudo -u gallery gallery_bot.py fetch --remove ID       take an item off for good (ID is the thread id)
     sudo gallery_bot.py fetch --dry-run                    what a fetch would do, reading token_file
     sudo -u gallery-check gallery_bot.py publish --dry-run what a publish would do

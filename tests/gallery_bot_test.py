@@ -56,6 +56,7 @@ class FakeApi:
         self.send_error = None
         self.calls = []
         self.sent = []
+        self.downloads = []
 
     def get(self, path, params=None):
         params = dict(params or {})
@@ -92,6 +93,7 @@ class FakeApi:
             raise self.send_error
 
     def download(self, url, limit):
+        self.downloads.append(url)
         data = self.files[url]
         if isinstance(data, Exception):
             raise data
@@ -128,6 +130,7 @@ class Base(unittest.TestCase):
         self.set_game("1")
         self.cfg = {"guild_id": GUILD, "forum_id": FORUM, "wait_days": 7,
                     "queue_dir": os.path.join(d, "queue"),
+                    "done_dir": os.path.join(d, "done"),
                     "fetch_state": os.path.join(d, "fetch", "state.json"),
                     "check_state": os.path.join(d, "check", "state.json"),
                     "output_dir": os.path.join(d, "out"),
@@ -172,7 +175,7 @@ class Base(unittest.TestCase):
 
     def flags(self, dry=False):
         state = gb.FetchState(self.cfg["fetch_state"])
-        return gb.update_flags(self.cfg, self.api, state, dry=dry)
+        return gb.update_flags(self.cfg, self.api, state, now=self.now, dry=dry)
 
     def post(self, tid, age, *msgs):
         """A thread created age days ago holding msgs."""
@@ -508,8 +511,10 @@ class FlagTest(Base):
         self.api.send_error = gb.DiscordError("HTTP 400", 400, 50083)
         self.flags()
         self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).flagged, [])
+        self.now += 1.01 * DAY
         self.api.send_error = gb.DiscordError("HTTP 403", 403, 50013)
         self.flags()
+        self.now += 1.01 * DAY
         self.api.send_error = None
         self.flags()
         self.assertEqual(len(self.api.sent), 3)
@@ -610,7 +615,7 @@ class PublishTest(Base):
         self.post(1, 9, msg(1, "SNAPRACERS:bad. SNAPRACERS:bad2."))
         self.run_bot()
         self.assertEqual(self.ids(), [])
-        self.assertIn("1", gb.CheckState(self.cfg["check_state"]).checked)
+        self.assertEqual(gb.CheckState(self.cfg["check_state"]).decided["1"]["outcome"], "rejected")
 
     def test_bad_items_left_out_of_a_good_post(self):
         self.post(1, 9, msg(1, "SNAPRACERS:bad. SNAPRACERS:abc."))
@@ -621,14 +626,17 @@ class PublishTest(Base):
         self.post(1, 9, msg(1, "SNAPRACERS:needs2."))
         self.run_bot()
         self.assertEqual(self.ids(), [])
-        self.assertEqual(gb.CheckState(self.cfg["check_state"]).checked["1"]["game"], "1")
+        self.assertEqual(gb.CheckState(self.cfg["check_state"]).decided["1"]["game"], "1")
         with mock.patch.object(gb.Checker, "run", wraps=gb.Checker(self.cfg["checker"]).run) as run:
             self.publish()  # same version: only the probe runs
             self.assertEqual(run.call_count, 1)
-        self.set_game("2")
         self.run_bot()
+        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
+        self.set_game("2")
+        self.run_bot()  # publish finds the new version
+        self.run_bot()  # fetch queues the post again
         self.assertEqual(self.ids(), ["1"])
-        self.assertNotIn("1", gb.CheckState(self.cfg["check_state"]).checked)
+        self.assertEqual(gb.CheckState(self.cfg["check_state"]).decided["1"]["outcome"], "listed")
 
     def test_rejection_retried_after_a_newer_message(self):
         self.post(1, 9, msg(1, "SNAPRACERS:bad."))
@@ -645,16 +653,19 @@ class PublishTest(Base):
         self.run_bot()
         self.assertEqual(self.names("1"), ["code"])
         self.assertEqual(self.files(), ["1-1.json"])
-        self.assertIn("1", gb.CheckState(self.cfg["check_state"]).checked)
+        self.assertEqual(gb.CheckState(self.cfg["check_state"]).decided["1"]["outcome"], "rejected")
 
     def test_checker_crash_gives_up_after_three(self):
         self.post(1, 9, msg(1, "SNAPRACERS:crash."))
         for _ in range(5):
             self.run_bot()
-        r = gb.CheckState(self.cfg["check_state"]).checked["1"]
-        self.assertEqual(r["tries"], gb.MAX_TRIES)
+        st = gb.CheckState(self.cfg["check_state"])
+        self.assertIn("checker failed 3 times", st.decided["1"]["why"])
+        self.assertNotIn("1", st.checked)
+        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
         self.set_game("2")
-        self.publish()
+        self.run_bot()
+        self.run_bot()
         self.assertEqual(gb.CheckState(self.cfg["check_state"]).checked["1"]["tries"], 1)
 
     def test_publish_has_no_token_or_network(self):
@@ -669,6 +680,232 @@ class PublishTest(Base):
         gb.write_atomic(path, b"x", 0o640)
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o640)
         self.assertEqual(os.listdir(os.path.dirname(path)), ["a.json"])
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class SlowChecker(gb.Checker):
+    """The stub checker, with each run taking step seconds on clock."""
+
+    def __init__(self, cmd, clock, step):
+        super().__init__(cmd)
+        self.clock, self.step, self.runs = clock, step, 0
+
+    def run(self, text):
+        self.clock.t += self.step
+        self.runs += 1
+        return super().run(text)
+
+
+class RunLimitTest(Base):
+    def queue_files(self):
+        d = os.path.join(self.cfg["queue_dir"], "items")
+        return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+    def test_fetch_spreads_posts_over_runs_oldest_first(self):
+        for n in range(1, 13):
+            self.post(n, 30, msg(n, "SNAPRACERS:abc.", age=30 - n))
+        self.fetch()
+        st = gb.FetchState(self.cfg["fetch_state"])
+        self.assertEqual(sorted(st.queued, key=int), [str(n) for n in range(1, 11)])
+        self.fetch()
+        self.assertEqual(len(gb.FetchState(self.cfg["fetch_state"]).queued), 12)
+
+    def test_fetch_download_budget(self):
+        for n in range(1, 5):
+            self.api.files["u%d" % n] = b'{"n": %d}' % n + b" " * 990
+            self.post(n, 30, msg(n, "", [att("a.json", "u%d" % n, 1000)], age=30 - n))
+        with mock.patch.object(gb, "MAX_RUN_BYTES", 2500):
+            self.fetch()
+            self.assertEqual(self.api.downloads, ["u1", "u2"])
+            self.fetch()
+            self.assertEqual(self.api.downloads, ["u1", "u2", "u3", "u4"])
+
+    def test_state_saved_after_each_post(self):
+        for n in range(1, 5):
+            self.api.files["u%d" % n] = b'{"n": %d}' % n
+            self.post(n, 30, msg(n, "", [att("a.json", "u%d" % n)], age=30 - n))
+        self.api.files["u3"] = RuntimeError("killed")
+        with self.assertRaises(RuntimeError):
+            self.fetch()
+        self.assertEqual(sorted(gb.FetchState(self.cfg["fetch_state"]).queued), ["1", "2"])
+        self.assertEqual(self.queue_files(), ["1.json", "2.json"])
+        self.api.files["u3"] = b'{"n": 3}'
+        self.api.downloads = []
+        self.run_bot()
+        self.assertEqual(self.api.downloads, ["u3", "u4"])
+        self.assertEqual(sorted(self.ids()), ["1", "2", "3", "4"])
+
+    def test_queue_sources_go_after_a_decision(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
+        self.post(2, 9, msg(2, "SNAPRACERS:bad."))
+        self.run_bot()
+        self.assertEqual(self.queue_files(), ["1.json", "2.json"])
+        self.fetch()
+        self.assertEqual(self.queue_files(), [])
+        st = gb.FetchState(self.cfg["fetch_state"])
+        self.assertEqual(st.queued, {})
+        self.assertEqual(st.listed, {"1": {"msg": "1", "edited": ""}})
+        self.run_bot()
+        self.assertEqual(self.queue_files(), [])
+        self.assertEqual(self.ids(), ["1"])
+
+    def test_publish_reads_only_the_entry_it_checks(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
+        self.post(2, 9, msg(2, "SNAPRACERS:abc."))
+        self.run_bot()
+        with mock.patch.object(gb, "read_entry", wraps=gb.read_entry) as read:
+            self.publish()
+            self.assertEqual(read.call_count, 2)
+        self.fetch()
+        with mock.patch.object(gb, "read_entry", wraps=gb.read_entry) as read:
+            self.publish()
+            self.assertEqual(read.call_count, 0)
+
+    def test_publish_time_budget_stops_and_resumes(self):
+        for n in range(1, 5):
+            self.post(n, 30, msg(n, "SNAPRACERS:abc.", age=30 - n))
+        self.fetch()
+        clock = Clock()
+        checker = SlowChecker(self.cfg["checker"], clock, 100)
+        with mock.patch.object(gb, "RUN_BUDGET", 250):
+            st = gb.CheckState(self.cfg["check_state"])
+            changes = gb.publish(self.cfg, checker, st, now=self.now, clock=clock)
+            self.assertIn("out of time", changes[-1])
+            self.assertEqual(sorted(self.ids()), ["1", "2"])
+            self.assertEqual(sorted(gb.CheckState(self.cfg["check_state"]).items), ["1", "2"])
+            st = gb.CheckState(self.cfg["check_state"])
+            gb.publish(self.cfg, checker, st, now=self.now, clock=clock)
+        self.assertEqual(sorted(self.ids()), ["1", "2", "3", "4"])
+
+    def test_publish_saves_after_each_post(self):
+        for n in range(1, 4):
+            self.post(n, 30, msg(n, "SNAPRACERS:abc.", age=30 - n))
+        self.fetch()
+        orig = gb.Checker.run
+        calls = []
+
+        def run(checker, text):
+            calls.append(text)
+            if len(calls) == 4:
+                raise KeyboardInterrupt()
+            return orig(checker, text)
+        with mock.patch.object(gb.Checker, "run", run), self.assertRaises(KeyboardInterrupt):
+            self.publish()
+        self.assertEqual(sorted(self.ids()), ["1", "2"])
+        self.assertEqual(sorted(gb.CheckState(self.cfg["check_state"]).decided), ["1", "2"])
+        self.publish()
+        self.assertEqual(sorted(self.ids()), ["1", "2", "3"])
+
+    def test_slow_post_rejected_and_not_retried(self):
+        codes = " ".join("SNAPRACERS:c%d." % n for n in range(10))
+        self.post(1, 9, msg(1, codes))
+        self.post(2, 9, msg(2, "SNAPRACERS:abc."))
+        self.fetch()
+        clock = Clock()
+        checker = SlowChecker(self.cfg["checker"], clock, 100)
+        gb.publish(self.cfg, checker, gb.CheckState(self.cfg["check_state"]), now=self.now, clock=clock)
+        st = gb.CheckState(self.cfg["check_state"])
+        self.assertEqual(st.decided["1"]["why"], "too slow to check")
+        self.assertEqual(self.ids(), ["2"])
+        self.fetch()
+        checker.runs = 0
+        gb.publish(self.cfg, checker, gb.CheckState(self.cfg["check_state"]), now=self.now, clock=clock)
+        self.assertEqual(checker.runs, 1)  # the probe
+        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
+        self.api.messages["1"] = [msg(1, "SNAPRACERS:abc.", edited=gb.iso(NOW - 8 * DAY))]
+        self.run_bot()
+        self.assertEqual(sorted(self.ids()), ["1", "2"])
+
+
+class TakedownTest(Base):
+    def test_deleting_listed_message_after_a_rejected_newer_one(self):
+        self.post(1, 30, msg(1, "", [att("p.png", "u")]), msg(10, "SNAPRACERS:abc.", age=20))
+        self.run_bot()
+        self.api.messages["1"].append(msg(20, "SNAPRACERS:bad.", age=8))
+        self.run_bot()
+        self.assertEqual(self.ids(), ["1"])
+        self.run_bot()
+        self.api.messages["1"] = [m for m in self.api.messages["1"] if m["id"] != "10"]
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+
+    def test_deleting_listed_message_with_a_skipped_newer_one(self):
+        self.post(1, 30, msg(1, "SNAPRACERS:abc.", age=20))
+        self.run_bot()
+        self.api.messages["1"].append(msg(20, "", [att("a.json", "big", gb.MAX_FILE + 1)], age=8))
+        self.run_bot()
+        self.assertEqual(self.ids(), ["1"])
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).skipped["1"]["why"], "file too big")
+        self.api.messages["1"] = [m for m in self.api.messages["1"] if m["id"] != "1"]
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+
+    def test_deleting_listed_message_when_the_newer_one_fails_to_download(self):
+        self.post(1, 30, msg(1, "SNAPRACERS:abc.", age=20))
+        self.run_bot()
+        self.api.files["x"] = gb.DiscordError("HTTP 500")
+        self.api.messages["1"] = [msg(20, "", [att("a.json", "x")], age=8)]
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+
+    def test_deleting_listed_message_while_the_newer_one_waits_for_the_budget(self):
+        self.post(1, 30, msg(1, "SNAPRACERS:abc.", age=20))
+        self.run_bot()
+        self.post(2, 30, msg(2, "SNAPRACERS:abc.", age=20))
+        self.api.messages["1"] = [msg(20, "SNAPRACERS:v2.", age=8)]
+        with mock.patch.object(gb, "MAX_RUN_VERSIONS", 1):
+            self.run_bot()
+            self.assertEqual(self.ids(), ["2"])
+            self.run_bot()
+        self.assertEqual(self.names("1"), ["code2"])
+
+    def test_queued_newer_version_rejected_after_listed_message_deleted(self):
+        self.post(1, 30, msg(1, "SNAPRACERS:abc.", age=20))
+        self.run_bot()
+        self.api.messages["1"] = [msg(20, "SNAPRACERS:bad.", age=8)]
+        self.fetch()
+        st = gb.FetchState(self.cfg["fetch_state"])
+        self.assertEqual(st.gone, ["1"])
+        self.assertEqual(self.ids(), ["1"])
+        self.publish()
+        self.assertEqual(self.ids(), [])
+        self.run_bot()
+        st = gb.FetchState(self.cfg["fetch_state"])
+        self.assertEqual((st.gone, st.listed, st.queued), ([], {}, {}))
+        self.assertEqual(self.ids(), [])
+
+    def test_queued_message_deleted_before_it_is_checked(self):
+        self.post(1, 30, msg(1, "", [att("p.png", "u")]), msg(10, "SNAPRACERS:abc.", age=20))
+        self.fetch()
+        self.assertTrue(os.path.exists(gb.queue_path(self.cfg, "1")))
+        self.api.messages["1"] = [msg(1, "", [att("p.png", "u")])]
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
+
+
+class FlagRetryTest(Base):
+    def test_archived_thread_retried_once_a_day(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
+        self.run_bot()
+        self.api.send_error = gb.DiscordError("HTTP 400", 400, 50083)
+        for _ in range(5):
+            self.flags()
+            self.now += 3600
+        self.assertEqual(len(self.api.sent), 1)
+        self.now += DAY
+        self.api.send_error = None
+        self.flags()
+        self.assertEqual(len(self.api.sent), 2)
+        st = gb.FetchState(self.cfg["fetch_state"])
+        self.assertEqual((st.flagged, st.flag_failed), (["1"], {}))
 
 
 if __name__ == "__main__":
