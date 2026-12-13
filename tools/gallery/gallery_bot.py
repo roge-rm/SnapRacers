@@ -156,11 +156,12 @@ class Api:
         self.token = token
         self.sleep = sleep
 
-    def _read(self, req, limit=-1, tries=5):
+    def _read(self, req, limit=None, tries=5):
         for _ in range(tries):
             try:
                 with urllib.request.urlopen(req, timeout=30) as r:
-                    return r.read(limit)
+                    # read(-1) returns a chunked reply raw, chunk sizes and all.
+                    return r.read() if limit is None else r.read(limit)
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     raise NotFound(req.full_url)

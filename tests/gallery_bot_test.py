@@ -320,6 +320,35 @@ class FetchTest(Base):
             self.assertEqual(api.get("/x"), {"ok": 1})
         self.assertEqual(waits, [2.0])
 
+    def test_chunked_reply(self):
+        # Discord sends chunked replies; a real server checks they're read whole.
+        import http.server
+        import threading
+
+        class Chunked(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(s):
+                s.send_response(200)
+                s.send_header("Content-Type", "application/json")
+                s.send_header("Transfer-Encoding", "chunked")
+                s.end_headers()
+                for part in (b'{"threads": [', b'], "has_more": false}'):
+                    s.wfile.write(b"%x\r\n%s\r\n" % (len(part), part))
+                s.wfile.write(b"0\r\n\r\n")
+
+            def log_message(s, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Chunked)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with mock.patch.object(gb, "API", "http://127.0.0.1:%d" % server.server_port):
+                self.assertEqual(gb.Api("t").get("/x"), {"threads": [], "has_more": False})
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_download_timeout_is_discord_error(self):
         api = gb.Api("t", sleep=lambda s: None)
         with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("slow")):
