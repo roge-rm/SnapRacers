@@ -40,9 +40,13 @@ func put(name: String, text: String) -> void:
 	file.close()
 
 
-func item(id: String, kind: String, data: Dictionary, posted: String, game: String) -> Dictionary:
+func thing(id: String, kind: String, data: Dictionary, game: String) -> Dictionary:
 	put("items/%s.json" % id, Sharing.file_for(Sharing.envelope_for(kind, data)))
-	return {"id": id, "kind": kind, "name": data.name, "about": "About " + id, "by": "Pat", "posted": posted, "added": posted, "game": game, "file": "items/%s.json" % id, "size": 100}
+	return {"kind": kind, "name": data.name, "about": "About " + id, "game": game, "file": "items/%s.json" % id, "size": 100}
+
+
+func post(id: String, title: String, by: String, posted: String, items: Array) -> Dictionary:
+	return {"id": id, "title": title, "by": by, "posted": posted, "added": posted, "items": items}
 
 
 func _ready() -> void:
@@ -65,14 +69,25 @@ func _ready() -> void:
 	kart.parts.append(KartDesign.grid_entry("brick_2x2", Vector3i(8, 3, 10), 0, Color("#cd2345")))
 	var driver := CharacterDesign.load_file("%s/racer.json" % Game.ROSTER)
 	driver.name = "Gallery driver " + tag
-	var items := [
-		item("1", Sharing.COURSE, split.to_dict(), "2026-12-01T10:00:00Z", "1.0.0"),
-		item("2", Sharing.COURSE, newer.to_dict(), "2026-12-05T10:00:00Z", "99.0.0"),
-		item("3", Sharing.CUP, cup.to_dict(), "2026-12-03T10:00:00Z", "1.0.0"),
-		item("4", Sharing.KART, kart.to_dict(), "2026-12-04T10:00:00Z", "1.0.0"),
-		item("5", Sharing.DRIVER, driver.to_dict(), "2026-12-02T10:00:00Z", "1.0.0"),
+	var drivers := []
+	for i in 24:
+		var d := driver.to_dict()
+		d.name = "Gallery driver %d %s" % [i, tag]
+		d.torso.color = "#%02x%02x%02x" % [i * 10, 200 - i * 5, 40 + i * 3]
+		drivers.append(thing("d%d" % i, Sharing.DRIVER, d, "99.0.0" if i == 23 else "1.0.0"))
+	var single := driver.to_dict()
+	single.name = "Gallery solo " + tag
+	var posts := [
+		post("p3", "Drivers galore", "Lee", "2026-12-06T10:00:00Z", drivers),
+		post("p2", "Mixed bag", "Sam", "2026-12-05T10:00:00Z", [
+			thing("3", Sharing.CUP, cup.to_dict(), "1.0.0"),
+			thing("4", Sharing.KART, kart.to_dict(), "1.0.0"),
+			thing("5", Sharing.DRIVER, single, "1.0.0")]),
+		post("p1", "Course pack", "Pat", "2026-12-01T10:00:00Z", [
+			thing("1", Sharing.COURSE, split.to_dict(), "1.0.0"),
+			thing("2", Sharing.COURSE, newer.to_dict(), "99.0.0")]),
 	]
-	put("index.json", JSON.stringify({"version": 1, "items": items}))
+	put("index.json", JSON.stringify({"version": 2, "posts": posts}))
 	port = 20000 + randi() % 30000
 	pid = OS.create_process("python3", ["-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", folder])
 	check(pid > 0, "the fake gallery server starts")
@@ -113,6 +128,15 @@ func _wait_for_server() -> void:
 		await get_tree().process_frame
 
 
+func ids(menu: GalleryMenu) -> Array:
+	return menu._shown_posts.map(func(p): return p.id)
+
+
+func settle(menu: GalleryMenu) -> void:
+	await until(func(): return menu._things.all(func(t): return menu._cache.has(t.item.file) or t.download.disabled))
+	await frames()
+
+
 func _run() -> void:
 	Game.show_creations()
 	await frames()
@@ -127,40 +151,83 @@ func _run() -> void:
 		check(_list_text(menu) == "Loading...", "switching tabs while loading still says Loading")
 		menu._tab(Sharing.COURSE)
 	check(await until(func(): return menu._loaded), "the list loads")
-	check(menu._items.size() == 2 and menu._rows.size() == 2, "Courses lists the two courses")
-	check(menu._items[0].id == "2" and menu._items[1].id == "1", "newest first")
-	check(menu._rows[0].text.contains("Pat") and menu._rows[0].text.contains("2026-12-05"), "a row has name, by and date")
+	check(ids(menu) == ["p1"] and menu._rows.size() == 1, "Courses lists the one post with courses")
+	check(menu._rows[0].text.contains("Course pack") and menu._rows[0].text.contains("Pat") and menu._rows[0].text.contains("2026-12-01") and menu._rows[0].text.contains("2 courses"), "a row has title, by, date and count")
 	menu._tab(Sharing.CUP)
-	check(menu._items.size() == 1 and menu._items[0].id == "3", "Cups lists just the cup")
+	check(ids(menu) == ["p2"] and menu._rows[0].text.contains("1 cup\n") == false and menu._rows[0].text.ends_with("1 cup"), "Cups lists the mixed post with 1 cup")
 	menu._tab(Sharing.KART)
-	check(menu._items.size() == 1 and menu._items[0].id == "4", "Karts lists just the kart")
+	check(ids(menu) == ["p2"], "Karts lists just the mixed post")
 	menu._tab(Sharing.DRIVER)
-	check(menu._items.size() == 1 and menu._items[0].id == "5", "Drivers lists just the driver")
+	check(ids(menu) == ["p3", "p2"], "Drivers lists both posts, newest first")
+	check(menu._rows[0].text.ends_with("24 drivers") and menu._rows[1].text.ends_with("1 driver"), "counts say 24 drivers and 1 driver")
+	check(menu.selected == "p2" and menu._things.size() == 1, "the post you had stays picked across tabs")
+	menu._rows[0].tapped.emit()
+	check(menu.selected == "p3" and menu._things.size() == 23 + 1, "picking a post lists its 24 drivers")
+	# Search.
+	menu._search.text = "SAM"
+	menu._search.text_changed.emit("SAM")
+	check(ids(menu) == ["p2"], "search matches the poster, any case")
+	menu._search.text = "galore"
+	menu._search.text_changed.emit("galore")
+	check(ids(menu) == ["p3"], "search matches the title")
+	menu._search.text = "solo"
+	menu._search.text_changed.emit("solo")
+	check(ids(menu) == ["p2"] and menu.selected == "p2", "search matches a thing's name and picks that post")
+	menu._search.text = "nothing like this"
+	menu._search.text_changed.emit("")
+	check(ids(menu).is_empty() and _list_text(menu) == "Nothing found.", "no match says so")
+	menu._search.text = ""
+	menu._search.text_changed.emit("")
+	check(ids(menu) == ["p3", "p2"], "empty search shows all")
+	# Pick a post, download one.
 	menu._tab(Sharing.COURSE)
-	# The newer game's course is first and can't be downloaded.
-	check(menu.selected == "2" and menu._download.disabled and menu._status.text == "Needs SnapRacers 99.0.0", "a newer game's item says what it needs and disables Download")
-	menu._select("1")
-	check(await until(func(): return menu._shown.has("data")), "a selected course is fetched")
-	check(not menu._download.disabled and menu._outline.visible, "Download is ready and the course is shown")
+	check(menu.selected == "p1" and menu._things.size() == 2, "picking a post lists its courses")
+	check(menu._things[1].download.disabled and menu._things[1].download.text == "Needs SnapRacers 99.0.0", "a newer game's course says what it needs")
+	menu._select("items/1.json")
+	check(await until(func(): return menu._cache.has("items/1.json")), "a selected course is fetched")
+	await frames()
+	check(not menu._things[0].download.disabled and menu._outline.visible and menu._preview_text.text.contains("About 1"), "Download is ready and the course is shown")
 	var before := Sharing.saved_paths(Sharing.COURSE).size()
-	menu._start_download()
-	check(Sharing.saved_paths(Sharing.COURSE).size() == before + 1 and menu._download.disabled, "Download adds the course once")
-	menu._select("2")
-	menu._select("1")
-	await until(func(): return menu._shown.has("data"))
-	check(menu._download.disabled and menu._status.text == "You have this already.", "the second time says you have it")
-	check(Sharing.saved_paths(Sharing.COURSE).size() == before + 1, "nothing was added twice")
-	for pair in [[Sharing.CUP, "3"], [Sharing.KART, "4"], [Sharing.DRIVER, "5"]]:
+	menu._things[0].download.pressed.emit()
+	await until(func(): return menu._things[0].download.text == "You have this")
+	check(Sharing.saved_paths(Sharing.COURSE).size() == before + 1, "Download adds the course once")
+	check(menu._download_all.disabled, "Download all has nothing left in the course post")
+	# Download all.
+	menu._tab(Sharing.DRIVER)
+	await settle(menu)
+	var count := Sharing.saved_paths(Sharing.DRIVER).size()
+	menu._things[3].download.pressed.emit()
+	await until(func(): return menu._things[3].download.text == "You have this")
+	check(Sharing.saved_paths(Sharing.DRIVER).size() == count + 1, "one driver downloads")
+	menu._download_all.pressed.emit()
+	await until(func(): return menu._status.text.begins_with("Added"))
+	check(menu._status.text == "Added 22.", "Download all adds the other 22, skipping the too-new one (%s)" % menu._status.text)
+	check(Sharing.saved_paths(Sharing.DRIVER).size() == count + 23, "23 drivers were saved in all")
+	check(menu._download_all.disabled, "Download all is off once nothing is left")
+	menu._start_all()
+	check(Sharing.saved_paths(Sharing.DRIVER).size() == count + 23, "a second Download all adds nothing")
+	# Cup and kart.
+	for pair in [[Sharing.CUP, "items/3.json"], [Sharing.KART, "items/4.json"]]:
 		menu._tab(pair[0])
-		await until(func(): return menu._shown.has("data"))
-		var count := Sharing.saved_paths(pair[0]).size()
-		menu._start_download()
-		check(Sharing.saved_paths(pair[0]).size() == count + 1, "a %s downloads" % pair[0])
+		await settle(menu)
+		var n := Sharing.saved_paths(pair[0]).size()
+		menu._download_all.pressed.emit()
+		await until(func(): return menu._status.text.begins_with("Added"))
+		check(Sharing.saved_paths(pair[0]).size() == n + 1, "a %s downloads" % pair[0])
 	menu.go_back()
 	await frames()
-	check(screen() is CreationsMenu and screen().kind == Sharing.DRIVER, "Back returns to Your creations on that tab")
+	check(screen() is CreationsMenu and screen().kind == Sharing.KART, "Back returns to Your creations on that tab")
 	var back: CreationsMenu = screen()
-	check(back._entries.any(func(e): return e.name.contains(tag)), "Your creations shows the download")
+	back.kind = Sharing.DRIVER
+	# A v1 index is refused.
+	var good_index := FileAccess.get_file_as_string(folder.path_join("index.json"))
+	put("index.json", JSON.stringify({"version": 1, "items": []}))
+	Game.show_gallery()
+	await frames()
+	var old: GalleryMenu = screen()
+	check(await until(func(): return old._retry.visible), "a v1 index shows Try again")
+	check(old._status.text == "Update SnapRacers to browse." and old._shown_posts.is_empty(), "and says to update, with no list")
+	put("index.json", good_index)
 	# The server being down.
 	OS.kill(pid)
 	pid = -1
@@ -169,7 +236,7 @@ func _run() -> void:
 	await frames()
 	var down: GalleryMenu = screen()
 	check(await until(func(): return down._retry.visible), "a server that's down shows Try again")
-	check(down._status.text != "" and down._items.is_empty(), "with one short line and no list")
+	check(down._status.text != "" and down._shown_posts.is_empty(), "with one short line and no list")
 	var error := down._status.text
 	down._tab(Sharing.KART)
 	check(down._status.text == error and _list_text(down) == "", "switching tabs keeps the error")
@@ -182,7 +249,7 @@ func _run() -> void:
 	check(back_up, "Try again loads once it's back")
 	await frames()
 	var focused := down.get_viewport().gui_get_focus_owner()
-	check(not down._rows.is_empty() and focused == down._rows[0], "focus moves to the first item after Try again")
+	check(not down._rows.is_empty() and focused == down._rows[0], "focus moves to the first post after Try again")
 
 
 func _list_text(menu: GalleryMenu) -> String:
