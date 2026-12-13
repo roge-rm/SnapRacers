@@ -47,6 +47,8 @@ func _ready() -> void:
 		_tabs.append(button)
 	_import = MenuStyle.button("Import", _open_import)
 	tabs.add_child(_import)
+	var browse := MenuStyle.button("Browse online", func() -> void: Game.show_gallery(kind))
+	tabs.add_child(browse)
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.follow_focus = true
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

@@ -272,6 +272,10 @@ func show_creations(kind := Sharing.COURSE, path := "") -> void:
 	_swap(CreationsMenu.new(kind, path))
 
 
+func show_gallery(kind := Sharing.COURSE) -> void:
+	_swap(GalleryMenu.new(kind))
+
+
 func edit_creation(kind: String, path: String) -> void:
 	_creation_back = show_creations.bind(kind, path)
 	creation_path = path
