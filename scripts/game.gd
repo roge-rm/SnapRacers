@@ -111,6 +111,9 @@ var creation_path := ""
 
 
 func _ready() -> void:
+	# The gallery checker needs none of this, and leaves saved data alone.
+	if not GalleryCheck.wanted().is_empty():
+		return
 	# Esc and Back still work while a race is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var had_settings := FileAccess.file_exists(SETTINGS)
