@@ -1,15 +1,24 @@
 # Gallery bot
 
-Reads the forum channel on Discord, and a week after a post it checks the cup, course, kart or driver with the game and lists it at https://play.hunke.ws/gallery/. Deleting the post takes it off the list on the next run. Editing it takes it off too, and it comes back a week after the edit.
+Reads the forum channel on Discord, and a week after a post it checks what's in it with the game and lists it at https://play.hunke.ws/gallery/. The list credits the poster's Discord display name.
 
-A post needs a .json file from Share (1 MB at most) or a pasted SNAPRACERS: code. The list credits the poster's Discord display name.
+## What counts in a post
+
+- Only the poster's newest message with a .json, a .zip or a SNAPRACERS: code counts. Other people's messages are ignored, and the first message can be just a picture.
+- Everything in that message is checked on its own: each `SNAPRACERS:` ... `.` code in the text, each .json (1 MB at most) and each .json inside each .zip (8 MB at most). A zip can hold 50 files, 1 MB each and 16 MB in all. Only the ones that pass are listed, up to 200 per post, and the same file twice is listed once.
+- The week counts from that message, or from its last edit if later.
+- A listed version stays listed. A newer message or an edit replaces it once it has waited its own week.
+- Deleting the thread, or the message the listed version came from, takes the post off on the next run, unless a newer version has waited its week.
+- A post where nothing passes isn't listed. It's checked again when there's a newer message or edit, or the checker's game version changes. If the checker crashes or times out on a post 3 times, it waits for the same.
+- A message with a download that fails or only files that are too big is skipped until it's edited or a newer message comes.
+- Once a post is listed, fetch adds a checkered flag reaction to its first message. It comes off when the post does. If Discord won't take it (thread archived, missing permission) it's tried again next run.
 
 ## Two parts
 
-- `gallery_bot.py fetch` runs as `gallery` in `snapracers-gallery.service`. It has the token and the network. It puts each post that's waited its week in the queue folder, and the ids of deleted or edited posts in the queue's `takedown.json`.
-- `gallery_bot.py publish` runs as `gallery-check` in `snapracers-gallery-check.service`, started when fetch works. It has no network and can't see the token or fetch's state. It runs the game's checker on what's new in the queue and writes `index.json` and `items/` in the output folder.
+- `gallery_bot.py fetch` runs as `gallery` in `snapracers-gallery.service`. It has the token and the network. It downloads each post that's waited its week into the queue folder, and the ids of posts to take off go in the queue's `takedown.json`. It reads `index.json` in the output folder (read only) to know which posts get the flag.
+- `gallery_bot.py publish` runs as `gallery-check` in `snapracers-gallery-check.service`, started when fetch works. It has no network and can't see the token or fetch's state. It opens the zips in memory, runs the game's checker on each code and file, and writes `index.json` and `items/` in the output folder.
 
-A post with no file or code, a file over 1 MB or a download that fails is skipped until it's edited. A rejected post is checked again when it's edited or the checker's game version changes. If the checker crashes or times out on a post 3 times, it waits for the same.
+`index.json` is version 2: `{"version": 2, "posts": [{"id", "title", "by", "posted", "added", "items": [{"kind", "name", "about", "game", "file", "size"}]}]}`, newest post first. Item files are `items/<thread id>-<n>.json`.
 
 ## Setup on the VPS
 
@@ -29,14 +38,14 @@ A post with no file or code, a file over 1 MB or a download that fails is skippe
 | `/srv/snapracers-gallery` | gallery-check | 755 | what Caddy serves |
 
 - Put the token in `/etc/snapracers-gallery/token` yourself. Never in git.
-- The bot needs Message Content Intent, and View Channel and Read Message History on the forum.
+- The bot needs Message Content Intent, and View Channel, Read Message History and Add Reactions on the forum.
 - `checker` in the settings is the command that runs the game's `--check-gallery IN OUT`.
 - `deploy.sh` builds the server and copies it, the bot and the units over. It only runs on a clean checkout of a v* release tag, so the game version the checker gives is always a released one. Then `sudo systemctl enable --now snapracers-gallery.timer`.
 
 ## By hand
 
     sudo -u gallery-check gallery_bot.py publish --list    what's listed and rejected
-    sudo -u gallery gallery_bot.py fetch --list            what's queued, skipped and taken down
+    sudo -u gallery gallery_bot.py fetch --list            what's queued, skipped, taken down and flagged
     sudo -u gallery gallery_bot.py fetch --remove ID       take an item off for good (ID is the thread id)
     sudo gallery_bot.py fetch --dry-run                    what a fetch would do, reading token_file
     sudo -u gallery-check gallery_bot.py publish --dry-run what a publish would do

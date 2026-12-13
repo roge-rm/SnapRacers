@@ -1,8 +1,10 @@
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools", "gallery"))
@@ -23,7 +25,7 @@ if not text.strip() or "bad" in text:
 name = "file" if text.lstrip().startswith("{") else "code"
 if "v2" in text:
     name += "2"
-open(a[i + 2], "w").write('{"clean": "%s"}' % name)
+open(a[i + 2], "w").write(json.dumps({"clean": name, "src": text}))
 print(json.dumps({"ok": True, "kind": "course", "name": name, "about": "", "game": game}))
 '''
 
@@ -40,17 +42,20 @@ def thread(tid, age_days, parent=FORUM, archived_at=None):
     created = NOW - age_days * DAY
     archived_at = created + 10 if archived_at is None else archived_at
     meta = {"create_timestamp": gb.iso(created), "archive_timestamp": gb.iso(archived_at)}
-    return {"id": str(tid), "parent_id": parent, "thread_metadata": meta}
+    return {"id": str(tid), "parent_id": parent, "thread_metadata": meta,
+            "owner_id": "u1", "name": "Post %s" % tid}
 
 
 class FakeApi:
     def __init__(self):
         self.active = []
         self.archived = []      # threads, paged newest archived first by `before`
-        self.messages = {}      # thread id -> message dict
+        self.messages = {}      # thread id -> list of message dicts
         self.files = {}         # url -> bytes, or an exception to raise
         self.fail = False
+        self.send_error = None
         self.calls = []
+        self.sent = []
 
     def get(self, path, params=None):
         params = dict(params or {})
@@ -67,11 +72,24 @@ class FakeApi:
             n = params["limit"]
             return {"threads": rest[:n], "has_more": len(rest) > n}
         parts = path.strip("/").split("/")
-        if parts[0] == "channels" and len(parts) == 4:
-            if parts[3] in self.messages:
-                return self.messages[parts[3]]
-            raise gb.NotFound(path)
+        if parts[0] == "channels" and parts[2] == "messages":
+            if parts[1] not in self.messages:
+                raise gb.NotFound(path)
+            msgs = sorted(self.messages[parts[1]], key=lambda m: int(m["id"]), reverse=True)
+            if len(parts) == 4:
+                for m in msgs:
+                    if m["id"] == parts[3]:
+                        return m
+                raise gb.NotFound(path)
+            if "before" in params:
+                msgs = [m for m in msgs if int(m["id"]) < int(params["before"])]
+            return msgs[:params["limit"]]
         raise AssertionError(path)
+
+    def send(self, method, path):
+        self.sent.append((method, path))
+        if self.send_error:
+            raise self.send_error
 
     def download(self, url, limit):
         data = self.files[url]
@@ -80,9 +98,23 @@ class FakeApi:
         return None if len(data) > limit else data
 
 
-def msg(content="", attachments=(), name="Sam", user="sam", edited=None):
-    return {"content": content, "attachments": list(attachments), "edited_timestamp": edited,
-            "author": {"username": user, "global_name": name}}
+def msg(mid, content="", attachments=(), name="Sam", user="sam", uid="u1", edited=None, age=9):
+    """A message with id mid, posted age days before NOW."""
+    return {"id": str(mid), "content": content, "attachments": list(attachments),
+            "edited_timestamp": edited, "timestamp": gb.iso(NOW - age * DAY),
+            "author": {"id": uid, "username": user, "global_name": name}}
+
+
+def att(name, url, size=10):
+    return {"filename": name, "size": size, "url": url}
+
+
+def make_zip(files):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in files:
+            z.writestr(name, data)
+    return buf.getvalue()
 
 
 class Base(unittest.TestCase):
@@ -126,125 +158,263 @@ class Base(unittest.TestCase):
             return json.load(f)
 
     def ids(self):
-        return [i["id"] for i in self.index()["items"]]
+        return [p["id"] for p in self.index()["posts"]]
 
-    def message_calls(self, since=0):
-        return [c for c in self.api.calls[since:] if "/messages/" in c[0]]
+    def names(self, tid):
+        for p in self.index()["posts"]:
+            if p["id"] == tid:
+                return [i["name"] for i in p["items"]]
+        return []
+
+    def files(self):
+        d = os.path.join(self.cfg["output_dir"], "items")
+        return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+    def flags(self, dry=False):
+        state = gb.FetchState(self.cfg["fetch_state"])
+        return gb.update_flags(self.cfg, self.api, state, dry=dry)
+
+    def post(self, tid, age, *msgs):
+        """A thread created age days ago holding msgs."""
+        self.api.active.append(thread(tid, age))
+        self.api.messages[str(tid)] = list(msgs)
 
 
 class FetchTest(Base):
     def test_week_rule(self):
-        self.api.active = [thread(1, 6.9), thread(2, 7.1)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc."), "2": msg("SNAPRACERS:abc.")}
+        self.post(1, 6.9, msg(1, "SNAPRACERS:abc.", age=6.9))
+        self.post(2, 7.1, msg(2, "SNAPRACERS:abc.", age=7.1))
         self.run_bot()
         self.assertEqual(self.ids(), ["2"])
 
-    def test_snowflake_fallback(self):
-        t = {"id": sf(NOW - 8 * DAY), "parent_id": FORUM}
-        self.api.active = [t]
-        self.api.messages = {t["id"]: msg("SNAPRACERS:abc.")}
+    def test_snowflake_and_starter_author_fallback(self):
+        tid = sf(NOW - 8 * DAY)
+        self.api.active = [{"id": tid, "parent_id": FORUM}]
+        m = msg(tid, "SNAPRACERS:abc.", age=8)
+        self.api.messages = {tid: [m]}
         self.run_bot()
-        self.assertEqual(self.ids(), [t["id"]])
+        self.assertEqual(self.ids(), [tid])
 
     def test_other_channels_ignored(self):
         self.api.active = [thread(1, 9, parent="999")]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+        self.api.messages = {"1": [msg(1, "SNAPRACERS:abc.")]}
         self.run_bot()
         self.assertEqual(self.ids(), [])
 
+    def test_picture_first_then_code_in_a_reply(self):
+        self.post(1, 9, msg(1, "", [att("pic.png", "u")]), msg(10, "SNAPRACERS:abc.", age=8))
+        self.run_bot()
+        self.assertEqual(self.ids(), ["1"])
+        self.assertEqual(self.index()["posts"][0]["posted"], gb.iso(NOW - 8 * DAY))
+
+    def test_newest_owner_message_wins_and_others_are_ignored(self):
+        self.post(1, 10, msg(1, "SNAPRACERS:abc.", age=10), msg(10, "SNAPRACERS:v2.", age=8),
+                  msg(11, "SNAPRACERS:other.", age=8, uid="u2", name="Pat"),
+                  msg(12, "no code here", age=8))
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code2"])
+        self.assertEqual(self.index()["posts"][0]["by"], "Sam")
+
+    def test_five_codes_in_one_message(self):
+        text = "a SNAPRACERS:a1. b SNAPRACERS:a2. SNAPRACERS:a3.\nSNAPRACERS:a4. SNAPRACERS:a5. SNAPRACERS:a1."
+        self.post(1, 9, msg(1, text))
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code"] * 5)
+        self.assertEqual(self.files(), ["1-%d.json" % n for n in range(1, 6)])
+
+    def test_json_attachments_and_a_code_together(self):
+        self.api.files["u1"] = b'{"a": 1}'
+        self.api.files["u2"] = b'{"a": 2}'
+        self.post(1, 9, msg(1, "SNAPRACERS:abc.", [att("a.JSON", "u1"), att("b.json", "u2"),
+                                                   att("c.png", "u2"), att("again.json", "u1")]))
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code", "file", "file"])
+
+    def test_zip_members(self):
+        big = b'{"a": "' + b"x" * (gb.MAX_FILE + 10) + b'"}'
+        data = make_zip([("good.json", b'{"a": 1}'), ("bad.json", b"bad"), ("big.json", big),
+                         ("../x/evil.json", b'{"v2": 1}'), ("notes.txt", b'{"a": 3}'),
+                         ("folder/", b""), ("inner.zip", make_zip([("n.json", b'{"a": 4}')]))])
+        self.api.files["z"] = data
+        self.post(1, 9, msg(1, "", [att("many.zip", "z", len(data))]))
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["file", "file2"])
+        self.assertEqual(self.files(), ["1-1.json", "1-2.json"])
+        self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "x")))
+        self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "..", "x")))
+
+    def test_zip_over_8_mb_skipped(self):
+        self.post(1, 9, msg(1, "", [att("big.zip", "z", gb.MAX_ZIP + 1)]))
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).skipped["1"]["why"], "file too big")
+
+    def test_zip_with_too_many_members(self):
+        data = make_zip([("m%d.json" % n, b'{"n": %d}' % n) for n in range(60)])
+        self.api.files["z"] = data
+        self.post(1, 9, msg(1, "", [att("a.zip", "z", len(data))]))
+        self.run_bot()
+        self.assertEqual(len(self.names("1")), gb.MAX_ZIP_MEMBERS)
+
+    def test_zip_bomb_total_size(self):
+        pad = b"0" * 900000
+        data = make_zip([("m%d.json" % n, b'{"n": %d, "p": "%s"}' % (n, pad)) for n in range(30)])
+        self.assertLess(len(data), gb.MAX_ZIP)
+        self.api.files["z"] = data
+        self.post(1, 9, msg(1, "", [att("a.zip", "z", len(data))]))
+        self.run_bot()
+        self.assertEqual(len(self.names("1")), gb.MAX_ZIP_TOTAL // 900030)
+
+    def test_zip_bomb_with_small_declared_size(self):
+        data = bytearray(make_zip([("a.json", b'{"p": "' + b"0" * 3_000_000 + b'"}')]))
+        for sig, off in ((b"PK\x03\x04", 22), (b"PK\x01\x02", 24)):
+            at = data.index(sig) + off
+            data[at:at + 4] = (100).to_bytes(4, "little")
+        self.api.files["z"] = bytes(data)
+        self.post(1, 9, msg(1, "", [att("a.zip", "z", len(data))]))
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+
+    def test_not_a_zip(self):
+        self.api.files["z"] = b"not a zip at all"
+        self.post(1, 9, msg(1, "", [att("a.zip", "z", 16)]))
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+
+    def test_duplicate_files_listed_once(self):
+        data = make_zip([("a.json", b'{"a": 1}'), ("copy.json", b'{"a": 1}')])
+        self.api.files["z"] = data
+        self.api.files["u"] = b'{"a": 1}'
+        self.post(1, 9, msg(1, "", [att("a.zip", "z", len(data)), att("b.json", "u")]))
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["file"])
+
+    def test_item_cap(self):
+        data = make_zip([("m%d.json" % n, b'{"n": %d}' % n) for n in range(50)])
+        self.api.files["z"] = data
+        with mock.patch.object(gb, "MAX_ITEMS", 20):
+            self.post(1, 9, msg(1, "", [att("a.zip", "z", len(data))]))
+            self.run_bot()
+        self.assertEqual(len(self.names("1")), 20)
+
+    def test_week_counts_from_the_newest_message(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:abc.", age=20), msg(10, "SNAPRACERS:v2.", age=3))
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+        self.now = NOW + 4.1 * DAY
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code2"])
+
     def test_edit_restarts_the_week(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.", edited=gb.iso(NOW - 2 * DAY))}
+        self.post(1, 9, msg(1, "SNAPRACERS:abc.", edited=gb.iso(NOW - 2 * DAY)))
         self.run_bot()
         self.assertEqual(self.ids(), [])
         self.now = NOW + 5.1 * DAY
         self.run_bot()
         self.assertEqual(self.ids(), ["1"])
 
-    def test_edit_after_publish_takes_it_off_and_waits(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+    def test_old_version_stays_listed_until_the_new_one_has_waited(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc.", age=9))
         self.run_bot()
-        self.assertEqual(self.ids(), ["1"])
-        self.api.messages["1"] = msg("SNAPRACERS:v2.", edited=gb.iso(NOW))
+        self.assertEqual(self.names("1"), ["code"])
+        self.api.messages["1"].append(msg(10, "SNAPRACERS:v2.", age=2))
+        self.now = NOW
         self.run_bot()
-        self.assertEqual(self.ids(), [])
-        self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "items/1.json")))
+        self.assertEqual(self.names("1"), ["code"])
+        self.assertEqual(gb.CheckState(self.cfg["check_state"]).items["1"]["posted"], gb.iso(NOW - 9 * DAY))
+        self.now = NOW + 4.9 * DAY
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code"])
+        self.now = NOW + 5.1 * DAY
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code2"])
+        self.assertEqual(self.index()["posts"][0]["posted"], gb.iso(NOW - 2 * DAY))
+
+    def test_edit_of_the_listed_message_waits_its_own_week(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
+        self.run_bot()
+        self.api.messages["1"] = [msg(1, "SNAPRACERS:v2.", edited=gb.iso(NOW))]
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code"])
         self.now = NOW + 7.1 * DAY
         self.run_bot()
-        self.assertEqual(self.ids(), ["1"])
-        self.assertEqual(self.index()["items"][0]["name"], "code2")
-        self.assertNotIn("edited", self.index()["items"][0])
+        self.assertEqual(self.names("1"), ["code2"])
 
-    def test_deleted_post_removed(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+    def test_fewer_items_in_the_new_version_deletes_files(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:a1. SNAPRACERS:a2. SNAPRACERS:a3."))
+        self.run_bot()
+        self.assertEqual(len(self.files()), 3)
+        self.api.messages["1"].append(msg(10, "SNAPRACERS:v2.", age=8))
+        self.run_bot()
+        self.assertEqual(self.files(), ["1-1.json"])
+
+    def test_deleting_the_listed_message_takes_it_down(self):
+        self.post(1, 9, msg(1, "", [att("p.png", "u")]), msg(10, "SNAPRACERS:abc.", age=9))
+        self.run_bot()
+        self.assertEqual(self.ids(), ["1"])
+        self.api.messages["1"] = [msg(1, "", [att("p.png", "u")])]
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(self.files(), [])
+        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
+
+    def test_deleting_the_listed_message_with_a_ready_newer_one_replaces_it(self):
+        self.post(1, 20, msg(1, "", [att("p.png", "u")]), msg(10, "SNAPRACERS:abc.", age=9))
+        self.run_bot()
+        self.api.messages["1"] = [msg(1), msg(20, "SNAPRACERS:v2.", age=8)]
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code2"])
+
+    def test_deleted_message_beyond_the_page_cap_is_checked_alone(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:abc.", age=9))
+        self.run_bot()
+        self.api.messages["1"] = [msg(100 + n, "chat", uid="u2") for n in range(5)]
+        with mock.patch.object(gb, "MAX_MESSAGES", 3), mock.patch.object(gb, "MESSAGE_PAGE", 3):
+            self.run_bot()
+        self.assertEqual(self.ids(), [])
+
+    def test_thread_deleted(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
         self.run_bot()
         self.assertEqual(self.ids(), ["1"])
         self.api.active = []
-        self.api.messages = {}
-        self.run_bot()
-        self.assertEqual(self.ids(), [])
-        self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "items/1.json")))
-        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
-
-    def test_deleted_starter_message_in_live_thread(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
-        self.run_bot()
         del self.api.messages["1"]
         self.run_bot()
         self.assertEqual(self.ids(), [])
+        self.assertEqual(self.files(), [])
+        self.assertFalse(os.path.exists(gb.queue_path(self.cfg, "1")))
 
-    def test_attachment_beats_code(self):
-        url = "http://cdn/x.json"
-        self.api.files[url] = b'{"a": 1}'
-        att = {"filename": "Cup.JSON", "size": 8, "url": url}
-        self.api.active = [thread(1, 9), thread(2, 9), thread(3, 9)]
-        self.api.messages = {
-            "1": msg("SNAPRACERS:abc.", [att]),
-            "2": msg("look SNAPRACERS:abc. here"),
-            "3": msg("nothing here", [{"filename": "a.png", "size": 3, "url": url}]),
-        }
-        self.run_bot()
-        items = {i["id"]: i for i in self.index()["items"]}
-        self.assertEqual(items["1"]["name"], "file")
-        self.assertEqual(items["2"]["name"], "code")
-        self.assertNotIn("3", items)
+    def test_message_paging(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:abc.", age=10), *[msg(100 + n, "chat", uid="u2") for n in range(7)])
+        with mock.patch.object(gb, "MESSAGE_PAGE", 3):
+            self.run_bot()
+        self.assertEqual(self.ids(), ["1"])
 
     def test_skipped_waits_for_an_edit(self):
-        att = {"filename": "a.json", "size": gb.MAX_FILE + 1, "url": "http://cdn/big"}
-        self.api.active = [thread(1, 9), thread(2, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.", [att]), "2": msg("hello")}
+        self.post(1, 9, msg(1, "SNAPRACERS:abc.", [att("a.json", "http://cdn/big", gb.MAX_FILE + 1)]))
+        self.api.messages["1"][0]["content"] = ""
         self.run_bot()
         self.assertEqual(self.ids(), [])
-        state = gb.FetchState(self.cfg["fetch_state"])
-        self.assertEqual(state.skipped["1"]["why"], "file over 1 MB")
-        self.assertEqual(state.skipped["2"]["why"], "no file or code")
-        self.api.files["http://cdn/big"] = b"x"
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).skipped["1"]["why"], "file too big")
+        self.api.messages["1"] = [msg(1, "SNAPRACERS:abc.", edited=gb.iso(NOW - 8 * DAY))]
         self.run_bot()
-        self.assertEqual(self.ids(), [])
-        self.api.messages["2"] = msg("SNAPRACERS:abc.", edited=gb.iso(NOW - 8 * DAY))
-        self.run_bot()
-        self.assertEqual(self.ids(), ["2"])
+        self.assertEqual(self.ids(), ["1"])
 
     def test_failed_download_skipped_and_run_goes_on(self):
         url = "http://cdn/x.json"
         self.api.files[url] = gb.DiscordError("HTTP 500")
-        att = {"filename": "a.json", "size": 8, "url": url}
-        self.api.active = [thread(1, 9), thread(2, 9)]
-        self.api.messages = {"1": msg("", [att]), "2": msg("SNAPRACERS:abc.")}
+        self.post(1, 9, msg(1, "", [att("a.json", url)]))
+        self.post(2, 9, msg(2, "SNAPRACERS:abc."))
         self.run_bot()
         self.assertEqual(self.ids(), ["2"])
-        state = gb.FetchState(self.cfg["fetch_state"])
-        self.assertIn("download failed", state.skipped["1"]["why"])
+        self.assertIn("download failed", gb.FetchState(self.cfg["fetch_state"]).skipped["1"]["why"])
         self.api.files[url] = b'{"a": 1}'
         self.run_bot()
         self.assertEqual(self.ids(), ["2"])
 
     def test_archived_paging(self):
         self.api.archived = [thread(1, 9), thread(2, 10), thread(3, 11)]
-        self.api.messages = {k: msg("SNAPRACERS:abc.") for k in "123"}
+        self.api.messages = {k: [msg(int(k), "SNAPRACERS:abc.")] for k in "123"}
         with mock.patch.object(gb, "ARCHIVE_PAGE", 1):
             self.run_bot()
         self.assertEqual(sorted(self.ids()), ["1", "2", "3"])
@@ -255,25 +425,23 @@ class FetchTest(Base):
         at = NOW - DAY
         self.api.archived = [thread(1, 9, archived_at=at + 5), thread(2, 10, archived_at=at),
                              thread(3, 11, archived_at=at), thread(4, 20)]
-        self.api.messages = {k: msg("SNAPRACERS:abc.") for k in "1234"}
+        self.api.messages = {k: [msg(int(k), "SNAPRACERS:abc.")] for k in "1234"}
         with mock.patch.object(gb, "ARCHIVE_PAGE", 2):
             self.run_bot()
         self.assertEqual(sorted(self.ids()), ["1", "2", "3", "4"])
 
     def test_remove_blocks(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
         self.run_bot()
         gb.remove(self.cfg, gb.FetchState(self.cfg["fetch_state"]), "1")
         self.publish()
         self.assertEqual(self.ids(), [])
         self.run_bot()
         self.assertEqual(self.ids(), [])
-        self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "items/1.json")))
+        self.assertEqual(self.files(), [])
 
     def test_discord_failure_leaves_queue(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
         self.fetch()
         path = os.path.join(self.cfg["queue_dir"], "takedown.json")
         with open(path, "rb") as f:
@@ -289,7 +457,7 @@ class FetchTest(Base):
         orig = self.api.get
 
         def flaky(path, params=None):
-            if "/messages/" in path:
+            if "/messages" in path:
                 raise gb.DiscordError("boom")
             return orig(path, params)
         self.api.get = flaky
@@ -298,14 +466,71 @@ class FetchTest(Base):
         self.assertFalse(os.path.exists(self.cfg["queue_dir"]))
 
     def test_dry_run_writes_nothing(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
         self.assertEqual(len(self.fetch(dry=True)), 1)
         self.assertFalse(os.path.exists(self.cfg["queue_dir"]))
         self.fetch()
         self.assertEqual(len(self.publish(dry=True)), 1)
         self.assertFalse(os.path.exists(self.cfg["output_dir"]))
 
+
+class FlagTest(Base):
+    URL = "/channels/1/messages/1/reactions/%F0%9F%8F%81/@me"
+
+    def listed(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
+        self.run_bot()
+
+    def test_flag_added_once_and_removed_on_takedown(self):
+        self.listed()
+        self.flags()
+        self.flags()
+        self.assertEqual(self.api.sent, [("PUT", self.URL)])
+        del self.api.messages["1"]
+        self.run_bot()
+        self.flags()
+        self.flags()
+        self.assertEqual(self.api.sent, [("PUT", self.URL), ("DELETE", self.URL)])
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).flagged, [])
+
+    def test_nothing_before_the_index_exists(self):
+        self.fetch()
+        self.flags()
+        self.assertEqual(self.api.sent, [])
+
+    def test_dry_run_sends_nothing(self):
+        self.listed()
+        self.assertEqual(self.flags(dry=True), ["flag 1"])
+        self.assertEqual(self.api.sent, [])
+
+    def test_archived_thread_is_not_fatal_and_is_retried(self):
+        self.listed()
+        self.api.send_error = gb.DiscordError("HTTP 400", 400, 50083)
+        self.flags()
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).flagged, [])
+        self.api.send_error = gb.DiscordError("HTTP 403", 403, 50013)
+        self.flags()
+        self.api.send_error = None
+        self.flags()
+        self.assertEqual(len(self.api.sent), 3)
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).flagged, ["1"])
+
+    def test_other_reaction_errors_are_not_fatal(self):
+        self.listed()
+        self.api.send_error = gb.DiscordError("HTTP 500", 500)
+        self.flags()
+        self.assertEqual(gb.FetchState(self.cfg["fetch_state"]).flagged, [])
+
+    def test_api_error_code_is_read(self):
+        import urllib.error
+        err = urllib.error.HTTPError("u", 400, "x", {}, io.BytesIO(b'{"code": 50083}'))
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            with self.assertRaises(gb.DiscordError) as cm:
+                gb.Api("t").send("PUT", "/x")
+        self.assertEqual((cm.exception.status, cm.exception.code), (400, 50083))
+
+
+class ApiTest(unittest.TestCase):
     def test_429_waits(self):
         import urllib.error
         waits = []
@@ -357,23 +582,43 @@ class FetchTest(Base):
 
 
 class PublishTest(Base):
-    def test_entry_fields_and_order(self):
-        self.api.active = [thread(1, 9), thread(2, 8)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.", name=None, user="uu"),
-                             "2": msg("SNAPRACERS:abc.")}
+    def test_index_v2_shape_and_order(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:abc.", name=None, user="uu"))
+        self.api.active[0]["name"] = "x" * 200
+        self.post(2, 8, msg(2, "SNAPRACERS:a1. SNAPRACERS:a2.", age=8))
         self.run_bot()
-        items = self.index()["items"]
-        self.assertEqual([i["id"] for i in items], ["2", "1"])
-        self.assertEqual(items[1]["by"], "uu")
-        self.assertEqual(items[0]["by"], "Sam")
-        self.assertEqual(items[0]["file"], "items/2.json")
-        self.assertEqual(set(items[0]), set(gb.PUBLIC_KEYS))
-        with open(os.path.join(self.cfg["output_dir"], "items/2.json")) as f:
-            self.assertEqual(json.load(f), {"clean": "code"})
+        idx = self.index()
+        self.assertEqual(list(idx), ["version", "posts"])
+        self.assertEqual(idx["version"], 2)
+        posts = idx["posts"]
+        self.assertEqual([p["id"] for p in posts], ["2", "1"])
+        self.assertEqual(set(posts[0]), {"id", "title", "by", "posted", "added", "items"})
+        self.assertEqual(posts[0]["title"], "Post 2")
+        self.assertEqual(len(posts[1]["title"]), 120)
+        self.assertEqual(posts[1]["by"], "uu")
+        self.assertEqual(posts[0]["by"], "Sam")
+        self.assertEqual(posts[0]["posted"], gb.iso(NOW - 8 * DAY))
+        self.assertEqual(len(posts[0]["items"]), 2)
+        item = posts[0]["items"][0]
+        self.assertEqual(set(item), {"kind", "name", "about", "game", "file", "size"})
+        self.assertEqual(item["file"], "items/2-1.json")
+        with open(os.path.join(self.cfg["output_dir"], item["file"])) as f:
+            self.assertEqual(json.load(f)["clean"], "code")
+        self.assertEqual(item["size"], os.path.getsize(os.path.join(self.cfg["output_dir"], item["file"])))
+
+    def test_post_with_no_good_items_is_rejected_not_listed(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:bad. SNAPRACERS:bad2."))
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+        self.assertIn("1", gb.CheckState(self.cfg["check_state"]).checked)
+
+    def test_bad_items_left_out_of_a_good_post(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:bad. SNAPRACERS:abc."))
+        self.run_bot()
+        self.assertEqual(self.names("1"), ["code"])
 
     def test_rejection_retried_after_version_change(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:needs2.")}
+        self.post(1, 9, msg(1, "SNAPRACERS:needs2."))
         self.run_bot()
         self.assertEqual(self.ids(), [])
         self.assertEqual(gb.CheckState(self.cfg["check_state"]).checked["1"]["game"], "1")
@@ -385,18 +630,24 @@ class PublishTest(Base):
         self.assertEqual(self.ids(), ["1"])
         self.assertNotIn("1", gb.CheckState(self.cfg["check_state"]).checked)
 
-    def test_rejection_retried_after_edit(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:bad.")}
+    def test_rejection_retried_after_a_newer_message(self):
+        self.post(1, 9, msg(1, "SNAPRACERS:bad."))
         self.run_bot()
         self.assertEqual(self.ids(), [])
-        self.api.messages["1"] = msg("SNAPRACERS:abc.", edited=gb.iso(NOW - 8 * DAY))
+        self.api.messages["1"].append(msg(10, "SNAPRACERS:abc.", age=8))
         self.run_bot()
         self.assertEqual(self.ids(), ["1"])
 
+    def test_rejected_new_version_takes_the_old_one_off(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:abc."))
+        self.run_bot()
+        self.api.messages["1"].append(msg(10, "SNAPRACERS:bad.", age=8))
+        self.run_bot()
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(self.files(), [])
+
     def test_checker_crash_gives_up_after_three(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:crash.")}
+        self.post(1, 9, msg(1, "SNAPRACERS:crash."))
         for _ in range(5):
             self.run_bot()
         r = gb.CheckState(self.cfg["check_state"]).checked["1"]
@@ -406,8 +657,7 @@ class PublishTest(Base):
         self.assertEqual(gb.CheckState(self.cfg["check_state"]).checked["1"]["tries"], 1)
 
     def test_publish_has_no_token_or_network(self):
-        self.api.active = [thread(1, 9)]
-        self.api.messages = {"1": msg("SNAPRACERS:abc.")}
+        self.post(1, 9, msg(1, "SNAPRACERS:abc."))
         self.fetch()
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("network")):
             self.publish()

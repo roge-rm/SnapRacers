@@ -14,6 +14,7 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 StateDirectory=snapracers-gallery
 StateDirectoryMode=0700
 ReadWritePaths=/var/lib/snapracers-gallery-queue
+ReadOnlyPaths=/srv/snapracers-gallery
 UMask=0027
 Nice=10
 TimeoutStartSec=15min
