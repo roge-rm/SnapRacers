@@ -57,6 +57,8 @@ func _ready() -> void:
 	check(menu.kind == Sharing.COURSE and menu._entries.is_empty(), "the empty library starts on Courses without stock")
 	check(menu._actions.all(func(b): return b.disabled), "empty tabs disable item actions")
 	menu.next_tab(-1)
+	check(menu.kind == Sharing.CUP and get_viewport().gui_get_focus_owner() == menu._tabs[0], "Cups is the tab before Courses")
+	menu.next_tab(-1)
 	check(menu.kind == Sharing.DRIVER and get_viewport().gui_get_focus_owner() == menu._tabs[3], "shoulders wrap between tabs with focus")
 	var course := CourseDesign.new()
 	course.name = "Zulu"

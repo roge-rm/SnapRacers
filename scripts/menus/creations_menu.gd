@@ -3,8 +3,8 @@ extends Control
 
 ## The saved courses, cups, karts and drivers you can change or share.
 
-const KINDS := [Sharing.COURSE, Sharing.CUP, Sharing.KART, Sharing.DRIVER]
-const TITLES := ["Courses", "Cups", "Karts", "Drivers"]
+const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
+const TITLES := ["Cups", "Courses", "Karts", "Drivers"]
 
 var kind := Sharing.COURSE
 var selected := ""

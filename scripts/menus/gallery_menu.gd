@@ -4,8 +4,8 @@ extends Control
 ## Browse online: shared courses, cups, karts and drivers from the gallery.
 
 const GALLERY_URL := "https://play.hunke.ws/gallery/"
-const KINDS := [Sharing.COURSE, Sharing.CUP, Sharing.KART, Sharing.DRIVER]
-const TITLES := ["Courses", "Cups", "Karts", "Drivers"]
+const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
+const TITLES := ["Cups", "Courses", "Karts", "Drivers"]
 const MOST_INDEX_BYTES := 4 << 20
 
 ## Set by tests; empty means use the --gallery-url argument or GALLERY_URL.
