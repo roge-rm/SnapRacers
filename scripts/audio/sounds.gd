@@ -36,10 +36,11 @@ const SUB_BUSES := {
 }
 ## How long one tune takes to fade into the next.
 const CROSSFADE := 1.2
-## In a race each tune plays this many times through, joined with no fade,
-## then fades into the next over RACE_FADE seconds.
+## Race tunes loop without a fade between plays. On the last play, the
+## next tune starts during the final second of the fade out.
 const RACE_PLAYS := 2
 const RACE_FADE := 10.0
+const RACE_OVERLAP := 1.0
 ## How loud the music plays at full volume. The tunes are mixed loud, and
 ## under the karts they want to sit back a little.
 const MUSIC_LEVEL := -6.0
@@ -250,7 +251,7 @@ static func music(name: String, shuffle := false, racing := false) -> void:
 	_start_music(name, host)
 
 
-static func _start_music(name: String, host: SoundHost, fade := CROSSFADE) -> void:
+static func _start_music(name: String, host: SoundHost, fade_out := CROSSFADE, fade_in := CROSSFADE) -> void:
 	_music_name = name
 	_race_loops = 0
 	_race_last_position = 0.0
@@ -263,7 +264,7 @@ static func _start_music(name: String, host: SoundHost, fade := CROSSFADE) -> vo
 	var tree := host.get_tree() if host.is_inside_tree() else Engine.get_main_loop() as SceneTree
 	if old != null:
 		var out := tree.create_tween().bind_node(old)
-		out.tween_property(old, "volume_linear", 0.001, fade)
+		out.tween_property(old, "volume_linear", 0.001, fade_out)
 		out.tween_callback(old.queue_free)
 	var tune := stream("music/" + name) if name != "" else null
 	if tune == null:
@@ -281,7 +282,7 @@ static func _start_music(name: String, host: SoundHost, fade := CROSSFADE) -> vo
 		_music.finished.connect(_menu_finished.bind(_music))
 	host.add_child(_music)
 	_music_fade = tree.create_tween().bind_node(_music)
-	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), fade)
+	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), fade_in)
 	host.set_process(_shuffling and _music.autoplay)
 
 
@@ -301,10 +302,18 @@ static func _menu_near_end(position: float) -> void:
 			_race_loops += 1
 		_race_last_position = position
 		var fade := minf(RACE_FADE, length * 0.5)
-		if _race_loops >= RACE_PLAYS - 1 and position >= length - fade:
+		var remaining := length - position
+		if _race_loops < RACE_PLAYS - 1 or remaining > fade or fade <= 0.0:
+			return
+		if _music_fade != null:
+			_music_fade.kill()
+			_music_fade = null
+		var level := lerpf(0.001, db_to_linear(MUSIC_LEVEL), maxf(remaining / fade, 0.0))
+		_music.volume_linear = minf(_music.volume_linear, level)
+		if remaining <= RACE_OVERLAP:
 			var host := _host_node()
 			if host != null:
-				_start_music(_next_menu_tune(), host, fade)
+				_start_music(_next_menu_tune(), host, maxf(remaining, 0.0), RACE_FADE)
 		return
 	if length > CROSSFADE and position >= length - CROSSFADE:
 		_menu_finished(_music)
