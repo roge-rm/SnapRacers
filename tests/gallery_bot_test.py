@@ -638,13 +638,14 @@ class PublishTest(Base):
         self.run_bot()
         self.assertEqual(self.ids(), ["1"])
 
-    def test_rejected_new_version_takes_the_old_one_off(self):
+    def test_rejected_new_version_keeps_the_old_one(self):
         self.post(1, 20, msg(1, "SNAPRACERS:abc."))
         self.run_bot()
         self.api.messages["1"].append(msg(10, "SNAPRACERS:bad.", age=8))
         self.run_bot()
-        self.assertEqual(self.ids(), [])
-        self.assertEqual(self.files(), [])
+        self.assertEqual(self.names("1"), ["code"])
+        self.assertEqual(self.files(), ["1-1.json"])
+        self.assertIn("1", gb.CheckState(self.cfg["check_state"]).checked)
 
     def test_checker_crash_gives_up_after_three(self):
         self.post(1, 9, msg(1, "SNAPRACERS:crash."))

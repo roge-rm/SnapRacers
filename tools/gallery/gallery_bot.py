@@ -736,8 +736,6 @@ def publish(cfg, checker, state, now=None, dry=False):
         if not items:
             state.checked[tid] = {"key": key, "game": current_game(), "why": "nothing good in it"}
             changes.append("reject %s: nothing good in it" % tid)
-            if tid in state.items:
-                take_off(tid, "new version rejected")
             continue
         state.items[tid] = {
             "id": tid, "title": str(q.get("title", ""))[:120], "by": q.get("by", ""),
