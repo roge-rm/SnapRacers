@@ -50,8 +50,10 @@ func _ready() -> void:
 		tabs.add_child(button)
 		_tabs.append(button)
 	_import = MenuStyle.button("Import", _open_import)
+	_import.size_flags_horizontal = SIZE_EXPAND_FILL
 	tabs.add_child(_import)
 	var browse := MenuStyle.button("Browse online", func() -> void: Game.show_gallery(kind))
+	browse.size_flags_horizontal = SIZE_EXPAND_FILL
 	tabs.add_child(browse)
 	_list_scroll = PictureGrid.new()
 	_list_scroll.card_width = CARD_WIDTH
