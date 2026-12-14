@@ -203,16 +203,28 @@ class Runner:
 		var length := looped.stream.get_length()
 		var fade := minf(Sounds.RACE_FADE, length * 0.5)
 		check(looped != race and (looped.stream as AudioStreamOggVorbis).loop, "a race's shuffle plays a looping tune")
+		await get_tree().create_timer(Sounds.CROSSFADE + 0.1).timeout
+		var race_level := looped.volume_linear
 		Sounds._menu_near_end(length - fade + 0.05)
-		check(Sounds._music == looped, "the race tune doesn't fade at the end of its first play")
+		check(Sounds._music == looped and is_equal_approx(looped.volume_linear, race_level),
+			"the race tune doesn't fade at the end of its first play")
 		Sounds._menu_near_end(0.5)
 		Sounds._menu_near_end(length - fade - 0.5)
 		check(Sounds._music == looped, "it loops round and plays again")
-		Sounds._menu_near_end(length - fade + 0.05)
+		Sounds._menu_near_end(length - fade * 0.5)
+		check(Sounds._music == looped and is_equal_approx(looped.volume_linear, lerpf(0.001, race_level, 0.5)),
+			"the race tune fades on its own during the second play")
+		Sounds._menu_near_end(length - Sounds.RACE_OVERLAP + 0.01)
 		var next := Sounds._music
 		check(next != looped and Sounds.music_playing() != name, "after two plays it moves on to another tune")
-		await get_tree().create_timer(1.0).timeout
-		check(looped.is_inside_tree() and next.volume_linear < db_to_linear(Sounds.MUSIC_LEVEL) * 0.5, "and fades over about ten seconds")
+		await get_tree().create_timer(0.5).timeout
+		check(is_instance_valid(looped) and looped.volume_linear < race_level * 0.1 and next.volume_linear > 0.001,
+			"both race tunes fade during the one-second overlap")
+		await get_tree().create_timer(0.6).timeout
+		check(not is_instance_valid(looped) and next.volume_linear < race_level * 0.2,
+			"the next tune keeps fading in after the overlap")
+		await get_tree().create_timer(9.0).timeout
+		check(is_equal_approx(next.volume_linear, race_level), "the next tune reaches full volume after ten seconds")
 
 		Sounds.music("menu")
 		check(Sounds.music_playing() != "menu" and Sounds.music_playing() != last, "returning from a race continues the shuffle")
