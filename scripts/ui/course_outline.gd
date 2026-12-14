@@ -34,7 +34,7 @@ static var _data_files: SavedFiles
 ## Most outlines worked out at once on other threads.
 static var at_once := clampi(OS.get_processor_count() / 2, 1, 4)
 ## Outlines being worked out, by key: [task id, what it gives back in, data
-## file name or ""].
+## file name or "", saved file].
 static var _working := {}
 ## Outlines waiting for a thread, oldest first, as key -> [text, saved, name].
 static var _waiting := {}
@@ -157,8 +157,9 @@ static func soon_text(text: String, key: String) -> Dictionary:
 
 
 ## Whether outlines are worked out on other threads.
-static func threaded() -> bool:
-	return not no_threads and (OS.has_feature("threads") or not OS.has_feature("web"))
+## `web` and `threads` are the platform's features, passed in by tests.
+static func threaded(web := OS.has_feature("web"), threads := OS.has_feature("threads")) -> bool:
+	return not no_threads and (threads or not web)
 
 
 ## What an outline's kept under: data_key() for data, this for a file.
@@ -175,6 +176,7 @@ static func waiting(key: String) -> bool:
 
 ## Whether any outline is being worked out or waiting to be.
 static func busy() -> bool:
+	collect()
 	return not _working.is_empty() or not _waiting.is_empty()
 
 
@@ -196,21 +198,32 @@ static func collect() -> void:
 	for key: String in _working.keys():
 		if WorkerThreadPool.is_task_completed(_working[key][0]):
 			_finish(key)
-	while _working.size() < at_once and not _waiting.is_empty():
-		var key: String = _waiting.keys()[0]
+	# Two courses with the same text share a saved file, so the second waits
+	# for the first and then reads what it saved.
+	var saving := {}
+	for other: Array in _working.values():
+		saving[other[3]] = true
+	for key: String in _waiting.keys():
+		if _working.size() >= at_once:
+			break
 		var job: Array = _waiting[key]
+		if saving.has(job[1]):
+			continue
 		_waiting.erase(key)
+		saving[job[1]] = true
 		var into := []
 		var id := WorkerThreadPool.add_task(_task(job[0], job[1], into), false, "course outline")
-		_working[key] = [id, into, job[2]]
+		_working[key] = [id, into, job[2], job[1]]
 
 
 ## What works an outline out on another thread. It's made here, away from
 ## anything else, so it only has its own copies.
 static func _task(text: String, saved: String, into: Array) -> Callable:
 	return func() -> void:
-		var outline := _work_out(text)
-		_store(saved, outline)
+		var outline := _read(saved)
+		if outline.is_empty():
+			outline = _work_out(text)
+			_store(saved, outline)
 		into.append(outline)
 
 
@@ -438,7 +451,9 @@ static func _store(saved: String, outline: Dictionary) -> void:
 			across.append(snappedf(p.y, 0.001))
 		splits.append({"middle": flat.call(Array(split.middle)), "across": across,
 			"left": Array(split.left).map(func(n): return snappedf(n, 0.1)), "right": Array(split.right).map(func(n): return snappedf(n, 0.1))})
-	var file := FileAccess.open(saved, FileAccess.WRITE)
+	# Written under another name and renamed, so a read never sees half of it.
+	var temp := "%s.%d.tmp" % [saved, randi()]
+	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return
 	file.store_string(JSON.stringify({
@@ -446,6 +461,8 @@ static func _store(saved: String, outline: Dictionary) -> void:
 		"line": flat.call(Array(outline.line)), "heights": heights, "loops": flat.call(outline.loops), "splits": splits,
 		"across": [outline.across.x, outline.across.y],
 	}))
+	file.close()
+	DirAccess.rename_absolute(temp, saved)
 
 
 ## Deletes outlines saved by other versions of the game, once a run. Names

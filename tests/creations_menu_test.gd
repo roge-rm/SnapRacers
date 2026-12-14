@@ -24,6 +24,7 @@ func frames(n := 3) -> void:
 func outlines_done() -> void:
 	var from := Time.get_ticks_msec()
 	while CourseOutline.busy() and Time.get_ticks_msec() - from < 20000:
+		CourseOutline.collect()
 		await get_tree().process_frame
 		OS.delay_msec(2)
 	await frames(5)
