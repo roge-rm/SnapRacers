@@ -60,9 +60,12 @@ func load_image(name: String, size: Vector2i) -> Image:
 		return null
 	var width := file.get_32()
 	var height := file.get_32()
+	if width != size.x or height != size.y or file.get_length() - file.get_position() < width * height * 4:
+		forget(name)
+		return null
 	var data := file.get_buffer(width * height * 4)
-	if width != size.x or height != size.y or data.size() != width * height * 4:
-		_used.erase(name)
+	if data.size() != width * height * 4:
+		forget(name)
 		return null
 	touch(name)
 	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data)
@@ -83,10 +86,17 @@ func load_text(name: String) -> String:
 		return ""
 	var text := FileAccess.get_file_as_string(path(name))
 	if text == "":
-		_used.erase(name)
+		forget(name)
 		return ""
 	touch(name)
 	return text
+
+
+## Deletes a saved file, like one that couldn't be read.
+func forget(name: String) -> void:
+	DirAccess.remove_absolute(path(name))
+	_used.erase(name)
+	_used_changed = true
 
 
 ## Marks a file as just used, so it's among the last to go.
@@ -106,6 +116,11 @@ func write_used() -> void:
 		file.store_string(JSON.stringify(_used))
 	_used_changed = false
 	_used_written = Time.get_ticks_msec()
+
+
+## Counts a file that was written to path(name) some other way.
+func added(name: String) -> void:
+	_added(name)
 
 
 func _added(name: String) -> void:

@@ -8,12 +8,23 @@ const COPY_NAME_LENGTH := 32
 
 ## What read() found in each file, as path -> [stamp, found].
 static var _read := {}
+## Whether each file passed the full check, kept between runs as
+## "version kind md5" -> why, or "" when it passed. Only the newest MOST_CHECKED
+## are kept.
+const CHECKED := "user://pictures/checked.json"
+const MOST_CHECKED := 2000
+static var _checked := {}
+static var _checked_loaded := false
+static var _checked_changed := false
+## Set while entries() reads a whole folder, so CHECKED is written once.
+static var _reading_all := false
 
 
 static func entries(kind: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not kind in Sharing.KINDS or _folder_problem(kind) != "":
 		return out
+	_reading_all = true
 	for path in Sharing.saved_paths(kind):
 		var found := read(kind, path)
 		var entry := {"kind": kind, "path": path, "name": path.get_file().get_basename(), "readable": not found.has("why"), "problem": str(found.get("why", ""))}
@@ -21,6 +32,8 @@ static func entries(kind: String) -> Array[Dictionary]:
 			entry.name = found.name
 			entry["data"] = found.data
 		out.append(entry)
+	_reading_all = false
+	_write_checked()
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var order := str(a.name).to_lower().casecmp_to(str(b.name).to_lower())
 		return a.path < b.path if order == 0 else order < 0)
@@ -29,7 +42,7 @@ static func entries(kind: String) -> Array[Dictionary]:
 
 ## Returns {kind, path, name, data}, or {why}. Empty drafts are readable.
 ## Checking a cup means checking all its courses, so what's found is kept
-## until the file changes.
+## until the file changes, and whether it passed is kept between runs too.
 static func read(kind: String, path: String) -> Dictionary:
 	var problem := _path_problem(kind, path)
 	if problem != "":
@@ -45,26 +58,58 @@ static func read(kind: String, path: String) -> Dictionary:
 	var stamp := kind + " " + text.md5_text()
 	if _read.get(path, [""])[0] == stamp:
 		return _read[path][1].duplicate(true)
-	var found := _check(kind, path, text)
+	_load_checked()
+	var checked_key := "%s %s" % [ProjectSettings.get_setting("application/config/version", ""), stamp]
+	var known: Variant = _checked.get(checked_key)
+	var found := _check(kind, path, text, known)
+	if known == null:
+		_checked[checked_key] = str(found.get("why", ""))
+		_checked_changed = true
+		if not _reading_all:
+			_write_checked()
 	_read[path] = [stamp, found]
 	return found.duplicate(true)
 
 
-## Whether read() has this file kept as it is now.
-static func is_read(kind: String, path: String) -> bool:
-	return _read.has(path) and _read[path][0] == kind + " " + FileAccess.get_file_as_string(path).md5_text()
+static func _load_checked() -> void:
+	if _checked_loaded:
+		return
+	_checked_loaded = true
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(CHECKED)) if FileAccess.file_exists(CHECKED) else null
+	if saved is Dictionary:
+		for key in saved:
+			if saved[key] is String:
+				_checked[key] = saved[key]
 
 
-static func _check(kind: String, path: String, text: String) -> Dictionary:
+static func _write_checked() -> void:
+	if not _checked_changed:
+		return
+	_checked_changed = false
+	var keys := _checked.keys()
+	for key in keys.slice(0, maxi(0, keys.size() - MOST_CHECKED)):
+		_checked.erase(key)
+	DirAccess.make_dir_recursive_absolute(CHECKED.get_base_dir())
+	var file := FileAccess.open(CHECKED, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(_checked))
+
+
+## `known` is why the file failed the full check before, or "" if it passed,
+## or null to check it now.
+static func _check(kind: String, path: String, text: String, known: Variant = null) -> Dictionary:
 	var json := JSON.new()
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return {"why": "That file isn't a saved creation."}
 	var data: Dictionary = json.data
 	if Sharing.kind_of(data) != kind or Sharing.data_of(data) != data:
 		return {"why": "That file isn't a saved %s." % _noun(kind)}
-	var checked := Sharing.validate_saved(kind, data)
-	if checked.has("why"):
-		return {"why": str(checked.why)}
+	if known is String and known != "":
+		return {"why": known}
+	if known == null:
+		var checked := Sharing.validate_saved(kind, data)
+		if checked.has("why"):
+			return {"why": str(checked.why)}
 	var name: String = str(data.get("name", "")).strip_edges()
 	return {"kind": kind, "path": path, "name": name if name != "" else path.get_file().get_basename(), "data": data}
 

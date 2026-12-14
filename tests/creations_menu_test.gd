@@ -367,6 +367,7 @@ func _ready() -> void:
 	await frames()
 	check(screen() is EditorsMenu, "ordinary editors keep their default return route")
 	await _split_course()
+	_background_fill()
 	print("All %d creations menu checks passed." % checks if failures == 0 else "%d creations menu checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -451,3 +452,43 @@ func _cup_pictures(cup_path: String) -> void:
 	put(cup_path, kept)
 	menu.refresh()
 	await frames()
+
+
+## The pictures made in the background read files lightly, skip ones that
+## can't be read and remember what's made for the next launch.
+func _background_fill() -> void:
+	var pictures: CreationPictures = Game.get_node_or_null("CreationPictures")
+	check(pictures != null, "the game has a background picture maker")
+	if pictures == null:
+		return
+	CreationPictures.run_headless = true
+	CreationPictures._jobs.clear()
+	CreationPictures._queued.clear()
+	CreationPictures._made.clear()
+	CreationPictures._made_loaded = true
+	var broken := Sharing.path_for(Sharing.CUP, "A broken cup")
+	put(broken, "{not a cup")
+	var cup := CupDesign.new()
+	cup.name = "Fill cup"
+	var own := CourseDesign.load_file(Tracks.path_of("peach_pit"))
+	own.name = "Fill own course"
+	cup.races.append({"from": "", "course": own.to_dict()})
+	cup.add(Tracks.path_of("lemon_lake"))
+	var cup_path := cup.save()
+	CreationPictures.later_all()
+	check(CreationPictures._jobs.any(func(job): return job[1] == broken), "the background fill asks for a cup that can't be read")
+	for i in 500:
+		if CreationPictures._jobs.is_empty():
+			break
+		pictures.run_jobs(null)
+	check(CreationPictures._jobs.is_empty() and CreationPictures._made.has(broken), "a cup that can't be read is skipped")
+	var saved := CupDesign.load_file(cup_path)
+	check(CreationPictures._made.has(cup_path) and CourseOutline.is_kept(CourseOutline.data_key(JSON.stringify(saved.races[0].course))) and CourseOutline.is_ready(Tracks.path_of("lemon_lake")), "a cup's courses get their outlines")
+	CreationPictures.write_made()
+	CreationPictures._made.clear()
+	CreationPictures._made_loaded = false
+	CreationPictures.later_all()
+	check(CreationPictures._jobs.is_empty(), "the next launch has nothing to redo")
+	DirAccess.remove_absolute(broken)
+	DirAccess.remove_absolute(cup_path)
+	CreationPictures.run_headless = false

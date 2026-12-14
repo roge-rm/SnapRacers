@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Times the picture screens three ways (see picture_timing.gd): a first run
 # with no saved pictures, then a new launch with them, each opening every
-# screen twice. Appends to LOG. Needs a gallery to browse at URL.
+# screen twice, then the title screen's worst frame over TITLE seconds with
+# the pictures saved and with none. Appends to LOG. Needs a gallery to browse
+# at URL.
 #   tools/shots/picture_timing.sh LOG LABEL URL
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -18,4 +20,6 @@ run() {
 run seed --seed
 run "$LABEL first" --forget
 run "$LABEL saved" --shots /srv/downloads/temp/debug/snapracers/picture-cards
+run "$LABEL saved" --title "${TITLE:-10}"
+run "$LABEL first" --forget --title "${TITLE:-10}"
 rm -rf -- "$PROFILE"

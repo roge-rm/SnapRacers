@@ -182,13 +182,20 @@ func _run() -> void:
 	check(ids(menu) == ["p3", "p2"], "Drivers shows both posts, newest first")
 	check(card_text(menu._rows[0]).ends_with("24 drivers") and card_text(menu._rows[1]).ends_with("1 driver"), "counts say 24 drivers and 1 driver")
 	check(await until(func(): return menu._rows.all(func(r): return has_picture(r, "TextureRect"))), "driver post cards get their portrait's data")
+	await settle(menu)
+	var ahead := drivers.filter(func(d): return menu._cache.has(d.file)).size()
+	check(ahead >= GalleryMenu.FEWEST_AHEAD and ahead <= GalleryMenu.MOST_AHEAD, "only a post's first few things are fetched ahead (%d of 24)" % ahead)
 	check(not menu.opened, "no post is open to start")
 	# Pad around the post cards.
 	menu._rows[0].grab_focus()
 	check(menu._rows[0].find_valid_focus_neighbor(SIDE_RIGHT) == menu._rows[1], "right goes to the next post")
 	var up := menu._rows[0].find_valid_focus_neighbor(SIDE_TOP)
 	check(up in menu._tabs or up == menu._search, "up from the posts goes to the tabs or search")
-	# Open the big post.
+	# Open the big post, with nothing fetched yet.
+	await settle(menu)
+	GalleryMenu._cache.clear()
+	for name in GalleryMenu._saved_files()._used.keys():
+		GalleryMenu._saved_files().forget(name)
 	var most := [0]
 	var watch := func(): most[0] = maxi(most[0], menu._fetching.size())
 	get_tree().process_frame.connect(watch)
@@ -208,6 +215,8 @@ func _run() -> void:
 	await frames(4)
 	await settle(menu)
 	check(menu._cache.has(menu._things[22].item.file), "scrolling down fetches the rest")
+	await _blank_cards(menu)
+	_cache_cap()
 	get_tree().process_frame.disconnect(watch)
 	# Pad around a post's things.
 	var first: MenuCard = menu._things[0].card
@@ -407,6 +416,33 @@ func _more() -> void:
 	menu._start_all()
 	await until(func(): return not menu._busy)
 	check(menu._status.text == "Couldn't get them." or menu._status.text.ends_with("1 failed."), "and a missing file keeps failing (%s)" % menu._status.text)
+
+
+## Saved files that don't fit in the frame's time are read on later frames,
+## until every card in view has its file.
+func _blank_cards(menu: GalleryMenu) -> void:
+	menu._grid.scroll_vertical = 0
+	await frames(4)
+	await settle(menu)
+	GalleryMenu._cache.clear()
+	menu._settling = 0
+	menu._read_on = Engine.get_process_frames()
+	menu._read_for = GalleryMenu.READ_BUDGET + 1
+	menu.set_process(true)
+	menu._process(0.0)
+	var shown := menu._things.filter(func(t): return menu._grid.in_view(t.card) and t.item.game != "99.0.0")
+	check(not shown.is_empty() and menu.is_processing(), "it keeps going when the saved files don't fit in a frame")
+	check(await until(func(): return shown.all(func(t): return menu._cache.has(t.item.file))), "and every card in view gets its file")
+
+
+func _cache_cap() -> void:
+	var before := GalleryMenu._cache.duplicate()
+	GalleryMenu._cache.clear()
+	for i in GalleryMenu.MOST_CACHED + 10:
+		GalleryMenu._keep("cap/%d" % i, {"why": "test"}, {"cap/0": {}})
+	var cache := GalleryMenu._cache
+	check(cache.size() == GalleryMenu.MOST_CACHED and cache.has("cap/0") and not cache.has("cap/1") and cache.has("cap/%d" % (GalleryMenu.MOST_CACHED + 9)), "the fetched things kept are capped, oldest out, but not ones in view")
+	GalleryMenu._cache = before
 
 
 func _list_text(menu: GalleryMenu) -> String:

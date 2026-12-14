@@ -68,6 +68,7 @@ func _initialize() -> void:
 	malicious_cup.races[0].course.pieces = "bad"
 	put("user://cups/bad.json", malicious_cup)
 	check(CreationLibrary.read(Sharing.CUP, "user://cups/bad.json").has("why"), "invalid cup snapshots cannot reach an editor")
+	_kept_checks(cup_path)
 	_rename_checks(original, course, empty_path)
 	check(FileAccess.get_file_as_string(cup_path) == cup_before, "renaming a standalone course leaves cup snapshots untouched")
 	_design_checks()
@@ -78,6 +79,21 @@ func _initialize() -> void:
 	_delete_checks(cup_path, cup_before)
 	print("All %d creation library checks passed." % checks if failures == 0 else "%d of %d creation library checks failed." % [failures, checks])
 	quit(1 if failures > 0 else 0)
+
+
+## The full check's result is kept between runs, by what's in the file.
+func _kept_checks(cup_path: String) -> void:
+	CreationLibrary.entries(Sharing.CUP)
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(CreationLibrary.CHECKED))
+	var key := "%s %s %s" % [ProjectSettings.get_setting("application/config/version", ""), Sharing.CUP, FileAccess.get_file_as_string(cup_path).md5_text()]
+	check(saved is Dictionary and saved.get(key) == "", "a cup that passed the full check is saved as passed")
+	# A new run with a different result kept shows that one, without checking.
+	CreationLibrary._read.clear()
+	CreationLibrary._checked[key] = "Kept answer."
+	check(CreationLibrary.read(Sharing.CUP, cup_path).get("why") == "Kept answer.", "a kept result is used instead of checking again")
+	CreationLibrary._read.clear()
+	CreationLibrary._checked.erase(key)
+	check(CreationLibrary.read(Sharing.CUP, cup_path).has("data"), "and it's checked again once it's gone")
 
 
 func _rename_checks(original: String, course: Dictionary, occupied: String) -> void:

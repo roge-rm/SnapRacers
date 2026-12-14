@@ -22,8 +22,14 @@ const LOOK := 6
 ## The island's colour, drawn between a split's branches.
 const ISLAND := Color("#4b9f4a")
 
+## Outlines of courses that are only data, like the ones in cups and the
+## gallery's, kept apart with the least used going past KEEP_DATA.
+const SAVED_DATA := "user://pictures/data_outlines"
+const KEEP_DATA := 1000
+
 static var _kept := {}
 static var _tidied := false
+static var _data_files: SavedFiles
 
 
 ## The outline of the course in this file.
@@ -65,13 +71,18 @@ static func is_ready(path: String) -> bool:
 static func of_text(text: String, key: String) -> Dictionary:
 	if _kept.has(key):
 		return _kept[key]
-	var saved := "%s/%d-%s.json" % [SAVED, LOOK, key.get_slice(" ", 1)]
-	var outline := _read(saved)
+	if _data_files == null:
+		_data_files = SavedFiles.at(SAVED_DATA, LOOK, KEEP_DATA, ".json")
+	var name := key.get_slice(" ", 1)
+	var outline := _read(_data_files.path(name)) if _data_files.has(name) else {}
 	if outline.is_empty():
 		var data = JSON.parse_string(text)
 		var track := TrackPath.from_dict(data) if typeof(data) == TYPE_DICTIONARY else TrackPath.new()
 		outline = of_track(track)
-		_write(saved, outline)
+		_write(_data_files.path(name), outline)
+		_data_files.added(name)
+	else:
+		_data_files.touch(name)
 	_kept[key] = outline
 	return outline
 

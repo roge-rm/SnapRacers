@@ -31,8 +31,12 @@ const LIMITS := {"length": 12.0, "size": 4.0, "rise": 8.0, "across": 6.0, "heigh
 ## The game's courses, as _course_key() -> path.
 static var _game_courses := {}
 const GAME_COURSES := "user://pictures/game_courses.json"
-## Saved files' designs without their names, as path -> [stamp, design].
+## Saved files' designs without their names, hashed, as path -> [stamp,
+## hash], kept between runs in SIGNATURES.
 static var _signatures := {}
+static var _signatures_loaded := false
+static var _signatures_changed := false
+const SIGNATURES := "user://pictures/signatures.json"
 
 
 ## Explicitly tags a design for sharing. Export helpers also recognise raw
@@ -499,16 +503,18 @@ static func game_path_of(course: Dictionary) -> String:
 	return _game_courses.get(_course_key(checked.data), "")
 
 
-## What a normalised course is looked up under.
+## What a normalised course is looked up under. Numbers go through JSON
+## first, so 0 and 0.0 are the same.
 static func _course_key(course: Dictionary) -> String:
-	return JSON.stringify(course, "", true).md5_text()
+	return JSON.stringify(_as_json(course), "", true).md5_text()
 
 
 ## The game's courses as _course_key() -> path. Reading them all takes a
 ## while, so they're saved, and read again when the game or its files change.
 static func _game_course_keys() -> Dictionary:
 	var paths: Array[String] = []
-	var stamp := str(ProjectSettings.get_setting("application/config/version", ""))
+	# The number after the version goes up when _course_key() changes.
+	var stamp := str(ProjectSettings.get_setting("application/config/version", "")) + " 2"
 	for id in Tracks.all():
 		var path := Tracks.path_of(id)
 		paths.append(path)
@@ -574,12 +580,18 @@ static func _unnamed(kind: String, data: Dictionary) -> Dictionary:
 	return out
 
 
+## The saved file with the same design as `data`, names aside, or "". Saved
+## files are only read lightly for this (see _signature()), so a match isn't
+## a sign the file passes the full check.
 static func yours_already(kind: String, data: Dictionary) -> String:
-	var wanted := _as_json(_unnamed(kind, data))
+	var wanted := _signature_of(kind, data)
+	var have := ""
 	for path in saved_paths(kind):
 		if _signature(kind, path) == wanted:
-			return path
-	return ""
+			have = path
+			break
+	_write_signatures()
+	return have
 
 
 ## The design as it comes back from JSON, with every number a float, so
@@ -588,23 +600,52 @@ static func _as_json(design: Dictionary) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(design))
 
 
-## Whether _signature() has this file kept as it is now.
-static func knows(kind: String, path: String) -> bool:
-	return _signatures.has(path) and _signatures[path][0] == kind + " " + FileAccess.get_file_as_string(path).md5_text()
+static func _signature_of(kind: String, data: Dictionary) -> String:
+	return JSON.stringify(_as_json(_unnamed(kind, data)), "", true).md5_text()
 
 
-## A saved file's design without its names (see _unnamed()), or {} if it
-## can't be read. Each one's kept until the file changes, as reading a cup
-## means reading all its courses.
-static func _signature(kind: String, path: String) -> Dictionary:
+## A hash of a saved file's design without its names (see _unnamed()), or ""
+## if it can't be read. It's read lightly, without building its courses, and
+## each one's kept until the file changes.
+static func _signature(kind: String, path: String) -> String:
+	_load_signatures()
 	var text := FileAccess.get_file_as_string(path)
 	var stamp := kind + " " + text.md5_text()
 	if _signatures.get(path, [""])[0] == stamp:
 		return _signatures[path][1]
 	var mine := read(text, true)
-	var signature := _as_json(_unnamed(kind, mine.data)) if mine.get("kind") == kind else {}
+	var signature := _signature_of(kind, mine.data) if mine.get("kind") == kind else ""
 	_signatures[path] = [stamp, signature]
+	_signatures_changed = true
 	return signature
+
+
+static func _load_signatures() -> void:
+	if _signatures_loaded:
+		return
+	_signatures_loaded = true
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SIGNATURES)) if FileAccess.file_exists(SIGNATURES) else null
+	if not saved is Dictionary or saved.get("version") != str(ProjectSettings.get_setting("application/config/version", "")) or not saved.get("files") is Dictionary:
+		return
+	for path in saved.files:
+		var kept = saved.files[path]
+		if kept is Array and kept.size() == 2 and kept[0] is String and kept[1] is String:
+			_signatures[path] = kept
+
+
+## Saves the signatures of files that are still there.
+static func _write_signatures() -> void:
+	if not _signatures_changed:
+		return
+	_signatures_changed = false
+	var files := {}
+	for path in _signatures:
+		if FileAccess.file_exists(path):
+			files[path] = _signatures[path]
+	DirAccess.make_dir_recursive_absolute(SIGNATURES.get_base_dir())
+	var file := FileAccess.open(SIGNATURES, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"version": str(ProjectSettings.get_setting("application/config/version", "")), "files": files}))
 
 
 static func is_the_games(kind: String, data: Dictionary) -> bool:

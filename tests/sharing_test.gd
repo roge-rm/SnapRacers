@@ -72,6 +72,8 @@ func _initialize() -> void:
 	check(Sharing.read(Sharing.code_for(odd)).has("why"), "or a piece that doesn't exist")
 	var game_course = JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of("lemon_lake")))
 	check(Sharing.game_path_of(game_course) == Tracks.path_of("lemon_lake"), "one of the game's courses is known for what it is")
+	check(Sharing._course_key({"a": 0, "b": [1, {"c": 2}]}) == Sharing._course_key({"b": [1.0, {"c": 2.0}], "a": 0.0}), "a course's key is the same for 0 and 0.0")
+	check(Sharing.game_path_of(CourseDesign.from_dict(game_course).to_dict()) == Tracks.path_of("lemon_lake"), "and so is the game's course as the editor has it")
 	var unbuildable: Array = Tracks.all().filter(func(id): return not Sharing.buildable(CourseDesign.from_dict(JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of(id))))))
 	check(unbuildable.is_empty(), "every one of the game's courses passes the check a host's course gets online %s" % str(unbuildable))
 

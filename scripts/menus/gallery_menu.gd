@@ -13,9 +13,15 @@ const SINGULAR := {"cup": "cup", "course": "course", "kart": "kart", "driver": "
 
 const CARD_WIDTH := 200.0
 const PICTURE_HEIGHT := 110.0
-## Files fetched at once for the cards in view, and in the background for
-## the rest of the posts' things.
+## Files fetched at once for the cards in view, and ahead for the posts in
+## view and a row below them.
 const MOST_FETCHES := 3
+## The most of a post's first things fetched ahead, as many as there are
+## cards in view, so an open post's first screen is ready.
+const MOST_AHEAD := 12
+const FEWEST_AHEAD := 4
+## Fetched things kept in memory, oldest out.
+const MOST_CACHED := 300
 ## Fetched things are saved as read, so the pictures come straight away next
 ## time.
 const SAVED := "user://pictures/gallery"
@@ -65,7 +71,7 @@ var _preview_text: Label
 var _download_all: Button
 var _retry: Button
 ## Fetched things by file: {kind, data} or {why}, kept while the game runs
-## for the gallery at _cache_base.
+## for the gallery at _cache_base, the newest MOST_CACHED of them.
 static var _cache := {}
 static var _cache_base := ""
 static var _saved: SavedFiles
@@ -78,6 +84,8 @@ var _load_id := 0
 var _busy := false
 ## Frames to keep looking for cards in view, while a new grid's laid out.
 var _settling := 0
+## Files fetched or read ahead while this screen's up, each only once.
+var _tried := {}
 
 
 func _init(which := Sharing.COURSE) -> void:
@@ -390,40 +398,83 @@ func _shown() -> void:
 
 
 ## Fetches the files for the cards in view, a few at a time, and then the
-## rest of the shown posts' things of this kind, so opening a post is quick.
+## first few things of the posts in view and a row below, so opening one of
+## them is quick. Keeps going until every card in view has its file.
 func _process(_delta: float) -> void:
-	var left := false
+	# A card in view that's still waiting for its file, and not on a fetch,
+	# which would start processing again once it's in (see _got()).
+	var waiting := false
 	for file: String in _watched:
-		if _fetching.size() >= MOST_FETCHES:
-			return
 		var item: Dictionary = _watched[file].item
 		if _cache.has(file) or _fetching.has(file) or _newer(str(item.game), GalleryCheck.game_version()):
 			continue
-		left = true
 		if not _watched[file].cards.any(_grid.in_view):
 			continue
 		# Saved ones are read a few a frame, and the rest fetched.
-		if not _saved_files().has(_saved_name(item)):
+		if _saved_files().has(_saved_name(item)):
+			if _read_saved(item):
+				_got(file)
+			else:
+				waiting = true
+		elif _fetching.size() < MOST_FETCHES:
 			_ensure(item)
-		elif _read_saved(item):
-			_got(file)
+		else:
+			waiting = true
 	_settling -= 1
 	if _settling > 0:
 		return
-	var ahead := false
-	if not opened:
-		for post in _shown_posts:
-			for item: Dictionary in post.items:
-				if _fetching.size() >= MOST_FETCHES:
-					return
-				if item.kind != kind or _cache.has(item.file) or _fetching.has(item.file) or _newer(str(item.game), GalleryCheck.game_version()):
-					continue
-				if not _read_saved(item):
-					_ensure(item)
-				ahead = true
-	# Nothing's left to fetch, so wait for a scroll or a new list.
-	if not ahead and (not left or _fetching.is_empty()):
+	var ahead := false if opened else _fetch_ahead()
+	if not waiting and not ahead:
 		set_process(false)
+
+
+## Fetches or reads the first things of the posts near the view. Gives back
+## whether there's more to do.
+func _fetch_ahead() -> bool:
+	var near := _rows.filter(func(card: MenuCard) -> bool: return _grid.near_view(card))
+	var most := clampi(_rows.filter(_grid.in_view).size(), FEWEST_AHEAD, MOST_AHEAD)
+	for card: MenuCard in near:
+		var post := _post_of(str(card.get_meta("post", "")))
+		var count := 0
+		for item: Dictionary in post.get("items", []):
+			if item.kind != kind:
+				continue
+			count += 1
+			if count > most:
+				break
+			if _cache.has(item.file) or _fetching.has(item.file) or _tried.has(item.file) or _newer(str(item.game), GalleryCheck.game_version()):
+				continue
+			if _saved_files().has(_saved_name(item)):
+				# Read once this frame has time.
+				if not _read_saved(item):
+					return true
+			elif _fetching.size() >= MOST_FETCHES:
+				return true
+			else:
+				_ensure(item)
+			_tried[item.file] = true
+	return false
+
+
+func _post_of(id: String) -> Dictionary:
+	for post in _shown_posts:
+		if post.id == id:
+			return post
+	return {}
+
+
+## Keeps a fetched thing, letting the oldest go past MOST_CACHED unless a
+## card shown now needs it.
+static func _keep(file: String, found: Dictionary, watched := {}) -> void:
+	_cache.erase(file)
+	_cache[file] = found
+	if _cache.size() <= MOST_CACHED:
+		return
+	for old: String in _cache.keys():
+		if _cache.size() <= MOST_CACHED:
+			break
+		if old != file and not watched.has(old):
+			_cache.erase(old)
 
 
 static func _saved_files() -> SavedFiles:
@@ -450,8 +501,10 @@ func _read_saved(item: Dictionary, budget := true) -> bool:
 	var found = JSON.parse_string(_saved_files().load_text(_saved_name(item)))
 	_read_for += Time.get_ticks_usec() - from
 	if not found is Dictionary or found.get("kind") != item.kind or not found.get("data") is Dictionary:
+		# It's fetched again instead.
+		_saved_files().forget(_saved_name(item))
 		return false
-	_cache[item.file] = found
+	_keep(item.file, found, _watched)
 	_ahead(item, found)
 	return true
 
@@ -633,7 +686,7 @@ func _ensure(item: Dictionary, again := false) -> Dictionary:
 			var saved := JSON.stringify(found)
 			found = JSON.parse_string(saved)
 			_saved_files().save_text(_saved_name(item), saved)
-	_cache[item.file] = found
+	_keep(item.file, found, _watched)
 	_ahead(item, found)
 	_fetching.erase(item.file)
 	fetched.emit(item.file)

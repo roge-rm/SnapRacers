@@ -5,28 +5,47 @@ extends Node
 ## so Your creations and Browse online have them saved when they open. Saving,
 ## adding or downloading a creation asks for its picture, the title screen asks
 ## for every one of yours (later_all()), and Browse online asks for the things
-## in its posts.
+## in view in its posts.
 ##
-## One job every GAP frames, never during a race or a test drive or while a
-## finger or the mouse is down. Outlines are worked out and saved (see
+## It only works while a menu screen's up and nothing's been touched for
+## QUIET_MS, for up to BUDGET microseconds a frame. Files are only read as
+## JSON, never checked in full. Outlines are worked out and saved (see
 ## CourseOutline), drivers have their picture taken and saved (see
 ## DriverPortraits), and karts go to KartThumbnails.take_later().
+##
+## What's been made for your saved files is kept in MADE, by file and its
+## modified time, so the next launch only does the ones that changed.
 
-const GAP := 10
-## A course's outline built from scratch takes a while, so after one the next
-## job waits this many frames instead.
+## Microseconds a frame can spend on jobs.
+const BUDGET := 3000
+## A job that runs well past BUDGET, like an outline built from scratch,
+## makes the next ones wait this many frames.
 const SLOW_GAP := 30
-const SLOW_MS := 20
+## Milliseconds since the last touch, key or button before any work's done.
+const QUIET_MS := 500
 ## How many of a cup's courses its card shows (CupPicture.SHOWN).
 const CUP_SHOWN := 4
-## The screens nothing's done during.
-const RACING := ["Race", "TestDrive"]
+## The screens work's done on.
+const MENUS := ["MainMenu", "EditorsMenu", "CreationsMenu", "GalleryMenu", "SinglePlayerMenu", "MultiplayerMenu", "SettingsScreen", "AboutScreen"]
+const MADE := "user://pictures/made.json"
+## Goes up when what's made for a file changes, so they're all made again.
+const LOOK := 1
 
-## Jobs as [kind, path, data], path "" for data only.
+## Jobs as [kind, path, data, key, again], path "" for data only. `again`
+## is set on a cup that's waiting on its courses.
 static var _jobs: Array = []
+## The keys of the jobs in _jobs.
+static var _queued := {}
 static var _node: CreationPictures
+## Your saved files whose pictures are made, as path -> made_stamp().
+static var _made := {}
+static var _made_loaded := false
+static var _made_changed := false
+## Tests run the jobs with no screen.
+static var run_headless := false
 
 var _wait := 0
+var _touched := 0
 var _portraits: DriverPortraits
 
 
@@ -40,22 +59,86 @@ static func later_data(kind: String, data: Dictionary) -> void:
 	_add([kind, "", data])
 
 
-## Asks for the pictures of all your creations.
+## Asks for the pictures of all your creations that changed since they were
+## last made.
 static func later_all() -> void:
+	_load_made()
 	for kind in Sharing.KINDS:
 		for path in Sharing.saved_paths(kind):
-			later(kind, path)
+			if _made.get(path) != made_stamp(kind, path):
+				later(kind, path)
 
 
 static func _add(job: Array) -> void:
-	if DisplayServer.get_name() == "headless" or not job[0] in Sharing.KINDS:
+	if (DisplayServer.get_name() == "headless" and not run_headless) or not job[0] in Sharing.KINDS:
 		return
-	for old in _jobs:
-		if old[0] == job[0] and old[1] == job[1] and (job[1] != "" or old[2] == job[2]):
-			return
-	_jobs.append(job)
+	var key := _key_of(job[0], job[1], job[2])
+	if _queued.has(key):
+		return
+	_queued[key] = true
+	_jobs.append([job[0], job[1], job[2], key, false])
 	if is_instance_valid(_node):
 		_node.set_process(true)
+
+
+static func _key_of(kind: String, path: String, data: Variant) -> String:
+	if path != "":
+		return kind + " " + path
+	return kind + " data " + JSON.stringify(data).md5_text()
+
+
+## Takes the next job off the list.
+static func _next() -> Array:
+	var job: Array = _jobs.pop_front()
+	_queued.erase(job[3])
+	return job
+
+
+## What a saved file's pictures are made from: when it was changed, and for a
+## kart the driver that's in its picture.
+static func made_stamp(kind: String, path: String) -> String:
+	var stamp := "%d %d" % [LOOK, FileAccess.get_modified_time(path)]
+	if kind == Sharing.KART:
+		var tree := Engine.get_main_loop() as SceneTree
+		var game: Node = tree.root.get_node_or_null("Game") if tree != null else null
+		if game != null:
+			stamp += " " + str(game.driver_choice())
+	return stamp
+
+
+static func _load_made() -> void:
+	if _made_loaded:
+		return
+	_made_loaded = true
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(MADE)) if FileAccess.file_exists(MADE) else null
+	if saved is Dictionary and saved.get("version") == _version() and saved.get("files") is Dictionary:
+		_made = saved.files
+
+
+static func _version() -> String:
+	return "%s %d %d" % [ProjectSettings.get_setting("application/config/version", ""), CourseOutline.LOOK, DriverPortraits.LOOK]
+
+
+static func _mark_made(kind: String, path: String) -> void:
+	_load_made()
+	_made[path] = made_stamp(kind, path)
+	_made_changed = true
+
+
+## Saves MADE, with only the files still there.
+static func write_made() -> void:
+	if not _made_changed:
+		return
+	_made_changed = false
+	var files := {}
+	for path in _made:
+		if FileAccess.file_exists(path):
+			files[path] = _made[path]
+	_made = files
+	DirAccess.make_dir_recursive_absolute(MADE.get_base_dir())
+	var file := FileAccess.open(MADE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"version": _version(), "files": files}))
 
 
 ## What a kart's card picture is kept under, with this driver in it: its pick
@@ -75,91 +158,117 @@ func _ready() -> void:
 	set_process(not _jobs.is_empty())
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.button_mask == 0:
+		return
+	if event is InputEventJoypadMotion and absf(event.axis_value) < 0.5:
+		return
+	_touched = Time.get_ticks_msec()
+
+
+## Whether a menu's up with nothing going on, so work can be done.
+func _idle(game: Node) -> bool:
+	if game == null or game.get("_loading") != null:
+		return false
+	var screen: Variant = game.get("_screen")
+	var script: Variant = screen.get_script() if screen is Node else null
+	if not (script is Script and script.get_global_name() in MENUS):
+		return false
+	return not Input.is_anything_pressed() and Time.get_ticks_msec() - _touched > QUIET_MS
+
+
 func _process(_delta: float) -> void:
 	if _jobs.is_empty():
+		write_made()
 		set_process(false)
 		return
 	var game := get_node_or_null("/root/Game")
-	var screen: Variant = game.get("_screen") if game != null else null
-	var script: Variant = screen.get_script() if screen is Node else null
-	if (script is Script and script.get_global_name() in RACING) or Input.is_anything_pressed():
+	if not _idle(game):
 		return
-	_wait -= 1
 	if _wait > 0:
+		_wait -= 1
 		return
-	# Jobs whose pictures are there already cost next to nothing, so they're
-	# skipped through until one does some work.
-	var from := Time.get_ticks_msec()
-	while not _jobs.is_empty():
-		var job: Array = _jobs.pop_front()
-		if _do(job, game):
-			break
-	_wait = SLOW_GAP if Time.get_ticks_msec() - from > SLOW_MS else GAP
+	run_jobs(game)
 
 
-## Does one job; gives back whether it made anything.
-func _do(job: Array, game: Node) -> bool:
+## Does jobs until this frame's BUDGET is spent.
+func run_jobs(game: Node) -> void:
+	var from := Time.get_ticks_usec()
+	while not _jobs.is_empty() and Time.get_ticks_usec() - from < BUDGET:
+		_do(_next(), game)
+	if Time.get_ticks_usec() - from > BUDGET * 3:
+		_wait = SLOW_GAP
+
+
+## Reads a file as JSON, or gives back null.
+static func _read(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return data if data is Dictionary else null
+
+
+## Does one job.
+func _do(job: Array, game: Node) -> void:
 	var kind: String = job[0]
 	var path: String = job[1]
 	var data: Variant = job[2]
-	if path != "" and not FileAccess.file_exists(path):
-		return false
-	# Your creations' files are read and checked ahead too, which for a cup
-	# means checking each course.
-	if path.get_base_dir() == CreationLibrary._folder(kind) and not CreationLibrary.is_read(kind, path):
-		CreationLibrary.read(kind, path)
-		_jobs.push_front(job)
-		return true
-	# And what Browse online checks a download against (Sharing.yours_already()).
-	if path.get_base_dir() == CreationLibrary._folder(kind) and not Sharing.knows(kind, path):
-		Sharing._signature(kind, path)
-		_jobs.push_front(job)
-		return true
+	# A course's outline reads its own file.
+	if path != "" and not path.begins_with("res://") and kind != Sharing.COURSE:
+		data = _read(path)
+		# A file that can't be read is left as it is till it changes.
+		if data == null:
+			if FileAccess.file_exists(path):
+				_mark_made(kind, path)
+			return
+	elif path == "" and not data is Dictionary:
+		return
+	elif path != "" and not FileAccess.file_exists(path):
+		return
 	match kind:
 		Sharing.COURSE:
 			if path != "":
-				if CourseOutline.is_ready(path):
-					return false
-				CourseOutline.of(path)
-				return true
-			return _outline_of(data)
+				if not CourseOutline.is_ready(path):
+					CourseOutline.of(path)
+			else:
+				_outline_of(data)
 		Sharing.CUP:
-			var cup := CupDesign.from_dict(data) if data is Dictionary else CupDesign.load_file(path)
-			# Its courses go first, one job each, as CupPicture shows them.
+			# Its courses go first, one job each, as CupPicture shows them,
+			# and then the cup again to be marked made.
+			var cup := CupDesign.from_dict(data)
 			var courses := []
 			for race in cup.races.slice(0, CUP_SHOWN):
 				var from := str(race.from)
-				if from.begins_with(Tracks.FOLDER) and FileAccess.file_exists(from):
-					courses.append([Sharing.COURSE, from, null])
-				else:
-					courses.append([Sharing.COURSE, "", race.course])
-			_jobs = courses + _jobs
-			return false
+				var course: Array = [Sharing.COURSE, from, null] if from.begins_with(Tracks.FOLDER) and FileAccess.file_exists(from) else [Sharing.COURSE, "", race.course]
+				var key := _key_of(course[0], course[1], course[2])
+				var ready := CourseOutline.is_ready(course[1]) if course[1] != "" else CourseOutline.is_kept(CourseOutline.data_key(JSON.stringify(course[2])))
+				if not ready and not _queued.has(key):
+					_queued[key] = true
+					courses.append([course[0], course[1], course[2], key, false])
+			if not courses.is_empty() and not job[4]:
+				_queued[job[3]] = true
+				_jobs = courses + [[kind, path, job[2], job[3], true]] + _jobs
+				return
 		Sharing.DRIVER:
-			var driver := CharacterDesign.from_dict(data) if data is Dictionary else CharacterDesign.load_file(path)
-			if DriverPortraits.has_picture(driver):
-				return false
-			if _portraits == null:
-				_portraits = DriverPortraits.new()
-				add_child(_portraits)
-			_portraits.take(driver)
-			return true
+			var driver := CharacterDesign.from_dict(data)
+			if not DriverPortraits.has_picture(driver):
+				if _portraits == null:
+					_portraits = DriverPortraits.new()
+					add_child(_portraits)
+				_portraits.take(driver)
 		Sharing.KART:
-			if game == null:
-				return false
-			var design := KartDesign.from_dict(data) if data is Dictionary else KartDesign.load_file(path)
-			var driver := CharacterDesign.for_key(game.driver_choice())
-			game.kart_pictures().take_later(kart_key(path, data, driver), design, driver)
-			return false
-	return false
+			if game != null:
+				var design := KartDesign.from_dict(data)
+				var driver := CharacterDesign.for_key(game.driver_choice())
+				game.kart_pictures().take_later(kart_key(path, job[2], driver), design, driver)
+	if path != "" and not path.begins_with("res://"):
+		_mark_made(kind, path)
 
 
-func _outline_of(data: Variant) -> bool:
+func _outline_of(data: Variant) -> void:
 	if not data is Dictionary:
-		return false
+		return
 	var text := JSON.stringify(data)
 	var key := CourseOutline.data_key(text)
-	if CourseOutline.is_kept(key):
-		return false
-	CourseOutline.of_text(text, key)
-	return true
+	if not CourseOutline.is_kept(key):
+		CourseOutline.of_text(text, key)

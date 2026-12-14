@@ -9,7 +9,8 @@ extends Node
 ## title screen's up. With --forget it deletes the saved pictures first, with
 ## --only "creations cup" (say) it times only that screen, with --trace it
 ## prints what changes each frame, and with --shots FOLDER it saves a picture
-## of each Your creations tab.
+## of each Your creations tab. With --title SECONDS it only stays on the title
+## screen that long and logs its worst frame.
 
 const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
 const EACH := 8
@@ -26,6 +27,9 @@ var trace := false
 ## A folder to save a picture of each Your creations tab in, with --shots.
 var shots := ""
 var _last_trace := ""
+## The longest frame since _worst_from, in microseconds.
+var _worst := 0
+var _frame_at := 0
 
 
 func _ready() -> void:
@@ -49,8 +53,15 @@ func _ready() -> void:
 	Game.start(host)
 	while not Game._screen is MainMenu:
 		await get_tree().process_frame
-	await get_tree().create_timer(IDLE).timeout
-	if "--seed" in args:
+	var title := float(args[args.find("--title") + 1]) if "--title" in args else 0.0
+	_worst = 0
+	await get_tree().create_timer(title if title > 0.0 else IDLE).timeout
+	var worst := "%s\ttitle\tworst frame %.0fs\t%.1f" % [label, title if title > 0.0 else IDLE, _worst / 1000.0]
+	print("TIMING " + worst)
+	lines.append(worst)
+	if "--seed" in args or title > 0.0:
+		if title > 0.0:
+			_write()
 		get_tree().quit()
 		return
 	var only := args[args.find("--only") + 1] if "--only" in args else ""
@@ -61,13 +72,24 @@ func _ready() -> void:
 		for kind in KINDS:
 			if only == "" or only == "gallery " + kind:
 				await _gallery(kind, pass_name)
+	_write()
+	get_tree().quit()
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	if _frame_at > 0:
+		_worst = maxi(_worst, now - _frame_at)
+	_frame_at = now
+
+
+func _write() -> void:
 	var file := FileAccess.open(log_path, FileAccess.READ_WRITE if FileAccess.file_exists(log_path) else FileAccess.WRITE)
 	if file != null:
 		file.seek_end()
 		for line in lines:
 			file.store_line(line)
 		file.close()
-	get_tree().quit()
 
 
 func _note(screen: String, pass_name: String, ms: int, ready: int, total: int) -> void:

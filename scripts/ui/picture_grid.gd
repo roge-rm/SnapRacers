@@ -156,6 +156,15 @@ func in_view(card: Control) -> bool:
 	return is_instance_valid(card) and card.size.x > 0.0 and get_global_rect().intersects(card.get_global_rect())
 
 
+## Whether a card's in view or in the row below it.
+func near_view(card: Control) -> bool:
+	if not is_instance_valid(card) or card.size.x <= 0.0:
+		return false
+	var shown := get_global_rect()
+	shown.size.y += card.size.y + GAP
+	return shown.intersects(card.get_global_rect())
+
+
 ## The picture on a card, which things can be put over.
 static func picture_of(card: MenuCard) -> TextureRect:
 	return card.content.get_child(0)
