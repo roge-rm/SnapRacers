@@ -259,6 +259,7 @@ static func finish_all() -> void:
 ## Works out the loop and corkscrew shapes, which every piece shares and
 ## are only made once, before any other thread builds a course.
 static func ready_for_threads() -> void:
+	_ready_folder()
 	TrackPiece._loop_profile()
 	TrackPiece._corkscrew_profile()
 
@@ -452,7 +453,7 @@ static func _store(saved: String, outline: Dictionary) -> void:
 		splits.append({"middle": flat.call(Array(split.middle)), "across": across,
 			"left": Array(split.left).map(func(n): return snappedf(n, 0.1)), "right": Array(split.right).map(func(n): return snappedf(n, 0.1))})
 	# Written under another name and renamed, so a read never sees half of it.
-	var temp := "%s.%d.tmp" % [saved, randi()]
+	var temp := "%s.%d.tmp" % [saved, OS.get_thread_caller_id()]
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return
@@ -465,16 +466,21 @@ static func _store(saved: String, outline: Dictionary) -> void:
 	DirAccess.rename_absolute(temp, saved)
 
 
-## Deletes outlines saved by other versions of the game, once a run. Names
-## are LOOK-md5 or LOOK-version-md5.
+## Deletes outlines saved by other versions of the game and half written
+## ones, once a run, before any thread writes. Names are LOOK-md5 or
+## LOOK-version-md5.
 static func _tidy() -> void:
 	if _tidied:
 		return
 	_tidied = true
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	DirAccess.make_dir_recursive_absolute(SAVED_DATA)
+	for name in DirAccess.get_files_at(SAVED_DATA):
+		if name.ends_with(".tmp"):
+			DirAccess.remove_absolute("%s/%s" % [SAVED_DATA, name])
 	for name in DirAccess.get_files_at(SAVED):
 		var parts := name.get_basename().split("-")
-		if parts[0] != str(LOOK) or (parts.size() == 3 and parts[1] != version):
+		if name.ends_with(".tmp") or parts[0] != str(LOOK) or (parts.size() == 3 and parts[1] != version):
 			DirAccess.remove_absolute("%s/%s" % [SAVED, name])
 
 

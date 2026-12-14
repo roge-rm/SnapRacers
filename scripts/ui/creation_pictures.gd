@@ -213,9 +213,10 @@ func run_jobs(game: Node) -> void:
 		_outline_key = ""
 		# A card that went away can drop it before it starts, so it's asked
 		# for again, once.
-		if not CourseOutline.is_kept(key) and _retried != key:
-			_retried = key
-			_jobs.push_front(_outline_job)
+		if not CourseOutline.is_kept(key):
+			if _retried != key:
+				_retried = key
+				_jobs.push_front(_outline_job)
 		elif _outline_job[1] != "" and not _outline_job[1].begins_with("res://"):
 			_mark_made(_outline_job[0], _outline_job[1])
 	var from := Time.get_ticks_usec()

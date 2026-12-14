@@ -10,6 +10,7 @@
 #   tools/build-android.sh            the phone build (arm64), copied to the drop folder
 #   tools/build-android.sh --install  the emulator build (x86_64), installed on SnapRacers_Pixel_5
 #   tools/build-android.sh --arm32    the build for older 32 bit phones and tablets, for releases
+#   tools/build-android.sh --beside   the phone build as SnapRacers Debug, which installs beside the release
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -27,6 +28,24 @@ elif [ "${1:-}" = "--arm32" ]; then
 	APK="$BUILD/snapracers-arm32.apk"
 fi
 DROP=/srv/downloads/temp/debug/snapracers-debug.apk
+# --beside: the phone build as com.rm.snapracers.debug, named SnapRacers Debug,
+# so it installs beside the release with its own saved data. The presets file
+# is put back when the build ends.
+if [ "${1:-}" = "--beside" ]; then
+	APK="$BUILD/snapracers-beside-debug.apk"
+	DROP=/srv/downloads/temp/debug/snapracers-beside-debug.apk
+	cp export_presets.cfg "$BUILD/export_presets.cfg.keep"
+	trap 'mv "$BUILD/export_presets.cfg.keep" export_presets.cfg' EXIT
+	python3 - <<'EOF'
+text = open("export_presets.cfg").read()
+start = text.index('name="Android"\n')
+end = text.index("[preset.1]", start)
+part = text[start:end]
+part = part.replace('package/unique_name="com.rm.snapracers"', 'package/unique_name="com.rm.snapracers.debug"')
+part = part.replace('package/name="SnapRacers"', 'package/name="SnapRacers Debug"')
+open("export_presets.cfg", "w").write(text[:start] + part + text[end:])
+EOF
+fi
 ADB="${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb"
 # Our own adb server (see ~/.claude/resources.md), so neither this nor the
 # Godot export ever starts or stops the shared one on 5037 that other
