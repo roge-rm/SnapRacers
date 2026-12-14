@@ -8,6 +8,7 @@ const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
 const TITLES := ["Cups", "Courses", "Karts", "Drivers"]
 const MOST_INDEX_BYTES := 4 << 20
 const MOST_ITEMS := 200
+const MOST_POSTS := 500
 const SINGULAR := {"cup": "cup", "course": "course", "kart": "kart", "driver": "driver"}
 
 ## Set by tests; empty means use the --gallery-url argument or GALLERY_URL.
@@ -28,6 +29,8 @@ var _shown_posts: Array[Dictionary] = []
 var _rows: Array[Button] = []
 ## The things of this kind in the selected post: {item, pick, download}.
 var _things: Array[Dictionary] = []
+## The search words the things list was built for.
+var _things_words := ""
 var _tabs: Array[Button] = []
 var _list_scroll: ScrollContainer
 var _list: VBoxContainer
@@ -183,7 +186,7 @@ func _load_index() -> void:
 		_got_index(got[0], got[1])
 
 
-## Fetches a file; returns [ok, body].
+## Fetches a file; returns [ok, body, result], the result being the HTTPRequest one.
 func _fetch(url: String, most: int) -> Array:
 	# A request node that failed to connect keeps failing, so each fetch gets its own.
 	var request := HTTPRequest.new()
@@ -192,10 +195,10 @@ func _fetch(url: String, most: int) -> Array:
 	add_child(request)
 	if request.request(url) != OK:
 		request.queue_free()
-		return [false, PackedByteArray()]
+		return [false, PackedByteArray(), HTTPRequest.RESULT_CANT_CONNECT]
 	var result: Array = await request.request_completed
 	request.queue_free()
-	return [result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200, result[3]]
+	return [result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200, result[3], result[0]]
 
 
 func _got_index(ok: bool, body: PackedByteArray) -> void:
@@ -219,6 +222,8 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 		var clean := _clean(post)
 		if not clean.is_empty():
 			_posts.append(clean)
+	_posts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.posted) > str(b.posted))
+	_posts = _posts.slice(0, MOST_POSTS)
 	_retry.visible = false
 	_show_list()
 	if _refocus:
@@ -261,12 +266,20 @@ static func _count_of(post: Dictionary, which: String) -> int:
 	return post.items.filter(func(item: Dictionary) -> bool: return item.kind == which).size()
 
 
+func _name_matches(item: Dictionary, words: String) -> bool:
+	return str(item.name).to_lower().contains(words)
+
+
+func _post_matches(post: Dictionary, words: String) -> bool:
+	return str(post.title).to_lower().contains(words) or str(post.by).to_lower().contains(words)
+
+
 func _matches(post: Dictionary, words: String) -> bool:
 	if words == "":
 		return true
-	if str(post.title).to_lower().contains(words) or str(post.by).to_lower().contains(words):
+	if _post_matches(post, words):
 		return true
-	return post.items.any(func(item: Dictionary) -> bool: return str(item.name).to_lower().contains(words))
+	return post.items.any(func(item: Dictionary) -> bool: return _name_matches(item, words))
 
 
 func _clear_list(note: String) -> void:
@@ -323,7 +336,7 @@ func _post() -> Dictionary:
 
 
 func _pick(id: String) -> void:
-	var changed := id != selected or _things.is_empty()
+	var changed := id != selected or _things.is_empty() or _things_words != _search.text.strip_edges().to_lower()
 	selected = id
 	_status.text = ""
 	for button in _rows:
@@ -340,6 +353,7 @@ func _show_post(post: Dictionary) -> void:
 		_thing_list.remove_child(child)
 		child.queue_free()
 	_things.clear()
+	_things_words = _search.text.strip_edges().to_lower()
 	_set_preview({})
 	_download_all.disabled = true
 	if post.is_empty():
@@ -348,8 +362,11 @@ func _show_post(post: Dictionary) -> void:
 		return
 	_post_title.text = str(post.title)
 	_post_by.text = "By %s, %s" % [post.by, str(post.posted).substr(0, 10)]
+	# Names that match the search narrow the list, unless the post itself matched.
+	var words := _things_words
+	var only_named: bool = words != "" and not _post_matches(post, words) and post.items.any(func(item: Dictionary) -> bool: return item.kind == kind and _name_matches(item, words))
 	for item in post.items:
-		if item.kind != kind:
+		if item.kind != kind or (only_named and not _name_matches(item, words)):
 			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
@@ -384,7 +401,7 @@ func _refresh(thing: Dictionary) -> void:
 	if _newer(str(item.game), GalleryCheck.game_version()):
 		button.text = "Needs SnapRacers %s" % item.game
 		button.disabled = true
-	elif cached.has("why"):
+	elif cached.has("why") and not cached.has("again"):
 		button.text = "Can't use"
 		button.disabled = true
 	elif cached.has("data") and (Sharing.yours_already(cached.kind, cached.data) != "" or Sharing.is_the_games(cached.kind, cached.data)):
@@ -416,16 +433,19 @@ func _prefetch(token: int) -> void:
 		_update_all()
 
 
-## The thing's file, read and checked: {kind, data} or {why}.
-func _ensure(item: Dictionary) -> Dictionary:
-	if _cache.has(item.file):
+## The thing's file, read and checked: {kind, data} or {why}. A failed fetch is
+## remembered with "again", and fetched again when asked for with `again`.
+func _ensure(item: Dictionary, again := false) -> Dictionary:
+	if _cache.has(item.file) and not (again and _cache[item.file].has("again")):
 		return _cache[item.file]
 	var got := await _fetch(_base + str(item.file), Sharing.MOST_BYTES)
 	var body: PackedByteArray = got[1]
-	if not got[0]:
-		return {"why": "Can't get that one."}
 	var found: Dictionary
-	if body.size() > Sharing.MOST_BYTES:
+	if got[2] == HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED:
+		found = {"why": "That file is too large."}
+	elif not got[0]:
+		found = {"why": "Can't get that one.", "again": true}
+	elif body.size() > Sharing.MOST_BYTES:
 		found = {"why": "That file is too large."}
 	else:
 		found = Sharing.read(body.get_string_from_utf8())
@@ -442,10 +462,12 @@ func _select(file: String) -> void:
 		MenuStyle.mark(thing.pick, thing.item.file == file)
 	var thing := _thing(file)
 	_set_preview(thing.get("item", {}))
-	if thing.is_empty() or _cache.has(file) or _newer(str(thing.item.game), GalleryCheck.game_version()):
+	if thing.is_empty() or _newer(str(thing.item.game), GalleryCheck.game_version()):
+		return
+	if _cache.has(file) and not _cache[file].has("again"):
 		return
 	var token := _token
-	await _ensure(thing.item)
+	await _ensure(thing.item, true)
 	if token == _token:
 		_refresh(thing)
 		if selected_file == file:
@@ -495,20 +517,14 @@ func _set_preview(item: Dictionary) -> void:
 	_preview_text.text = "\n".join(lines)
 
 
-## Downloads one thing; returns true when it was added.
-func _add(item: Dictionary) -> bool:
-	var found := await _ensure(item)
+## Downloads one thing; returns {said} when added, {have} when you had it, or {why}.
+func _add(item: Dictionary) -> Dictionary:
+	var found := await _ensure(item, true)
 	if found.has("why"):
-		_status.text = found.why
-		return false
+		return {"why": found.why}
 	if Sharing.yours_already(found.kind, found.data) != "" or Sharing.is_the_games(found.kind, found.data):
-		return false
-	var result := Sharing.add(found)
-	if result.has("why"):
-		_status.text = result.why
-		return false
-	_status.text = result.said
-	return true
+		return {"have": true}
+	return Sharing.add(found)
 
 
 func _start_one(file: String) -> void:
@@ -517,9 +533,13 @@ func _start_one(file: String) -> void:
 		return
 	_busy = true
 	_update_all()
-	await _add(thing.item)
+	var result := await _add(thing.item)
+	_status.text = str(result.get("why", result.get("said", "")))
 	_busy = false
 	_update_all()
+	_refresh(thing)
+	if selected_file == file:
+		_set_preview(thing.item)
 
 
 func _start_all() -> void:
@@ -529,17 +549,32 @@ func _start_all() -> void:
 	_update_all()
 	var token := _token
 	var added := 0
+	var had := 0
+	var failed := 0
 	for thing in _things.duplicate():
 		if _newer(str(thing.item.game), GalleryCheck.game_version()):
 			continue
-		if await _add(thing.item):
+		var result := await _add(thing.item)
+		if result.has("why"):
+			failed += 1
+		elif result.has("have"):
+			had += 1
+		else:
 			added += 1
 		if token != _token:
 			break
 	_busy = false
 	_update_all()
-	if token == _token:
-		_status.text = "Added %d." % added if added > 0 else "You have these already."
+	if token != _token:
+		return
+	if added > 0:
+		_status.text = "Added %d." % added + (" %d failed." % failed if failed > 0 else "")
+	elif failed > 0:
+		_status.text = "Couldn't get them." if had == 0 else "%d failed." % failed
+	elif had > 0:
+		_status.text = "You have these already."
+	else:
+		_status.text = ""
 
 
 func go_back() -> void:

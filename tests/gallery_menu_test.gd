@@ -8,6 +8,7 @@ var pid := -1
 var port := 0
 var folder := ""
 var tag := str(Time.get_ticks_usec())
+var drivers := []
 
 
 func check(ok: bool, what: String) -> void:
@@ -69,7 +70,7 @@ func _ready() -> void:
 	kart.parts.append(KartDesign.grid_entry("brick_2x2", Vector3i(8, 3, 10), 0, Color("#cd2345")))
 	var driver := CharacterDesign.load_file("%s/racer.json" % Game.ROSTER)
 	driver.name = "Gallery driver " + tag
-	var drivers := []
+
 	for i in 24:
 		var d := driver.to_dict()
 		d.name = "Gallery driver %d %s" % [i, tag]
@@ -173,6 +174,14 @@ func _run() -> void:
 	menu._search.text = "solo"
 	menu._search.text_changed.emit("solo")
 	check(ids(menu) == ["p2"] and menu.selected == "p2", "search matches a thing's name and picks that post")
+	menu._search.text = "driver 1"
+	menu._search.text_changed.emit("driver 1")
+	menu._pick("p3")
+	var want := drivers.filter(func(d): return str(d.name).to_lower().contains("driver 1")).size()
+	check(menu._things.size() == want and want > 1 and want < 24, "search narrows the post's drivers to the %d named like it (%d)" % [want, menu._things.size()])
+	menu._search.text = "galore"
+	menu._search.text_changed.emit("galore")
+	check(menu.selected == "p3" and menu._things.size() == 24, "a title match shows all of the post's drivers")
 	menu._search.text = "nothing like this"
 	menu._search.text_changed.emit("")
 	check(ids(menu).is_empty() and _list_text(menu) == "Nothing found.", "no match says so")
@@ -250,6 +259,90 @@ func _run() -> void:
 	await frames()
 	var focused := down.get_viewport().gui_get_focus_owner()
 	check(not down._rows.is_empty() and focused == down._rows[0], "focus moves to the first post after Try again")
+	await _more()
+
+
+func kart_thing(id: String, name: String) -> Dictionary:
+	var kart := KartDesign.new()
+	kart.name = "%s %s" % [name, tag]
+	kart.parts.append(KartDesign.grid_entry("brick_2x2", Vector3i(8, 3, 10), 0, Color.from_hsv(float(name.hash() % 997) / 997.0, 0.8, 0.9)))
+	return thing(id, Sharing.KART, kart.to_dict(), "1.0.0")
+
+
+func missing(id: String, name: String) -> Dictionary:
+	return {"kind": Sharing.KART, "name": "%s %s" % [name, tag], "about": "", "game": "1.0.0", "file": "items/%s.json" % id, "size": 100}
+
+
+func start_server() -> void:
+	pid = OS.create_process("python3", ["-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", folder])
+	await _wait_for_server()
+
+
+## Narrowed Download all, failures, retries, big files and the post cap.
+func _more() -> void:
+	var posts := [
+		post("q1", "Extras", "Zed", "2026-12-02T10:00:00Z", [
+			kart_thing("ka", "Extra kart a"), kart_thing("kb", "Extra kart b"), kart_thing("kc", "Plain kart"),
+			missing("gone", "Gone kart"), missing("huge", "Huge kart")]),
+		post("q3", "Offline pack", "Kim", "2026-11-03T10:00:00Z", [
+			kart_thing("o1", "Offline one"), missing("o2", "Offline two"), kart_thing("o3", "Offline three")]),
+	]
+	put("items/huge.json", " ".repeat(Sharing.MOST_BYTES + 5000))
+	for i in 510:
+		posts.append(post("f%d" % i, "Filler %d" % i, "Fay", "2026-01-01T%02d:%02d:00Z" % [i / 60, i % 60], [kart_thing("fill", "Filler kart")]))
+	put("index.json", JSON.stringify({"version": 2, "posts": posts}))
+	Game.show_gallery()
+	await frames()
+	var menu: GalleryMenu = screen()
+	await until(func(): return menu._loaded)
+	check(menu._posts.size() == GalleryMenu.MOST_POSTS, "only the newest %d posts are kept (%d)" % [GalleryMenu.MOST_POSTS, menu._posts.size()])
+	check(menu._posts.any(func(p): return p.id == "q1") and not menu._posts.any(func(p): return p.id == "f0"), "the oldest posts are the ones dropped")
+	menu._tab(Sharing.KART)
+	menu._search.text = "extra kart"
+	menu._search.text_changed.emit("extra kart")
+	menu._pick("q1")
+	check(menu._things.size() == 2, "the search narrows the kart post to its 2 matching karts")
+	await settle(menu)
+	var n := Sharing.saved_paths(Sharing.KART).size()
+	menu._download_all.pressed.emit()
+	await until(func(): return menu._status.text != "")
+	check(menu._status.text == "Added 2." and Sharing.saved_paths(Sharing.KART).size() == n + 2, "Download all adds just the narrowed 2 (%s)" % menu._status.text)
+	# A failed fetch is shown, and picking again fetches again.
+	menu._search.text = "zed"
+	menu._search.text_changed.emit("zed")
+	check(menu._things.size() == 5, "a poster match shows all 5 karts")
+	await settle(menu)
+	menu._select("items/gone.json")
+	await frames()
+	check(menu._preview_text.text.contains("Can't get that one") and not menu._preview_text.text.contains("Loading"), "a failed fetch is shown, not Loading")
+	check(not menu._thing("items/gone.json").download.disabled, "its Download stays ready to try again")
+	kart_thing("gone", "Gone kart")
+	menu._select("items/gone.json")
+	check(await until(func(): return menu._cache.get("items/gone.json", {}).has("data")), "picking it again fetches it again")
+	await frames()
+	check(menu._preview_text.text.contains("parts"), "and it's shown")
+	menu._select("items/huge.json")
+	await until(func(): return menu._cache.has("items/huge.json"))
+	await frames()
+	check(menu._preview_text.text.contains("too large"), "a file past the size limit says it's too large (%s)" % menu._preview_text.text)
+	# Download all with the server down, then back up with one file missing.
+	OS.kill(pid)
+	pid = -1
+	OS.delay_msec(300)
+	menu._search.text = ""
+	menu._search.text_changed.emit("")
+	menu._pick("q3")
+	await settle(menu)
+	menu._download_all.pressed.emit()
+	await until(func(): return menu._status.text != "" and not menu._busy)
+	check(menu._status.text == "Couldn't get them.", "offline, Download all says it couldn't (%s)" % menu._status.text)
+	await start_server()
+	menu._download_all.pressed.emit()
+	await until(func(): return menu._status.text != "" and not menu._busy)
+	check(menu._status.text == "Added 2. 1 failed.", "back up, Download all reports the partial failure (%s)" % menu._status.text)
+	menu._start_all()
+	await until(func(): return not menu._busy)
+	check(menu._status.text == "Couldn't get them." or menu._status.text.ends_with("1 failed."), "and a missing file keeps failing (%s)" % menu._status.text)
 
 
 func _list_text(menu: GalleryMenu) -> String:
