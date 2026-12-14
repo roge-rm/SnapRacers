@@ -92,8 +92,10 @@ func _write() -> void:
 		file.close()
 
 
+## Logs how long a screen took, how many of its cards were ready and its
+## worst frame in milliseconds.
 func _note(screen: String, pass_name: String, ms: int, ready: int, total: int) -> void:
-	var line := "%s\t%s\t%s\t%s\t%d/%d" % [label, pass_name, screen, str(ms) if ready == total else "over %d" % ms, ready, total]
+	var line := "%s\t%s\t%s\t%s\t%d/%d\tworst %.0f" % [label, pass_name, screen, str(ms) if ready == total else "over %d" % ms, ready, total, maxi(_worst, Time.get_ticks_usec() - _frame_at) / 1000.0]
 	print("TIMING " + line)
 	lines.append(line)
 
@@ -138,6 +140,7 @@ func _gallery(kind: String, pass_name: String) -> void:
 ## Waits for every card in view to have its picture; gives back [ready, total].
 func _wait(grid: PictureGrid, from: int) -> Array:
 	var counts := [0, 0]
+	_worst = 0
 	while Time.get_ticks_msec() - from < LONGEST:
 		await get_tree().process_frame
 		if grid.cards.is_empty():

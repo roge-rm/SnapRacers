@@ -6,10 +6,10 @@ extends Control
 ## crosses over what's under it. There's a tick for the start line and a ring
 ## where there's a loop or a corkscrew.
 ##
-## An outline that has to be worked out is left for a later frame once a frame
-## has spent WORK_BUDGET on them, so a screen full of them never stalls. Saved
-## ones take a moment each, so many come in one frame, and one built from
-## scratch takes its own frame.
+## Outlines are read from where they're saved for up to WORK_BUDGET a frame,
+## so a screen full of them never stalls, and one that has to be worked out
+## goes to another thread (see CourseOutline.soon()). The view shows nothing
+## till it's back. With no threads, one built from scratch takes its own frame.
 ##
 ## Antialiased lines are slow, and a screen of cards has dozens, so each
 ## outline is drawn once into a picture at the screen's pixel size and kept.
@@ -59,6 +59,8 @@ var _text_key := ""
 var _outline := {}
 ## The course's part of the picture key, worked out with the outline.
 var _course_key := ""
+## The key of the outline asked for, while it's worked out on another thread.
+var _asked := ""
 ## The key of the picture this view's drawing, which keeps it from being let go.
 var _held := ""
 static var _worked_out_on := -1
@@ -115,6 +117,7 @@ func _changed() -> void:
 func show_track(track: TrackPath) -> void:
 	path = ""
 	_text = ""
+	_forget_asked()
 	_outline = CourseOutline.of_track(track)
 	_course_key = var_to_str(_outline).md5_text()
 	_changed()
@@ -133,7 +136,7 @@ static func _may_work_out() -> bool:
 	return _worked_out_on != Engine.get_process_frames() or _worked_for < WORK_BUDGET
 
 
-## Works out the outline, counting the time against this frame's.
+## Gets the outline, or asks for it, counting the time against this frame's.
 func _work_out() -> void:
 	var frame := Engine.get_process_frames()
 	if _worked_out_on != frame:
@@ -142,16 +145,20 @@ func _work_out() -> void:
 	var from := Time.get_ticks_usec()
 	_set_outline()
 	_worked_for += Time.get_ticks_usec() - from
-	queue_redraw()
+	if not _outline.is_empty():
+		_asked = ""
+		queue_redraw()
 
 
 func _set_outline() -> void:
 	if _text != "":
-		_outline = CourseOutline.of_text(_text, _text_key)
+		_outline = CourseOutline.soon_text(_text, _text_key)
 		_course_key = _text_key
-		return
-	_outline = CourseOutline.of(path)
-	_course_key = CourseOutline._key(path)
+	else:
+		_course_key = _asked if _asked != "" else CourseOutline.key_of(path)
+		_outline = CourseOutline.soon(path, _course_key)
+	if _outline.is_empty():
+		_asked = _course_key
 
 
 func _process(_delta: float) -> void:
@@ -159,9 +166,15 @@ func _process(_delta: float) -> void:
 		set_process(false)
 		return
 	if _outline.is_empty():
-		if not _outline_ready() and not _may_work_out():
+		if _asked != "":
+			# Back from the other thread or not, it's quick from here.
+			if CourseOutline.waiting(_asked):
+				return
+		elif not _may_work_out():
 			return
 		_work_out()
+		if _outline.is_empty():
+			return
 	# The headless tests have no GPU to draw pictures with.
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
@@ -217,6 +230,15 @@ func _picture_key() -> String:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
 		_hold("")
+		_forget_asked()
+
+
+## Lets go of an outline asked for that hasn't come back, so a card that's
+## gone doesn't keep a thread busy. Asked again if it comes back.
+func _forget_asked() -> void:
+	if _asked != "":
+		CourseOutline.drop(_asked)
+		_asked = ""
 
 
 ## Marks the picture this view's drawing as in use, letting go of the last one.
@@ -316,7 +338,7 @@ static func _make_sheet(root: Node) -> void:
 ## Whether any outline on screen is waiting to be worked out or drawn.
 static func busy() -> bool:
 	var frame := Engine.get_process_frames()
-	return not _wanted.is_empty() or _sheet_on >= frame - 1 or _worked_out_on >= frame - 1
+	return not _wanted.is_empty() or _sheet_on >= frame - 1 or _worked_out_on >= frame - 1 or CourseOutline.busy()
 
 
 static func _keep(key: String, picture: AtlasTexture, sheet: SubViewport) -> void:

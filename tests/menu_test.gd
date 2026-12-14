@@ -44,6 +44,9 @@ func _ready() -> void:
 	while not (screen() is MainMenu) and waited < 600:
 		await frames(1)
 		waited += 1
+		# The course outlines are worked out on other threads in real time.
+		if CourseOutline.busy():
+			OS.delay_msec(10)
 	check(screen() is MainMenu, "then it moves on to the menu (%d frames)" % waited)
 
 	var buttons := screen().find_children("*", "Button", true, false)

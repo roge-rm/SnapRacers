@@ -85,6 +85,7 @@ func _ready() -> void:
 			_outlines.append(Tracks.path_of(id))
 		Game.trophy_pictures().take(cup.get("trophy", {}), Color(cup.get("colour", "#a3a2a4")), TrophyModel.finish_for(CupGrid.best_place(cup.id)))
 	_began = Time.get_ticks_msec()
+	Sharing.warm_game_courses()
 	# The race and the rest are only here to get things ready, so nobody should
 	# hear them.
 	Sounds.hushed = true
@@ -234,13 +235,16 @@ func _warm_cups() -> Node:
 	return layer
 
 
-## Gets course layouts ready for up to a few milliseconds, and at least one.
+## Gets course layouts ready, or asks for them, for up to a few
+## milliseconds, and at least one. The ones worked out on another thread
+## stay on the list till they're back.
 func _outline_some() -> void:
 	var from := Time.get_ticks_msec()
-	while not _outlines.is_empty():
-		CourseOutline.of(_outlines.pop_front())
-		if Time.get_ticks_msec() - from > 6:
-			break
+	var still := []
+	for path: String in _outlines:
+		if Time.get_ticks_msec() - from > 6 or CourseOutline.soon(path).is_empty():
+			still.append(path)
+	_outlines = still
 	_outlines_took += Time.get_ticks_msec() - from
 
 

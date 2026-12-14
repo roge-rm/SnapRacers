@@ -19,6 +19,16 @@ func frames(n := 3) -> void:
 		await get_tree().process_frame
 
 
+## Waits for the outlines being worked out on other threads, in real time,
+## then a few frames for the views to take them.
+func outlines_done() -> void:
+	var from := Time.get_ticks_msec()
+	while CourseOutline.busy() and Time.get_ticks_msec() - from < 20000:
+		await get_tree().process_frame
+		OS.delay_msec(2)
+	await frames(5)
+
+
 func screen() -> Node:
 	return host.get_child(host.get_child_count() - 1)
 
@@ -367,7 +377,7 @@ func _ready() -> void:
 	await frames()
 	check(screen() is EditorsMenu, "ordinary editors keep their default return route")
 	await _split_course()
-	_background_fill()
+	await _background_fill()
 	print("All %d creations menu checks passed." % checks if failures == 0 else "%d creations menu checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -444,7 +454,7 @@ func _cup_pictures(cup_path: String) -> void:
 	var views: Array = picture[0].get_children() if not picture.is_empty() else []
 	check(views.size() == 4 and picture[0].columns == 2 and views.all(func(v): return v is CourseOutlineView), "a cup card shows a 2x2 of its first four courses")
 	check(views.size() == 4 and views[0].path == Tracks.path_of("peach_pit") and views[1].path == "" and views[1]._text != "", "the game's courses come from their files and yours from the cup")
-	await frames(10)
+	await outlines_done()
 	check(views.size() == 4 and not views[1]._outline.is_empty() and views[1]._outline.name == "Own in cup", "a course kept in the cup gets its outline")
 	var single: Array = menu._list_scroll.card_for(other_path).find_children("*", "CupPicture", true, false)
 	check(single.size() == 1 and single[0].get_child_count() == 1 and single[0].columns == 1, "a cup of one course shows just that one")
@@ -477,10 +487,14 @@ func _background_fill() -> void:
 	var cup_path := cup.save()
 	CreationPictures.later_all()
 	check(CreationPictures._jobs.any(func(job): return job[1] == broken), "the background fill asks for a cup that can't be read")
-	for i in 500:
-		if CreationPictures._jobs.is_empty():
+	# Outlines are worked out on other threads, so this waits in real time.
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 60000:
+		if CreationPictures._jobs.is_empty() and pictures._outline_key == "":
 			break
 		pictures.run_jobs(null)
+		await get_tree().process_frame
+		OS.delay_msec(2)
 	check(CreationPictures._jobs.is_empty() and CreationPictures._made.has(broken), "a cup that can't be read is skipped")
 	var saved := CupDesign.load_file(cup_path)
 	check(CreationPictures._made.has(cup_path) and CourseOutline.is_kept(CourseOutline.data_key(JSON.stringify(saved.races[0].course))) and CourseOutline.is_ready(Tracks.path_of("lemon_lake")), "a cup's courses get their outlines")

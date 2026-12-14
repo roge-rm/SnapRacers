@@ -30,6 +30,11 @@ const LIMITS := {"length": 12.0, "size": 4.0, "rise": 8.0, "across": 6.0, "heigh
 
 ## The game's courses, as _course_key() -> path.
 static var _game_courses := {}
+## Reading the game's courses on another thread (see warm_game_courses()):
+## whether it is, the task, and what it gives back in.
+static var _game_courses_reading := false
+static var _game_courses_task := 0
+static var _game_courses_into := []
 const GAME_COURSES := "user://pictures/game_courses.json"
 ## Saved files' designs without their names, hashed, as path -> [stamp,
 ## hash], kept between runs in SIGNATURES.
@@ -495,6 +500,7 @@ static func _base64_after(text: String, from: int) -> String:
 
 ## Exact normalised stock identity. A cup's inline snapshot is authoritative.
 static func game_path_of(course: Dictionary) -> String:
+	finish_game_courses()
 	if _game_courses.is_empty():
 		_game_courses = _game_course_keys()
 	var checked := _read_course(course, true)
@@ -509,10 +515,40 @@ static func _course_key(course: Dictionary) -> String:
 	return JSON.stringify(_as_json(course), "", true).md5_text()
 
 
-## The game's courses as _course_key() -> path. Reading them all takes a
-## while, so they're saved, and read again when the game or its files change.
-static func _game_course_keys() -> Dictionary:
+## Starts reading the game's courses on another thread if they aren't
+## saved, as it takes a second or more, so game_path_of() has them ready.
+static func warm_game_courses() -> void:
+	if not _game_courses.is_empty() or _game_courses_reading:
+		return
 	var paths: Array[String] = []
+	var stamp := _game_courses_stamp(paths)
+	var saved := _saved_game_courses(stamp)
+	if not saved.is_empty():
+		_game_courses = saved
+	elif CourseOutline.threaded():
+		CourseOutline.ready_for_threads()
+		_game_courses_into = []
+		_game_courses_reading = true
+		_game_courses_task = WorkerThreadPool.add_task(_reading_game_courses(paths, stamp, _game_courses_into), false, "game courses")
+
+
+## Waits for the game's courses being read on another thread, if they are.
+static func finish_game_courses() -> void:
+	if not _game_courses_reading:
+		return
+	WorkerThreadPool.wait_for_task_completion(_game_courses_task)
+	_game_courses_reading = false
+	_game_courses = _game_courses_into[0] if not _game_courses_into.is_empty() else {}
+
+
+## What reads the game's courses on another thread, with its own copies.
+static func _reading_game_courses(paths: Array[String], stamp: String, into: Array) -> Callable:
+	return func() -> void: into.append(_read_game_courses(paths, stamp))
+
+
+## What the saved game course keys are kept under, filling `paths` with the
+## game's courses.
+static func _game_courses_stamp(paths: Array[String]) -> String:
 	# The number after the version goes up when _course_key() changes.
 	var stamp := str(ProjectSettings.get_setting("application/config/version", "")) + " 2"
 	for id in Tracks.all():
@@ -520,10 +556,30 @@ static func _game_course_keys() -> Dictionary:
 		paths.append(path)
 		# Exported games have no file times, so their version does.
 		stamp += " %s %d" % [id, FileAccess.get_modified_time(path)]
-	stamp = stamp.md5_text()
+	return stamp.md5_text()
+
+
+static func _saved_game_courses(stamp: String) -> Dictionary:
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(GAME_COURSES)) if FileAccess.file_exists(GAME_COURSES) else null
 	if saved is Dictionary and saved.get("stamp") == stamp and saved.get("keys") is Dictionary:
 		return saved.keys
+	return {}
+
+
+## The game's courses as _course_key() -> path. Reading them all takes a
+## while, so they're saved, and read again when the game or its files change.
+static func _game_course_keys() -> Dictionary:
+	var paths: Array[String] = []
+	var stamp := _game_courses_stamp(paths)
+	var saved := _saved_game_courses(stamp)
+	if not saved.is_empty():
+		return saved
+	return _read_game_courses(paths, stamp)
+
+
+## Reads the game's courses and saves their keys. It only touches data, so
+## it's safe on another thread once CourseOutline.ready_for_threads() has run.
+static func _read_game_courses(paths: Array[String], stamp: String) -> Dictionary:
 	var keys := {}
 	for path in paths:
 		var theirs = JSON.parse_string(FileAccess.get_file_as_string(path))

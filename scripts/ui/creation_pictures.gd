@@ -9,9 +9,12 @@ extends Node
 ##
 ## It only works while a menu screen's up and nothing's been touched for
 ## QUIET_MS, for up to BUDGET microseconds a frame. Files are only read as
-## JSON, never checked in full. Outlines are worked out and saved (see
-## CourseOutline), drivers have their picture taken and saved (see
-## DriverPortraits), and karts go to KartThumbnails.take_later().
+## JSON, never checked in full. Outlines are worked out on another thread
+## where there are threads, one at a time, with the next job waiting for it,
+## and saved (see CourseOutline.soon()). One that comes back outside an idle
+## menu is only taken in once it's idle again. Drivers have their picture
+## taken and saved (see DriverPortraits), and karts go to
+## KartThumbnails.take_later().
 ##
 ## What's been made for your saved files is kept in MADE, by file and its
 ## modified time, so the next launch only does the ones that changed.
@@ -46,6 +49,11 @@ static var run_headless := false
 
 var _wait := 0
 var _touched := 0
+## The key of the outline being worked out on another thread, and the job
+## it's for, to mark made once it's back.
+var _outline_key := ""
+var _outline_job: Array = []
+var _retried := ""
 var _portraits: DriverPortraits
 
 
@@ -158,6 +166,11 @@ func _ready() -> void:
 	set_process(not _jobs.is_empty())
 
 
+func _exit_tree() -> void:
+	CourseOutline.finish_all()
+	Sharing.finish_game_courses()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask == 0:
 		return
@@ -178,7 +191,7 @@ func _idle(game: Node) -> bool:
 
 
 func _process(_delta: float) -> void:
-	if _jobs.is_empty():
+	if _jobs.is_empty() and _outline_key == "":
 		write_made()
 		set_process(false)
 		return
@@ -193,8 +206,20 @@ func _process(_delta: float) -> void:
 
 ## Does jobs until this frame's BUDGET is spent.
 func run_jobs(game: Node) -> void:
+	if _outline_key != "":
+		if CourseOutline.waiting(_outline_key):
+			return
+		var key := _outline_key
+		_outline_key = ""
+		# A card that went away can drop it before it starts, so it's asked
+		# for again, once.
+		if not CourseOutline.is_kept(key) and _retried != key:
+			_retried = key
+			_jobs.push_front(_outline_job)
+		elif _outline_job[1] != "" and not _outline_job[1].begins_with("res://"):
+			_mark_made(_outline_job[0], _outline_job[1])
 	var from := Time.get_ticks_usec()
-	while not _jobs.is_empty() and Time.get_ticks_usec() - from < BUDGET:
+	while not _jobs.is_empty() and Time.get_ticks_usec() - from < BUDGET and _outline_key == "":
 		_do(_next(), game)
 	if Time.get_ticks_usec() - from > BUDGET * 3:
 		_wait = SLOW_GAP
@@ -228,10 +253,13 @@ func _do(job: Array, game: Node) -> void:
 	match kind:
 		Sharing.COURSE:
 			if path != "":
-				if not CourseOutline.is_ready(path):
-					CourseOutline.of(path)
+				var key := CourseOutline.key_of(path)
+				if CourseOutline.soon(path, key).is_empty():
+					_outline_key = key
+					_outline_job = job
+					return
 			else:
-				_outline_of(data)
+				_outline_of(job)
 		Sharing.CUP:
 			# Its courses go first, one job each, as CupPicture shows them,
 			# and then the cup again to be marked made.
@@ -265,10 +293,12 @@ func _do(job: Array, game: Node) -> void:
 		_mark_made(kind, path)
 
 
-func _outline_of(data: Variant) -> void:
+func _outline_of(job: Array) -> void:
+	var data: Variant = job[2]
 	if not data is Dictionary:
 		return
 	var text := JSON.stringify(data)
 	var key := CourseOutline.data_key(text)
-	if not CourseOutline.is_kept(key):
-		CourseOutline.of_text(text, key)
+	if CourseOutline.soon_text(text, key).is_empty():
+		_outline_key = key
+		_outline_job = job
