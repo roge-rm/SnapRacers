@@ -5,14 +5,16 @@ extends Control
 
 const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
 const TITLES := ["Cups", "Courses", "Karts", "Drivers"]
+const CARD_WIDTH := 200.0
+const PICTURE_HEIGHT := 110.0
 
 var kind := Sharing.COURSE
 var selected := ""
 var _entries: Array[Dictionary] = []
-var _rows: Array[Button] = []
+## The cards, one for each saved item.
+var _rows: Array[MenuCard] = []
 var _tabs: Array[Button] = []
-var _list_scroll: ScrollContainer
-var _list: VBoxContainer
+var _list_scroll: PictureGrid
 var _status: Label
 var _actions: Array[Button] = []
 var _delete_action: Button
@@ -49,15 +51,13 @@ func _ready() -> void:
 	tabs.add_child(_import)
 	var browse := MenuStyle.button("Browse online", func() -> void: Game.show_gallery(kind))
 	tabs.add_child(browse)
-	_list_scroll = ScrollContainer.new()
-	_list_scroll.follow_focus = true
-	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_list_scroll = PictureGrid.new()
+	_list_scroll.card_width = CARD_WIDTH
+	_list_scroll.most_columns = 6
+	_list_scroll.picture_height = PICTURE_HEIGHT
+	_list_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_list_scroll.tapped.connect(func(entry: Dictionary) -> void: _select(entry.path))
 	column.add_child(_list_scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 6)
-	_list_scroll.add_child(_list)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	column.add_child(actions)
@@ -99,9 +99,7 @@ func _tab(which: String) -> void:
 
 
 func refresh() -> void:
-	for child in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()
+	_list_scroll.clear()
 	_rows.clear()
 	_entries = CreationLibrary.entries(kind)
 	if not _entries.any(func(entry: Dictionary) -> bool: return entry.path == selected):
@@ -109,27 +107,24 @@ func refresh() -> void:
 	for i in _tabs.size():
 		MenuStyle.mark_tab(_tabs[i], KINDS[i] == kind)
 	if _entries.is_empty():
-		var empty := Label.new()
-		empty.text = "No saved %s yet." % TITLES[KINDS.find(kind)].to_lower()
-		_list.add_child(empty)
-	for entry in _entries:
-		var button := MenuStyle.button(entry.name, _select.bind(entry.path))
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.set_meta("creation", entry.path)
-		_rows.append(button)
-		if kind == Sharing.COURSE:
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 6)
-			_list.add_child(row)
-			button.size_flags_horizontal = SIZE_EXPAND_FILL
-			row.add_child(button)
+		_list_scroll.show_empty("No saved %s yet." % TITLES[KINDS.find(kind)].to_lower())
+	_rows = _list_scroll.add_section("", _entries)
+	if kind == Sharing.COURSE:
+		for i in _rows.size():
+			var entry := _entries[i]
 			var play := IconButton.new("play", "Test drive %s" % entry.name)
 			play.disabled = not entry.readable
 			play.set_meta("test_course", entry.path)
-			row.add_child(play)
+			var picture := PictureGrid.picture_of(_rows[i])
+			picture.add_child(play)
+			# In the picture's bottom right corner.
+			play.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+			play.offset_left = -IconButton.SIZE
+			play.offset_top = -IconButton.SIZE
+			play.offset_right = 0.0
+			play.offset_bottom = 0.0
 			ScrollButton.let_scroll(play, _test_drive.bind(entry.path))
-		else:
-			_list.add_child(button)
+	_list_scroll.show_pictures.call_deferred()
 	_update_selection()
 
 
@@ -150,8 +145,7 @@ func _update_selection() -> void:
 	var entry := _selected_entry()
 	for action in _actions:
 		action.disabled = entry.is_empty() or (action != _delete_action and not entry.get("readable", false))
-	for button in _rows:
-		MenuStyle.mark(button, button.get_meta("creation", "") == selected)
+	_list_scroll.pick(selected)
 	if not entry.is_empty() and not entry.readable:
 		_status.text = entry.problem
 

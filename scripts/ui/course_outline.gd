@@ -60,6 +60,30 @@ static func is_ready(path: String) -> bool:
 	return _kept.has(_key(path))
 
 
+## The outline of a course that isn't in a file of its own, like one in a
+## cup, from its JSON text. `key` is data_key(text).
+static func of_text(text: String, key: String) -> Dictionary:
+	if _kept.has(key):
+		return _kept[key]
+	var saved := "%s/%d-%s.json" % [SAVED, LOOK, key.get_slice(" ", 1)]
+	var outline := _read(saved)
+	if outline.is_empty():
+		var data = JSON.parse_string(text)
+		var track := TrackPath.from_dict(data) if typeof(data) == TYPE_DICTIONARY else TrackPath.new()
+		outline = of_track(track)
+		_write(saved, outline)
+	_kept[key] = outline
+	return outline
+
+
+static func data_key(text: String) -> String:
+	return "data " + ("open outline\n" + text).md5_text()
+
+
+static func is_kept(key: String) -> bool:
+	return _kept.has(key)
+
+
 ## The outline of a course that's already built.
 static func of_track(track: TrackPath) -> Dictionary:
 	var line := PackedVector2Array()

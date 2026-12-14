@@ -48,6 +48,10 @@ var colour := MenuStyle.ACCENT
 ## How thick the road is drawn, in pixels.
 var thickness := 3.0
 
+## A course's JSON text, for one that isn't in a file of its own, and its
+## outline's key.
+var _text := ""
+var _text_key := ""
 var _outline := {}
 ## The course's part of the picture key, worked out with the outline.
 var _course_key := ""
@@ -77,43 +81,64 @@ func _init(course := "", tint := MenuStyle.ACCENT) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+## A view of a course that's only data, like one in a cup.
+static func of_data(data: Dictionary, tint := MenuStyle.ACCENT) -> CourseOutlineView:
+	var view := CourseOutlineView.new("", tint)
+	view._text = JSON.stringify(data)
+	view._text_key = CourseOutline.data_key(view._text)
+	return view
+
+
 func _ready() -> void:
 	resized.connect(_changed)
 	# With the canvas_items stretch the screen's pixels per control pixel can
 	# change without the control changing size.
 	get_viewport().size_changed.connect(_changed)
 	texture_filter = TEXTURE_FILTER_NEAREST
-	if path != "" and CourseOutline.is_ready(path):
+	if _has_course() and _outline_ready():
 		_set_outline()
 	set_process(true)
 
 
 func _changed() -> void:
 	queue_redraw()
-	if path != "" or not _outline.is_empty():
+	if _has_course() or not _outline.is_empty():
 		set_process(true)
 
 
 ## Updates the live preview of a course being edited.
 func show_track(track: TrackPath) -> void:
 	path = ""
+	_text = ""
 	_outline = CourseOutline.of_track(track)
 	_course_key = var_to_str(_outline).md5_text()
 	_changed()
 
 
+func _has_course() -> bool:
+	return path != "" or _text != ""
+
+
+func _outline_ready() -> bool:
+	return CourseOutline.is_kept(_text_key) if _text != "" else CourseOutline.is_ready(path)
+
+
 func _set_outline() -> void:
+	if _text != "":
+		_outline = CourseOutline.of_text(_text, _text_key)
+		_course_key = _text_key
+		return
 	_outline = CourseOutline.of(path)
 	_course_key = CourseOutline._key(path)
 
 
 func _process(_delta: float) -> void:
-	if path == "" and _outline.is_empty():
+	if not _has_course() and _outline.is_empty():
 		set_process(false)
 		return
 	if _outline.is_empty():
 		var frame := Engine.get_process_frames()
-		if not CourseOutline.is_ready(path):
+		if not _outline_ready():
 			if _worked_out_on == frame:
 				return
 			_worked_out_on = frame

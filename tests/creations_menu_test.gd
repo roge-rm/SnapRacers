@@ -71,6 +71,7 @@ func _ready() -> void:
 	put("user://courses/broken.json", "{broken")
 	menu._tab(Sharing.COURSE)
 	check(menu._entries.map(func(e): return e.name) == ["alpha", "broken", "Zulu"], "the manager alphabetises drafts and corrupt files")
+	await _grid(menu, course_path, alpha_path)
 	menu._select("user://courses/broken.json")
 	check(menu._actions.size() == 5 and menu._actions.all(func(b): return b.disabled == (b.text != "Delete")), "corrupt files offer Delete only")
 	check(menu._status.text != "", "corrupt files show their read error")
@@ -102,7 +103,7 @@ func _ready() -> void:
 	await frames()
 	var play: IconButton = menu.find_children("*", "IconButton", true, false).filter(func(b): return b.get_meta("test_course", "") == playable_path)[0]
 	var row: Button = menu._rows.filter(func(b): return b.get_meta("creation", "") == playable_path)[0]
-	check(play.get_global_rect().position.x >= row.get_global_rect().end.x and play.get_global_rect().end.x <= menu.size.x and play.focus_mode == Control.FOCUS_ALL, "test-drive buttons sit to the right and remain accessible in narrow landscape")
+	check(row.get_global_rect().encloses(play.get_global_rect()) and play.get_global_rect().end.x <= menu.size.x and play.focus_mode == Control.FOCUS_ALL, "test-drive buttons sit on their course's card and remain accessible in narrow landscape")
 	play.grab_focus()
 	play.pressed.emit()
 	await frames(8)
@@ -193,7 +194,7 @@ func _ready() -> void:
 	await frames()
 	check(menu._list_scroll.get_v_scroll_bar().max_value > menu._list_scroll.size.y and menu._actions.all(func(b): return b.get_global_rect().end.y <= menu.size.y), "a long library scrolls while its actions stay on screen")
 	var back: Button = menu.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back")[0]
-	check(menu._list_scroll.size.y >= menu._list.get_child(0).size.y and back.get_global_rect().position.y >= 0.0 and back.get_global_rect().end.y <= menu.size.y and menu._tabs.all(func(b): return b.get_global_rect().position.y >= 0.0 and b.get_global_rect().end.y <= menu.size.y), "narrow landscape keeps Back, tabs and a complete item row visible")
+	check(menu._list_scroll.size.y >= menu._rows[0].size.y and back.get_global_rect().position.y >= 0.0 and back.get_global_rect().end.y <= menu.size.y and menu._tabs.all(func(b): return b.get_global_rect().position.y >= 0.0 and b.get_global_rect().end.y <= menu.size.y), "narrow landscape keeps Back, tabs and a complete item row visible")
 	menu._select(copied_path)
 	menu._open_duplicate()
 	check(menu._rename_name.text == "My copy copy", "a copy can also be duplicated")
@@ -335,6 +336,7 @@ func _ready() -> void:
 	cup_builder.go_back()
 	await frames()
 	check(screen() is CreationsMenu and screen().kind == Sharing.CUP, "Back returns from the cup builder to its tab")
+	await _cup_pictures(cup_path)
 	screen()._edit()
 	await frames()
 	cup_builder = screen()
@@ -390,4 +392,60 @@ func _split_course() -> void:
 	check(shared.get("kind") == Sharing.COURSE and shared.data.pieces[1] == split.pieces[1], "and goes back out through Share the same")
 	if not shares.is_empty():
 		shares[0].hide()
+	await frames()
+
+
+## The saved courses are picture cards in a grid, picked by tapping, and a
+## pad moves across and down it.
+func _grid(menu: CreationsMenu, zulu: String, alpha: String) -> void:
+	get_window().size = Vector2i(1280, 720)
+	await frames(8)
+	var cards: Array = menu._rows
+	check(cards.size() == 3 and cards.all(func(c): return c is MenuCard) and menu._list_scroll.find_children("*", "GridContainer", true, false)[0].columns >= 3, "saved courses are picture cards in a grid")
+	var zulu_card: MenuCard = menu._list_scroll.card_for(zulu)
+	check(zulu_card.find_children("*", "CourseOutlineView", true, false).size() == 1, "a course card shows its outline")
+	zulu_card.grab_focus()
+	zulu_card.pressed.emit()
+	check(menu.selected == zulu and zulu_card.get_theme_stylebox("normal") == PictureGrid._box("normal", true)
+		and menu._list_scroll.card_for(alpha).get_theme_stylebox("normal") == PictureGrid._box("normal", false), "tapping a card picks it and lights it up")
+	check(menu._actions[0].disabled == false, "the actions act on the picked card")
+	var first: MenuCard = cards[0]
+	var right := first.find_valid_focus_neighbor(SIDE_RIGHT)
+	if right is IconButton and first.get_global_rect().encloses(right.get_global_rect()):
+		right = right.find_valid_focus_neighbor(SIDE_RIGHT)
+	check(right == cards[1], "right goes along the row, by way of a course's test drive button")
+	check(first.find_valid_focus_neighbor(SIDE_BOTTOM) in menu._actions, "down from the last row goes to the actions")
+	check(first.find_valid_focus_neighbor(SIDE_TOP) in menu._tabs, "up from the first row goes to the tabs")
+	get_window().size = Vector2i(960, 540)
+	await frames()
+
+
+## A cup's card shows its first four courses' outlines.
+func _cup_pictures(cup_path: String) -> void:
+	var kept := FileAccess.get_file_as_string(cup_path)
+	var cup := CupDesign.load_file(cup_path)
+	for key in ["peach_pit", "lemon_lake", "peach_pit", "lemon_lake", "peach_pit"]:
+		cup.add(Tracks.path_of(key))
+	var own := CourseDesign.load_file(Tracks.path_of("peach_pit"))
+	own.name = "Own in cup"
+	cup.races[1] = {"from": "user://courses/gone.json", "course": own.to_dict()}
+	var other := CupDesign.new()
+	other.name = "One race cup"
+	other.add(Tracks.path_of("lemon_lake"))
+	var other_path := other.save()
+	cup.save(cup_path)
+	var menu: CreationsMenu = screen()
+	menu.refresh()
+	await frames(20)
+	var picture: Array = menu._list_scroll.card_for(cup_path).find_children("*", "CupPicture", true, false)
+	var views: Array = picture[0].get_children() if not picture.is_empty() else []
+	check(views.size() == 4 and picture[0].columns == 2 and views.all(func(v): return v is CourseOutlineView), "a cup card shows a 2x2 of its first four courses")
+	check(views.size() == 4 and views[0].path == Tracks.path_of("peach_pit") and views[1].path == "" and views[1]._text != "", "the game's courses come from their files and yours from the cup")
+	await frames(10)
+	check(views.size() == 4 and not views[1]._outline.is_empty() and views[1]._outline.name == "Own in cup", "a course kept in the cup gets its outline")
+	var single: Array = menu._list_scroll.card_for(other_path).find_children("*", "CupPicture", true, false)
+	check(single.size() == 1 and single[0].get_child_count() == 1 and single[0].columns == 1, "a cup of one course shows just that one")
+	DirAccess.remove_absolute(other_path)
+	put(cup_path, kept)
+	menu.refresh()
 	await frames()
