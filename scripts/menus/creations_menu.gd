@@ -7,6 +7,8 @@ const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
 const TITLES := ["Cups", "Courses", "Karts", "Drivers"]
 const CARD_WIDTH := 200.0
 const PICTURE_HEIGHT := 110.0
+## How far the Test drive button sits in from the picture's right side.
+const PLAY_INSET := 12.0
 
 var kind := Sharing.COURSE
 var selected := ""
@@ -117,11 +119,11 @@ func refresh() -> void:
 			play.set_meta("test_course", entry.path)
 			var picture := PictureGrid.picture_of(_rows[i])
 			picture.add_child(play)
-			# In the picture's bottom right corner.
+			# In the picture's bottom right corner, in from the card's slanted edge.
 			play.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-			play.offset_left = -IconButton.SIZE
+			play.offset_left = -IconButton.SIZE - PLAY_INSET
 			play.offset_top = -IconButton.SIZE
-			play.offset_right = 0.0
+			play.offset_right = -PLAY_INSET
 			play.offset_bottom = 0.0
 			ScrollButton.let_scroll(play, _test_drive.bind(entry.path))
 	_list_scroll.show_pictures.call_deferred()

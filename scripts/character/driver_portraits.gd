@@ -3,7 +3,8 @@ extends Node
 
 ## Takes a picture of a whole driver, head to feet, standing and turned a
 ## little to one side, for the driver picker. Pictures are taken a few at a
-## time in small views off the screen and kept while the game runs.
+## time in small views off the screen. They're kept while the game runs, and
+## saved too, so after the first time they load straight away.
 ##
 ## They're kept under the driver's look, so a driver changed on the driver
 ## screen gets a new picture and going back to an old look finds it taken.
@@ -16,8 +17,15 @@ const FILL := 0.92
 ## In front of them (they face -Z), a little to their right and above.
 const FROM := Vector3(-0.5, 0.25, -1.0)
 const AT_ONCE := 4
+const SAVED := "user://pictures/drivers"
+## Goes up when the pictures are taken differently, so the saved ones go.
+const LOOK := 1
+## How many are saved, about 30 KB each, and kept in memory, 300 KB each.
+const KEEP_SAVED := 300
+const KEEP_HERE := 120
 
 static var _pictures := {}
+static var _saved: SavedFiles
 
 var _views: Array[PictureStudio] = []
 var _queue: Array = []
@@ -31,16 +39,54 @@ static func key_of(design: CharacterDesign) -> String:
 	return JSON.stringify(look, "", true).md5_text()
 
 
-## The picture of this driver, or null if it hasn't been taken yet.
+## The picture of this driver, from memory or from the saved ones, or null
+## if it hasn't been taken yet.
 static func picture(design: CharacterDesign) -> Texture2D:
-	return _pictures.get(key_of(design))
+	return picture_of(key_of(design))
+
+
+## Whether there's a picture of this driver, without loading it.
+static func has_picture(design: CharacterDesign) -> bool:
+	var key := key_of(design)
+	return _pictures.has(key) or saved().has(key)
+
+
+static func picture_of(key: String) -> Texture2D:
+	if _pictures.has(key):
+		return _pictures[key]
+	if DisplayServer.get_name() == "headless":
+		return null
+	var image := saved().load_image(key, SIZE)
+	if image == null:
+		return null
+	_keep(key, ImageTexture.create_from_image(image))
+	return _pictures[key]
+
+
+static func saved() -> SavedFiles:
+	if _saved == null:
+		_saved = SavedFiles.at(SAVED, LOOK, KEEP_SAVED, ".pic")
+	return _saved
+
+
+static func _keep(key: String, texture: Texture2D) -> void:
+	_pictures.erase(key)
+	_pictures[key] = texture
+	while _pictures.size() > KEEP_HERE:
+		_pictures.erase(_pictures.keys()[0])
 
 
 ## Takes this driver's picture, if there isn't one already, and says when
 ## it's ready through ready_for, under key_of(design).
 func take(design: CharacterDesign) -> void:
 	var key := key_of(design)
-	if _headless or _pictures.has(key) or _queue.any(func(job): return job[0] == key):
+	if _headless:
+		return
+	var ready := picture_of(key)
+	if ready != null:
+		ready_for.emit.call_deferred(key, ready)
+		return
+	if _queue.any(func(job): return job[0] == key):
 		return
 	if _views.any(func(studio): return studio.key == key):
 		return
@@ -68,8 +114,10 @@ func _process(_delta: float) -> void:
 	for studio in _views:
 		var done := studio.taken()
 		if done != null:
-			_pictures[studio.key] = ImageTexture.create_from_image(done)
-			ready_for.emit(studio.key, _pictures[studio.key])
+			var texture := ImageTexture.create_from_image(done)
+			_keep(studio.key, texture)
+			saved().save_image(studio.key, done)
+			ready_for.emit(studio.key, texture)
 			studio.key = ""
 		if studio.key == "" and not _queue.is_empty():
 			var job: Array = _queue.pop_front()

@@ -6,8 +6,10 @@ extends Control
 ## crosses over what's under it. There's a tick for the start line and a ring
 ## where there's a loop or a corkscrew.
 ##
-## An outline that has to be worked out is left for a later frame, and only
-## one is worked out each frame, so a screen full of them never stalls.
+## An outline that has to be worked out is left for a later frame once a frame
+## has spent WORK_BUDGET on them, so a screen full of them never stalls. Saved
+## ones take a moment each, so many come in one frame, and one built from
+## scratch takes its own frame.
 ##
 ## Antialiased lines are slow, and a screen of cards has dozens, so each
 ## outline is drawn once into a picture at the screen's pixel size and kept.
@@ -19,6 +21,8 @@ extends Control
 
 const EDGE := Color(0.0, 0.0, 0.0, 0.5)
 const ROAD := Color(1.0, 1.0, 1.0, 0.9)
+## Microseconds a frame can spend working out outlines, past the first.
+const WORK_BUDGET := 4000
 ## How much higher one stretch of road has to be to be drawn on top.
 const LEVEL := 2.0
 ## Most pixels of pictures kept, about 32 MB. The least used go first, but
@@ -58,6 +62,7 @@ var _course_key := ""
 ## The key of the picture this view's drawing, which keeps it from being let go.
 var _held := ""
 static var _worked_out_on := -1
+static var _worked_for := 0
 ## Pictures of outlines by _picture_key(), least recently used first, with how
 ## many pixels they hold all together and the ones too big for a sheet.
 static var _pictures := {}
@@ -95,8 +100,8 @@ func _ready() -> void:
 	# change without the control changing size.
 	get_viewport().size_changed.connect(_changed)
 	texture_filter = TEXTURE_FILTER_NEAREST
-	if _has_course() and _outline_ready():
-		_set_outline()
+	if _has_course() and (_outline_ready() or _may_work_out()):
+		_work_out()
 	set_process(true)
 
 
@@ -123,6 +128,23 @@ func _outline_ready() -> bool:
 	return CourseOutline.is_kept(_text_key) if _text != "" else CourseOutline.is_ready(path)
 
 
+## Whether this frame has time left to work out an outline.
+static func _may_work_out() -> bool:
+	return _worked_out_on != Engine.get_process_frames() or _worked_for < WORK_BUDGET
+
+
+## Works out the outline, counting the time against this frame's.
+func _work_out() -> void:
+	var frame := Engine.get_process_frames()
+	if _worked_out_on != frame:
+		_worked_out_on = frame
+		_worked_for = 0
+	var from := Time.get_ticks_usec()
+	_set_outline()
+	_worked_for += Time.get_ticks_usec() - from
+	queue_redraw()
+
+
 func _set_outline() -> void:
 	if _text != "":
 		_outline = CourseOutline.of_text(_text, _text_key)
@@ -137,14 +159,9 @@ func _process(_delta: float) -> void:
 		set_process(false)
 		return
 	if _outline.is_empty():
-		var frame := Engine.get_process_frames()
-		if not _outline_ready():
-			if _worked_out_on == frame:
-				return
-			_worked_out_on = frame
-		_set_outline()
-		queue_redraw()
-		return
+		if not _outline_ready() and not _may_work_out():
+			return
+		_work_out()
 	# The headless tests have no GPU to draw pictures with.
 	if DisplayServer.get_name() == "headless":
 		set_process(false)

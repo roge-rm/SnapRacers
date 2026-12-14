@@ -13,8 +13,16 @@ const SINGULAR := {"cup": "cup", "course": "course", "kart": "kart", "driver": "
 
 const CARD_WIDTH := 200.0
 const PICTURE_HEIGHT := 110.0
-## Files fetched at once for the cards in view.
+## Files fetched at once for the cards in view, and in the background for
+## the rest of the posts' things.
 const MOST_FETCHES := 3
+## Fetched things are saved as read, so the pictures come straight away next
+## time.
+const SAVED := "user://pictures/gallery"
+const LOOK := 1
+const KEEP_SAVED := 300
+## Microseconds a frame can spend reading saved files for new cards.
+const READ_BUDGET := 8000
 
 ## Set by tests; empty means use the --gallery-url argument or GALLERY_URL.
 static var url_override := ""
@@ -56,8 +64,14 @@ var _preview_name: Label
 var _preview_text: Label
 var _download_all: Button
 var _retry: Button
-## Fetched things by file: {kind, data} or {why}.
-var _cache := {}
+## Fetched things by file: {kind, data} or {why}, kept while the game runs
+## for the gallery at _cache_base.
+static var _cache := {}
+static var _cache_base := ""
+static var _saved: SavedFiles
+## The frame saved files were last read for new cards on, and the time spent.
+var _read_on := -1
+var _read_for := 0
 ## Changes whenever the cards are rebuilt, so old Download alls stop.
 var _token := 0
 var _load_id := 0
@@ -84,6 +98,9 @@ static func gallery_url() -> String:
 func _ready() -> void:
 	set_process(false)
 	_base = gallery_url()
+	if _cache_base != _base:
+		_cache.clear()
+		_cache_base = _base
 	var column := MenuStyle.page(self, "Browse online", go_back, 640.0)
 	var page_scroll := column.get_parent().get_parent()
 	column.reparent(page_scroll.get_parent())
@@ -359,6 +376,8 @@ func _show_list() -> void:
 func _watch(card: MenuCard, item: Dictionary) -> void:
 	var watched: Dictionary = _watched.get_or_add(item.file, {"item": item, "cards": []})
 	watched.cards.append(card)
+	if not _cache.has(item.file):
+		_read_saved(item)
 	var found: Dictionary = _cache.get(item.file, {})
 	if found.has("data"):
 		_grid.give(card, found.data)
@@ -370,7 +389,8 @@ func _shown() -> void:
 	set_process(true)
 
 
-## Fetches the files for the cards in view, a few at a time.
+## Fetches the files for the cards in view, a few at a time, and then the
+## rest of the shown posts' things of this kind, so opening a post is quick.
 func _process(_delta: float) -> void:
 	var left := false
 	for file: String in _watched:
@@ -380,12 +400,78 @@ func _process(_delta: float) -> void:
 		if _cache.has(file) or _fetching.has(file) or _newer(str(item.game), GalleryCheck.game_version()):
 			continue
 		left = true
-		if _watched[file].cards.any(_grid.in_view):
+		if not _watched[file].cards.any(_grid.in_view):
+			continue
+		# Saved ones are read a few a frame, and the rest fetched.
+		if not _saved_files().has(_saved_name(item)):
 			_ensure(item)
-	# Nothing in view needs fetching, so wait for a scroll or a new list.
+		elif _read_saved(item):
+			_got(file)
 	_settling -= 1
-	if _settling <= 0 and (not left or _fetching.is_empty()):
+	if _settling > 0:
+		return
+	var ahead := false
+	if not opened:
+		for post in _shown_posts:
+			for item: Dictionary in post.items:
+				if _fetching.size() >= MOST_FETCHES:
+					return
+				if item.kind != kind or _cache.has(item.file) or _fetching.has(item.file) or _newer(str(item.game), GalleryCheck.game_version()):
+					continue
+				if not _read_saved(item):
+					_ensure(item)
+				ahead = true
+	# Nothing's left to fetch, so wait for a scroll or a new list.
+	if not ahead and (not left or _fetching.is_empty()):
 		set_process(false)
+
+
+static func _saved_files() -> SavedFiles:
+	if _saved == null:
+		_saved = SavedFiles.at(SAVED, LOOK, KEEP_SAVED, ".json")
+	return _saved
+
+
+## What a thing's file is saved under: the gallery, the file and its size.
+func _saved_name(item: Dictionary) -> String:
+	return ("%s %s %s" % [_base, item.file, str(item.get("size", ""))]).md5_text()
+
+
+## Reads a thing's saved file into the cache, if there's one and this frame
+## has time. Gives back whether it did.
+func _read_saved(item: Dictionary, budget := true) -> bool:
+	var frame := Engine.get_process_frames()
+	if _read_on != frame:
+		_read_on = frame
+		_read_for = 0
+	if (budget and _read_for > READ_BUDGET) or not _saved_files().has(_saved_name(item)):
+		return false
+	var from := Time.get_ticks_usec()
+	var found = JSON.parse_string(_saved_files().load_text(_saved_name(item)))
+	_read_for += Time.get_ticks_usec() - from
+	if not found is Dictionary or found.get("kind") != item.kind or not found.get("data") is Dictionary:
+		return false
+	_cache[item.file] = found
+	_ahead(item, found)
+	return true
+
+
+## A thing's file, read lightly, as the gallery's files have been checked.
+## Adding one checks it in full.
+static func _read_file(item: Dictionary, text: String) -> Dictionary:
+	var found := Sharing.read(text, true)
+	if not found.has("why") and found.kind != item.kind:
+		found = {"why": "That isn't the right kind."}
+	return found
+
+
+## Makes the picture of a thing that has no card in view in the background.
+func _ahead(item: Dictionary, found: Dictionary) -> void:
+	if not found.has("data"):
+		return
+	if _watched.has(item.file) and _watched[item.file].cards.any(_grid.in_view):
+		return
+	CreationPictures.later_data(found.kind, found.data)
 
 
 ## Makes the pictures and Download states for a file that's just come in.
@@ -524,6 +610,9 @@ func _ensure(item: Dictionary, again := false) -> Dictionary:
 		await fetched
 	if _cache.has(item.file) and not (again and _cache[item.file].has("again")):
 		return _cache[item.file]
+	if not _cache.has(item.file) and _read_saved(item, false):
+		_got(item.file)
+		return _cache[item.file]
 	_fetching[item.file] = true
 	var got := await _fetch(_base + str(item.file), Sharing.MOST_BYTES)
 	var body: PackedByteArray = got[1]
@@ -535,10 +624,17 @@ func _ensure(item: Dictionary, again := false) -> Dictionary:
 	elif body.size() > Sharing.MOST_BYTES:
 		found = {"why": "That file is too large."}
 	else:
-		found = Sharing.read(body.get_string_from_utf8())
-		if not found.has("why") and found.kind != item.kind:
-			found = {"why": "That isn't the right kind."}
+		var text := body.get_string_from_utf8()
+		found = _read_file(item, text)
+		# Saved as read, so it needn't be read again. It's put through JSON
+		# now so it's the same as when it's loaded, and so are the pictures'
+		# keys.
+		if not found.has("why"):
+			var saved := JSON.stringify(found)
+			found = JSON.parse_string(saved)
+			_saved_files().save_text(_saved_name(item), saved)
 	_cache[item.file] = found
+	_ahead(item, found)
 	_fetching.erase(item.file)
 	fetched.emit(item.file)
 	_got(item.file)

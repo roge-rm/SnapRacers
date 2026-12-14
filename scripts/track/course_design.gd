@@ -188,6 +188,8 @@ func save(path := "") -> String:
 	if file == null:
 		return ""
 	file.store_string(JSON.stringify(to_dict(), "\t"))
+	file.close()
+	CreationPictures.later(Sharing.COURSE, to)
 	return to
 
 

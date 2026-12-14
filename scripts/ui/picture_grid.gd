@@ -2,8 +2,9 @@ class_name PictureGrid
 extends ScrollContainer
 
 ## Picture cards for saved and stock designs in a scrolling grid, in sections
-## with headings. A card's picture is only made once it has scrolled into
-## view, one a frame.
+## with headings. Pictures already made, in memory or saved, go on the cards
+## as they're built. The rest are only made once their card has scrolled into
+## view, as many a frame as fit in FRAME_BUDGET.
 ##
 ## Each entry is { kind, name } with a "path" to the design's file or its
 ## "data", and can have "notes", smaller lines under the name. An entry with
@@ -18,6 +19,10 @@ const CAPTION_SIZE := 18
 const GAP := 8
 ## Room for the scroll bar.
 const BAR := 16.0
+## Microseconds spent putting pictures on new cards as they're built, and
+## starting pictures each frame after that, past the first.
+const BUILD_BUDGET := 12000
+const FRAME_BUDGET := 6000
 
 ## Narrowest a card can be before a column's dropped, and the most columns.
 var card_width := 140.0
@@ -31,6 +36,11 @@ var _sections: VBoxContainer
 ## Pictures not made yet, as {picture: entry}.
 var _pending := {}
 var _waiting := {}
+## Designs already read for pictures still to make, by picture.
+var _designs := {}
+## The frame pictures were last put on as cards were built, and the time spent.
+var _built_on := -1
+var _built_for := 0
 ## The entry each card was made from.
 var _entries := {}
 var _portraits: DriverPortraits
@@ -58,6 +68,7 @@ func _ready() -> void:
 func clear() -> void:
 	_pending.clear()
 	_waiting.clear()
+	_designs.clear()
 	_entries.clear()
 	cards.clear()
 	for child in _sections.get_children():
@@ -82,6 +93,10 @@ func add_section(title: String, entries: Array) -> Array[MenuCard]:
 	grid.add_theme_constant_override("v_separation", GAP)
 	var font := get_theme_font("font", "CardTitleLabel")
 	var line_height := font.get_height(CAPTION_SIZE) if font != null else CAPTION_SIZE * 1.3
+	# About a screenful of cards get their pictures as they're built; the rest
+	# wait until they're scrolled into view.
+	var high := get_viewport_rect().size.y if is_inside_tree() else 720.0
+	var screenful := most_columns * ceili(high / picture_height)
 	for entry: Dictionary in entries:
 		var card := MenuCard.new()
 		var picture := card.picture(null, picture_height)
@@ -104,7 +119,8 @@ func add_section(title: String, entries: Array) -> Array[MenuCard]:
 		added.append(card)
 		_entries[card] = entry
 		if entry.get("readable", true) and (str(entry.get("path", "")) != "" or entry.get("data") is Dictionary):
-			_pending[picture] = entry
+			if cards.size() > screenful or not _try_instant(entry, picture):
+				_pending[picture] = entry
 	if grid.get_child_count() == 0:
 		grid.free()
 		return added
@@ -130,8 +146,9 @@ func give(card: MenuCard, data: Dictionary) -> void:
 	card.set_meta("given", true)
 	var entry: Dictionary = _entries[card].duplicate()
 	entry.data = data
-	_pending[picture_of(card)] = entry
-	show_pictures()
+	if (card.size.x > 0.0 and not in_view(card)) or not _try_instant(entry, picture_of(card)):
+		_pending[picture_of(card)] = entry
+		show_pictures()
 
 
 ## True when some of the card is scrolled into view.
@@ -186,57 +203,115 @@ func show_pictures() -> void:
 
 
 func _process(_delta: float) -> void:
-	# One new picture per frame, only when its card has scrolled into view.
+	# Starts pictures for the cards in view, as many as fit in the budget.
 	var shown := get_global_rect()
+	var from := Time.get_ticks_usec()
 	for picture: TextureRect in _pending.keys():
 		if not is_instance_valid(picture):
 			_pending.erase(picture)
+			_designs.erase(picture)
 			continue
 		if picture.size.x > 0.0 and shown.intersects(picture.get_global_rect()):
+			if Time.get_ticks_usec() - from > FRAME_BUDGET:
+				return
 			var entry: Dictionary = _pending[picture]
 			_pending.erase(picture)
 			_show_picture(entry, picture)
-			return
 	set_process(false)
+
+
+## _instant() while this frame has time for it.
+func _try_instant(entry: Dictionary, picture: TextureRect) -> bool:
+	var frame := Engine.get_process_frames()
+	if _built_on != frame:
+		_built_on = frame
+		_built_for = 0
+	if _built_for > BUILD_BUDGET:
+		return false
+	var from := Time.get_ticks_usec()
+	var done := _instant(entry, picture)
+	_built_for += Time.get_ticks_usec() - from
+	return done
+
+
+## Puts the picture on now if it's quick: an outline, or a picture that's in
+## memory or saved. Gives back false when it has to be made.
+func _instant(entry: Dictionary, picture: TextureRect) -> bool:
+	match str(entry.get("kind", "")):
+		Sharing.COURSE, Sharing.CUP:
+			_show_picture(entry, picture)
+			return true
+		Sharing.DRIVER:
+			var driver: CharacterDesign = _design(entry, picture)
+			picture.texture = DriverPortraits.picture(driver)
+		Sharing.KART:
+			var design: KartDesign = _design(entry, picture)
+			var driver := CharacterDesign.for_key(Game.driver_choice())
+			picture.texture = _kart_pictures().ready_now(kart_key(entry, driver), design, driver)
+	if picture.texture != null:
+		_designs.erase(picture)
+		return true
+	return false
+
+
+## The design an entry's picture shows, read once.
+func _design(entry: Dictionary, picture: TextureRect) -> Variant:
+	if _designs.has(picture):
+		return _designs[picture]
+	var path := str(entry.get("path", ""))
+	# A file's read the same way the editors read it, so data's only for
+	# entries without one.
+	var data = entry.get("data") if path == "" else null
+	var design: Variant = null
+	match str(entry.get("kind", "")):
+		Sharing.CUP:
+			design = CupDesign.from_dict(data) if data is Dictionary else CupDesign.load_file(path)
+		Sharing.DRIVER:
+			design = CharacterDesign.from_dict(data) if data is Dictionary else CharacterDesign.load_file(path)
+		Sharing.KART:
+			design = KartDesign.from_dict(data) if data is Dictionary else KartDesign.load_file(path)
+	_designs[picture] = design
+	return design
+
+
+static func kart_key(entry: Dictionary, driver: CharacterDesign) -> String:
+	return CreationPictures.kart_key(str(entry.get("path", "")), entry.get("data"), driver)
+
+
+func _kart_pictures() -> KartThumbnails:
+	if _karts == null:
+		_karts = Game.kart_pictures()
+		_karts.ready_for.connect(_picture_ready)
+	return _karts
 
 
 func _show_picture(entry: Dictionary, picture: TextureRect) -> void:
 	var path := str(entry.get("path", ""))
-	# A file's read the same way the editors read it, so data's only for
-	# entries without one.
 	var data = entry.get("data") if path == "" else null
 	var view: Control
 	match str(entry.get("kind", "")):
 		Sharing.COURSE:
 			view = CourseOutlineView.of_data(data) if data is Dictionary else CourseOutlineView.new(path)
 		Sharing.CUP:
-			var cup := CupDesign.from_dict(data) if data is Dictionary else CupDesign.load_file(path)
-			view = CupPicture.new(cup)
+			view = CupPicture.new(_design(entry, picture))
 		Sharing.DRIVER:
 			if _portraits == null:
 				_portraits = DriverPortraits.new()
 				_portraits.ready_for.connect(_picture_ready)
 				add_child(_portraits)
-			var driver := CharacterDesign.from_dict(data) if data is Dictionary else CharacterDesign.load_file(path)
+			var driver: CharacterDesign = _design(entry, picture)
 			picture.texture = DriverPortraits.picture(driver)
 			if picture.texture == null:
 				_waiting.get_or_add(DriverPortraits.key_of(driver), []).append(picture)
 				_portraits.take(driver)
 		Sharing.KART:
-			if _karts == null:
-				_karts = Game.kart_pictures()
-				_karts.ready_for.connect(_picture_ready)
-			var design := KartDesign.from_dict(data) if data is Dictionary else KartDesign.load_file(path)
+			var design: KartDesign = _design(entry, picture)
 			var driver := CharacterDesign.for_key(Game.driver_choice())
-			var which := path.get_file().get_basename()
-			if data is Dictionary:
-				which = "data " + JSON.stringify(data).md5_text()
-			elif path.begins_with(KartDesign.SAVE_DIR):
-				which = KartDesign.key_for(path)
-			var key := which + "@" + DriverPortraits.key_of(driver)
-			picture.texture = _karts.take(key, design, driver)
+			var key := kart_key(entry, driver)
+			picture.texture = _kart_pictures().take(key, design, driver)
 			if picture.texture == null:
 				_waiting.get_or_add(key, []).append(picture)
+	_designs.erase(picture)
 	if view != null:
 		view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		# Under anything already put over the picture.

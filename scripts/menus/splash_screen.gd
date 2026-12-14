@@ -278,8 +278,10 @@ func _process(delta: float) -> void:
 		print("Warm-up took %d ms, with %d ms of course layouts" % [Time.get_ticks_msec() - _began, _outlines_took])
 		Sounds.hushed = false
 		Game.show_menu()
-		# The kart picker's pictures are taken in the background from here.
+		# The kart picker's pictures and your creations' are made in the
+		# background from here.
 		KartPicker.warm_pictures()
+		CreationPictures.later_all()
 
 
 ## Whether the cup screen's still drawing its pictures, for up to

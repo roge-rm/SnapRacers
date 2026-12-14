@@ -28,7 +28,11 @@ const MOST_GROUND_POINTS := GroundMap.MOST_POINTS
 const PIECE_TYPES := ["straight", "half_straight", "quarter_straight", "adjustable_straight", "adjustable_offset", "connector", "curve", "arc", "slant", "crest", "ramp", "jump", "loop", "corkscrew", "crossing", "split", "adjustable_split", "split_bend", "rough_split", "jump_split"]
 const LIMITS := {"length": 12.0, "size": 4.0, "rise": 8.0, "across": 6.0, "height": 10.0, "bank": 90.0}
 
+## The game's courses, as _course_key() -> path.
 static var _game_courses := {}
+const GAME_COURSES := "user://pictures/game_courses.json"
+## Saved files' designs without their names, as path -> [stamp, design].
+static var _signatures := {}
 
 
 ## Explicitly tags a design for sharing. Export helpers also recognise raw
@@ -103,7 +107,10 @@ static func kind_of(data: Dictionary) -> String:
 
 ## Returns {kind, data}, or {why}. Raw library JSON and old course/cup codes
 ## remain valid; unknown envelope kinds and versions never fall back to raw.
-static func read(text: String) -> Dictionary:
+## `light` leaves out building each course to check it, which can take a
+## second for a cup, and finding which of a cup's courses are the game's, for
+## files already checked, like the gallery's. Adding one checks it in full.
+static func read(text: String, light := false) -> Dictionary:
 	if text.to_utf8_buffer().size() > MOST_BYTES:
 		return {"why": "That file or code is too large."}
 	var data = null
@@ -129,11 +136,11 @@ static func read(text: String) -> Dictionary:
 			return {"why": "That sharing format or version isn't supported."}
 		if not data.get("kind") in KINDS or not data.get("data") is Dictionary:
 			return {"why": "That sharing kind isn't supported."}
-		return _validate(data.kind, data.data)
+		return _validate(data.kind, data.data, false, light)
 	var kind := kind_of(data)
 	if kind == "":
 		return {"why": "That isn't a SnapRacers course, cup, racer or kart."}
-	return _validate(kind, data)
+	return _validate(kind, data, false, light)
 
 
 ## Checks saved editor data without sharing size limits or race readiness.
@@ -146,12 +153,12 @@ static func validate_course(data: Dictionary) -> Dictionary:
 	return _validate(COURSE, data)
 
 
-static func _validate(kind: String, data: Dictionary, saved := false) -> Dictionary:
+static func _validate(kind: String, data: Dictionary, saved := false, light := false) -> Dictionary:
 	if not data.get("name", "") is String or not data.get("made_by", "") is String or (not saved and (not _text(data.get("name", ""), MOST_NAME) or not _text(data.get("made_by", ""), MOST_NAME))):
 		return {"why": "That design has an invalid name or author."}
 	match kind:
 		COURSE:
-			return _read_course(data, saved)
+			return _read_course(data, saved, light)
 		CUP:
 			if not data.get("races") is Array or data.races.size() < (0 if saved else CupDesign.FEWEST) or data.races.size() > CupDesign.MOST:
 				return {"why": "A cup needs 2 to 8 races."}
@@ -163,11 +170,11 @@ static func _validate(kind: String, data: Dictionary, saved := false) -> Diction
 			for race in data.races:
 				if not race is Dictionary or not race.get("course") is Dictionary or not _text(race.get("from", ""), 4096):
 					return {"why": "That cup has an invalid race."}
-				var found := _validate(COURSE, race.course, saved)
+				var found := _validate(COURSE, race.course, saved, light)
 				if found.has("why"):
 					return found
-				var stock := game_path_of(found.data)
-				if not saved and stock == "" and not CourseDesign.from_dict(found.data).problems().is_empty():
+				var stock := game_path_of(found.data) if not light else ""
+				if not saved and not light and stock == "" and not CourseDesign.from_dict(found.data).problems().is_empty():
 					return {"why": "%s isn't finished." % found.data.get("name", "A course")}
 				cup.races.append({"from": stock, "course": found.data})
 			return {"kind": CUP, "data": cup}
@@ -229,7 +236,7 @@ static func _kart_work_bounded(design: KartDesign) -> bool:
 	return true
 
 
-static func _read_course(data: Dictionary, saved := false) -> Dictionary:
+static func _read_course(data: Dictionary, saved := false, light := false) -> Dictionary:
 	if not data.get("pieces") is Array or (not saved and data.pieces.is_empty()) or (not saved and data.pieces.size() > MOST_PIECES):
 		return {"why": "That course needs 1 to %d road pieces." % MOST_PIECES}
 	for key in ["theme", "weather", "time", "road_colour"]:
@@ -271,7 +278,7 @@ static func _read_course(data: Dictionary, saved := false) -> Dictionary:
 	if not canonical.get("start", []).is_empty():
 		canonical.start[3] = roundf(float(canonical.start[3]) * 6.0) / 6.0
 	var course := CourseDesign.from_dict(canonical)
-	if not buildable(course, saved):
+	if not light and not buildable(course, saved):
 		return {"why": "That course has pieces the game can't build."}
 	return {"kind": COURSE, "data": course.to_dict()}
 
@@ -485,19 +492,42 @@ static func _base64_after(text: String, from: int) -> String:
 ## Exact normalised stock identity. A cup's inline snapshot is authoritative.
 static func game_path_of(course: Dictionary) -> String:
 	if _game_courses.is_empty():
-		for id in Tracks.all():
-			var path := Tracks.path_of(id)
-			var theirs = JSON.parse_string(FileAccess.get_file_as_string(path))
-			if theirs is Dictionary:
-				_game_courses[path] = CourseDesign.from_dict(theirs).to_dict()
+		_game_courses = _game_course_keys()
 	var checked := _read_course(course, true)
 	if checked.has("why"):
 		return ""
-	var mine: Dictionary = checked.data
-	for path in _game_courses:
-		if _game_courses[path] == mine:
-			return path
-	return ""
+	return _game_courses.get(_course_key(checked.data), "")
+
+
+## What a normalised course is looked up under.
+static func _course_key(course: Dictionary) -> String:
+	return JSON.stringify(course, "", true).md5_text()
+
+
+## The game's courses as _course_key() -> path. Reading them all takes a
+## while, so they're saved, and read again when the game or its files change.
+static func _game_course_keys() -> Dictionary:
+	var paths: Array[String] = []
+	var stamp := str(ProjectSettings.get_setting("application/config/version", ""))
+	for id in Tracks.all():
+		var path := Tracks.path_of(id)
+		paths.append(path)
+		# Exported games have no file times, so their version does.
+		stamp += " %s %d" % [id, FileAccess.get_modified_time(path)]
+	stamp = stamp.md5_text()
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(GAME_COURSES)) if FileAccess.file_exists(GAME_COURSES) else null
+	if saved is Dictionary and saved.get("stamp") == stamp and saved.get("keys") is Dictionary:
+		return saved.keys
+	var keys := {}
+	for path in paths:
+		var theirs = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if theirs is Dictionary:
+			keys[_course_key(CourseDesign.from_dict(theirs).to_dict())] = path
+	DirAccess.make_dir_recursive_absolute(GAME_COURSES.get_base_dir())
+	var file := FileAccess.open(GAME_COURSES, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"stamp": stamp, "keys": keys}))
+	return keys
 
 
 static func cup_from_online(cup: Dictionary) -> Dictionary:
@@ -545,13 +575,36 @@ static func _unnamed(kind: String, data: Dictionary) -> Dictionary:
 
 
 static func yours_already(kind: String, data: Dictionary) -> String:
-	var wanted := _unnamed(kind, data)
+	var wanted := _as_json(_unnamed(kind, data))
 	for path in saved_paths(kind):
-		var text := FileAccess.get_file_as_string(path)
-		var mine := read(text)
-		if mine.get("kind") == kind and _unnamed(kind, mine.data) == wanted:
+		if _signature(kind, path) == wanted:
 			return path
 	return ""
+
+
+## The design as it comes back from JSON, with every number a float, so
+## designs read different ways compare the same.
+static func _as_json(design: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(design))
+
+
+## Whether _signature() has this file kept as it is now.
+static func knows(kind: String, path: String) -> bool:
+	return _signatures.has(path) and _signatures[path][0] == kind + " " + FileAccess.get_file_as_string(path).md5_text()
+
+
+## A saved file's design without its names (see _unnamed()), or {} if it
+## can't be read. Each one's kept until the file changes, as reading a cup
+## means reading all its courses.
+static func _signature(kind: String, path: String) -> Dictionary:
+	var text := FileAccess.get_file_as_string(path)
+	var stamp := kind + " " + text.md5_text()
+	if _signatures.get(path, [""])[0] == stamp:
+		return _signatures[path][1]
+	var mine := read(text, true)
+	var signature := _as_json(_unnamed(kind, mine.data)) if mine.get("kind") == kind else {}
+	_signatures[path] = [stamp, signature]
+	return signature
 
 
 static func is_the_games(kind: String, data: Dictionary) -> bool:
@@ -637,6 +690,8 @@ static func _write_plan(plan: Array[Dictionary]) -> bool:
 		if error != OK:
 			_rollback(written)
 			return false
+	for item in plan:
+		CreationPictures.later(kind_of(item.data), item.path)
 	return true
 
 

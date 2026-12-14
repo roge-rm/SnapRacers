@@ -71,6 +71,8 @@ func _ready() -> void:
 	put("user://courses/broken.json", "{broken")
 	menu._tab(Sharing.COURSE)
 	check(menu._entries.map(func(e): return e.name) == ["alpha", "broken", "Zulu"], "the manager alphabetises drafts and corrupt files")
+	var outlined := menu._rows.filter(func(c): return PictureGrid.picture_of(c).get_children().any(func(v): return v is CourseOutlineView))
+	check(outlined.size() == 2 and menu._list_scroll._pending.is_empty(), "readable courses get their outlines as the cards are built, with nothing queued")
 	await _grid(menu, course_path, alpha_path)
 	menu._select("user://courses/broken.json")
 	check(menu._actions.size() == 5 and menu._actions.all(func(b): return b.disabled == (b.text != "Delete")), "corrupt files offer Delete only")

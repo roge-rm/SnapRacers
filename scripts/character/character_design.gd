@@ -282,6 +282,8 @@ func save(path := "") -> String:
 		push_error("I couldn't save the driver to %s" % path)
 		return ""
 	file.store_string(JSON.stringify(to_dict(), "\t"))
+	file.close()
+	CreationPictures.later(Sharing.DRIVER, path)
 	return path
 
 

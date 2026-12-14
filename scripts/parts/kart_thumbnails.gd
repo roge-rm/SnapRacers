@@ -100,6 +100,26 @@ func take(key: String, design: KartDesign, driver: CharacterDesign = null) -> Te
 	return null
 
 
+## The picture of this kart under `key` if it's in memory or saved, loading
+## it now, or else null. Doesn't take one.
+func ready_now(key: String, design: KartDesign, driver: CharacterDesign = null) -> Texture2D:
+	if _headless:
+		return null
+	var name := name_of(design, driver)
+	if _names.get(key) == name:
+		return _pictures[key]
+	if not _used.has(name):
+		return null
+	var image := _load(name)
+	if image == null or image.is_empty():
+		_used.erase(name)
+		return null
+	_wanted[key] = name
+	_keep(key, name, ImageTexture.create_from_image(image))
+	set_process(true)
+	return _pictures.get(key)
+
+
 ## Asks for a picture to be taken in the background, when nothing else is
 ## waiting and no finger or mouse is down. `take()` for the same key brings it
 ## forward.

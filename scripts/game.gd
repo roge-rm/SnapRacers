@@ -178,6 +178,10 @@ func start(host: Node, splash := true) -> void:
 	_host = host
 	_start_motion()
 	part_pictures()
+	if not has_node("CreationPictures"):
+		var pictures := CreationPictures.new()
+		pictures.name = "CreationPictures"
+		add_child(pictures)
 	if not splash:
 		settings.set_value("app", "welcomed", true)
 		settings.set_value("race", "weather", "clear")

@@ -6,6 +6,9 @@ extends RefCounted
 
 const COPY_NAME_LENGTH := 32
 
+## What read() found in each file, as path -> [stamp, found].
+static var _read := {}
+
 
 static func entries(kind: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -25,6 +28,8 @@ static func entries(kind: String) -> Array[Dictionary]:
 
 
 ## Returns {kind, path, name, data}, or {why}. Empty drafts are readable.
+## Checking a cup means checking all its courses, so what's found is kept
+## until the file changes.
 static func read(kind: String, path: String) -> Dictionary:
 	var problem := _path_problem(kind, path)
 	if problem != "":
@@ -37,6 +42,20 @@ static func read(kind: String, path: String) -> Dictionary:
 	file.close()
 	if error != OK:
 		return {"why": "I couldn't read that file (%s)." % error_string(error)}
+	var stamp := kind + " " + text.md5_text()
+	if _read.get(path, [""])[0] == stamp:
+		return _read[path][1].duplicate(true)
+	var found := _check(kind, path, text)
+	_read[path] = [stamp, found]
+	return found.duplicate(true)
+
+
+## Whether read() has this file kept as it is now.
+static func is_read(kind: String, path: String) -> bool:
+	return _read.has(path) and _read[path][0] == kind + " " + FileAccess.get_file_as_string(path).md5_text()
+
+
+static func _check(kind: String, path: String, text: String) -> Dictionary:
 	var json := JSON.new()
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return {"why": "That file isn't a saved creation."}
@@ -101,6 +120,7 @@ static func rename(kind: String, path: String, new_name: String) -> Dictionary:
 		if error != OK:
 			var rollback := DirAccess.remove_absolute(target)
 			return {"why": "I couldn't remove the old file (%s).%s" % [error_string(error), " The new copy couldn't be removed either." if rollback != OK else ""]}
+	CreationPictures.later(kind, target)
 	return {"path": target, "name": name}
 
 
@@ -200,6 +220,8 @@ static func save(kind: String, path: String, data: Dictionary, replace_existing 
 	if error != OK:
 		DirAccess.remove_absolute(temp)
 	DirAccess.remove_absolute(scratch)
+	if error == OK:
+		CreationPictures.later(kind, path)
 	return {"path": path} if error == OK else {"why": "I couldn't save that creation (%s)." % error_string(error)}
 
 
