@@ -85,12 +85,12 @@ if [ "$RELEASE" = 1 ]; then
 fi
 
 if [ "$ANDROID" = 1 ]; then
-	rm -f build/snapracers-debug.apk build/snapracers-arm32.apk
+	rm -f build/android/snapracers-debug.apk build/android/snapracers-arm32.apk
 	run tools/build-android.sh
 	run tools/build-android.sh --arm32
 	if [ "$DRY" = 0 ]; then
-		cp build/snapracers-debug.apk "$OUT/SnapRacers-$V.apk"
-		cp build/snapracers-arm32.apk "$OUT/SnapRacers-$V-32bit.apk"
+		cp build/android/snapracers-debug.apk "$OUT/SnapRacers-$V.apk"
+		cp build/android/snapracers-arm32.apk "$OUT/SnapRacers-$V-32bit.apk"
 		# Each APK's version and key. A debug-signed one means ../Keys was missing.
 		TOOLS=$(ls -d "$HOME"/Android/Sdk/build-tools/*/ | sort -V | tail -1)
 		for f in "$OUT/SnapRacers-$V.apk" "$OUT/SnapRacers-$V-32bit.apk"; do

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the debug APK. Everything goes in build/, which Godot and git both
-# leave alone, and this puts the Android build template back there when it's
-# missing.
+# Builds the debug APK. The APKs and the Android build template go in
+# build/android, which Godot and git both leave alone (here it's a link to
+# /mnt/scratch/snapracers), and this puts the template back when it's missing.
 #
 # Phones and the emulator get separate APKs, each with only the engine they
 # need, since the engine is most of the size. They're about 19 MB for phones
@@ -19,20 +19,20 @@ GODOT="tools/godot/Godot_v${VERSION}-stable_linux.x86_64"
 TEMPLATES="tools/godot/editor_data/export_templates/${VERSION}.stable"
 BUILD="$PWD/build"
 PRESET="Android"
-APK="$BUILD/snapracers-debug.apk"
+APK="$BUILD/android/snapracers-debug.apk"
 if [ "${1:-}" = "--install" ]; then
 	PRESET="Android emulator"
-	APK="$BUILD/snapracers-emulator-debug.apk"
+	APK="$BUILD/android/snapracers-emulator-debug.apk"
 elif [ "${1:-}" = "--arm32" ]; then
 	PRESET="Android 32-bit"
-	APK="$BUILD/snapracers-arm32.apk"
+	APK="$BUILD/android/snapracers-arm32.apk"
 fi
 DROP=/srv/downloads/temp/debug/snapracers-debug.apk
 # --beside: the phone build as com.rm.snapracers.debug, named SnapRacers Debug,
 # so it installs beside the release with its own saved data. The presets file
 # is put back when the build ends.
 if [ "${1:-}" = "--beside" ]; then
-	APK="$BUILD/snapracers-beside-debug.apk"
+	APK="$BUILD/android/snapracers-beside-debug.apk"
 	DROP=/srv/downloads/temp/debug/snapracers-beside-debug.apk
 	cp export_presets.cfg "$BUILD/export_presets.cfg.keep"
 	trap 'mv "$BUILD/export_presets.cfg.keep" export_presets.cfg' EXIT
@@ -67,12 +67,12 @@ if [ ! -x "$GODOT" ] || [ ! -f "$TEMPLATES/android_source.zip" ]; then
 	exit 1
 fi
 
-mkdir -p "$BUILD"
+mkdir -p "$BUILD/android"
 touch "$BUILD/.gdignore"
 
 if [ ! -f "$BUILD/android/.build_version" ]; then
 	echo "Unpacking the Android build template into $BUILD/android"
-	rm -rf "$BUILD/android"
+	rm -rf "$BUILD/android/build"
 	mkdir -p "$BUILD/android/build"
 	unzip -q "$TEMPLATES/android_source.zip" -d "$BUILD/android/build"
 	touch "$BUILD/android/build/.gdignore"
