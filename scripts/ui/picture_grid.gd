@@ -6,8 +6,10 @@ extends ScrollContainer
 ## view, one a frame.
 ##
 ## Each entry is { kind, name } with a "path" to the design's file or its
-## "data". An entry with "readable" false gets no picture. A card has the
-## entry's path in its "creation" meta.
+## "data", and can have "notes", smaller lines under the name. An entry with
+## "readable" false gets no picture, and one with neither path nor data stays
+## blank until `give` hands it data. A card has the entry's path, or its "id"
+## when it has no path, in its "creation" meta.
 
 signal tapped(entry: Dictionary)
 
@@ -29,6 +31,8 @@ var _sections: VBoxContainer
 ## Pictures not made yet, as {picture: entry}.
 var _pending := {}
 var _waiting := {}
+## The entry each card was made from.
+var _entries := {}
 var _portraits: DriverPortraits
 var _karts: KartThumbnails
 static var _boxes := {}
@@ -54,6 +58,7 @@ func _ready() -> void:
 func clear() -> void:
 	_pending.clear()
 	_waiting.clear()
+	_entries.clear()
 	cards.clear()
 	for child in _sections.get_children():
 		_sections.remove_child(child)
@@ -87,13 +92,18 @@ func add_section(title: String, entries: Array) -> Array[MenuCard]:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.custom_minimum_size.y = line_height * 2.0 + label.get_theme_constant("line_spacing")
+		for note in entry.get("notes", []):
+			var small := card.line(str(note), false)
+			small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			small.autowrap_mode = TextServer.AUTOWRAP_OFF
 		card.tooltip_text = str(entry.get("name", ""))
-		card.set_meta("creation", str(entry.get("path", "")))
+		card.set_meta("creation", str(entry.get("path", entry.get("id", ""))))
 		card.tapped.connect(func() -> void: tapped.emit(entry))
 		grid.add_child(card)
 		cards.append(card)
 		added.append(card)
-		if entry.get("readable", true):
+		_entries[card] = entry
+		if entry.get("readable", true) and (str(entry.get("path", "")) != "" or entry.get("data") is Dictionary):
 			_pending[picture] = entry
 	if grid.get_child_count() == 0:
 		grid.free()
@@ -111,6 +121,22 @@ func card_for(path: String) -> MenuCard:
 		if card.get_meta("creation", "") == path:
 			return card
 	return null
+
+
+## Gives a blank card the design data to make its picture from, once.
+func give(card: MenuCard, data: Dictionary) -> void:
+	if not _entries.has(card) or card.has_meta("given"):
+		return
+	card.set_meta("given", true)
+	var entry: Dictionary = _entries[card].duplicate()
+	entry.data = data
+	_pending[picture_of(card)] = entry
+	show_pictures()
+
+
+## True when some of the card is scrolled into view.
+func in_view(card: Control) -> bool:
+	return is_instance_valid(card) and card.size.x > 0.0 and get_global_rect().intersects(card.get_global_rect())
 
 
 ## The picture on a card, which things can be put over.

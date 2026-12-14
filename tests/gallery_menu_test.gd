@@ -134,8 +134,23 @@ func ids(menu: GalleryMenu) -> Array:
 
 
 func settle(menu: GalleryMenu) -> void:
-	await until(func(): return menu._things.all(func(t): return menu._cache.has(t.item.file) or t.download.disabled))
+	await frames(8)
+	await until(func(): return menu._fetching.is_empty() and not menu.is_processing())
 	await frames()
+
+
+## All the words on a card.
+func card_text(card: Control) -> String:
+	return " ".join(card.find_children("*", "Label", true, false).map(func(l): return l.text))
+
+
+## True once a card has its picture, or for drivers and karts, which have no
+## pictures with no screen, once it's been given the data for one.
+func has_picture(card: MenuCard, type: String) -> bool:
+	if type == "TextureRect" and card.has_meta("given"):
+		return true
+	var picture := PictureGrid.picture_of(card)
+	return picture.texture != null or not picture.find_children("*", type, true, false).is_empty()
 
 
 func _run() -> void:
@@ -152,28 +167,71 @@ func _run() -> void:
 		check(_list_text(menu) == "Loading...", "switching tabs while loading still says Loading")
 		menu._tab(Sharing.COURSE)
 	check(await until(func(): return menu._loaded), "the list loads")
-	check(ids(menu) == ["p1"] and menu._rows.size() == 1, "Courses lists the one post with courses")
-	check(menu._rows[0].text.contains("Course pack") and menu._rows[0].text.contains("Pat") and menu._rows[0].text.contains("2026-12-01") and menu._rows[0].text.contains("2 courses"), "a row has title, by, date and count")
+	get_window().size = Vector2i(1280, 720)
+	await frames(4)
+	check(ids(menu) == ["p1"] and menu._rows.size() == 1 and menu._rows[0] is MenuCard, "Courses shows the one post with courses as a card")
+	var text := card_text(menu._rows[0])
+	check(text.contains("Course pack") and text.contains("by Pat") and text.contains("2 courses"), "a post card has title, by and count (%s)" % text)
+	check(await until(func(): return has_picture(menu._rows[0], "CourseOutlineView")), "a post card shows its first course once its file is in")
 	menu._tab(Sharing.CUP)
-	check(ids(menu) == ["p2"] and menu._rows[0].text.contains("1 cup\n") == false and menu._rows[0].text.ends_with("1 cup"), "Cups lists the mixed post with 1 cup")
+	check(ids(menu) == ["p2"] and card_text(menu._rows[0]).ends_with("1 cup"), "Cups shows the mixed post with 1 cup")
+	check(await until(func(): return has_picture(menu._rows[0], "CupPicture")), "a cup post shows its cup's courses")
 	menu._tab(Sharing.KART)
-	check(ids(menu) == ["p2"], "Karts lists just the mixed post")
+	check(ids(menu) == ["p2"], "Karts shows just the mixed post")
 	menu._tab(Sharing.DRIVER)
-	check(ids(menu) == ["p3", "p2"], "Drivers lists both posts, newest first")
-	check(menu._rows[0].text.ends_with("24 drivers") and menu._rows[1].text.ends_with("1 driver"), "counts say 24 drivers and 1 driver")
-	check(menu.selected == "p2" and menu._things.size() == 1, "the post you had stays picked across tabs")
+	check(ids(menu) == ["p3", "p2"], "Drivers shows both posts, newest first")
+	check(card_text(menu._rows[0]).ends_with("24 drivers") and card_text(menu._rows[1]).ends_with("1 driver"), "counts say 24 drivers and 1 driver")
+	check(await until(func(): return menu._rows.all(func(r): return has_picture(r, "TextureRect"))), "driver post cards get their portrait's data")
+	check(not menu.opened, "no post is open to start")
+	# Pad around the post cards.
+	menu._rows[0].grab_focus()
+	check(menu._rows[0].find_valid_focus_neighbor(SIDE_RIGHT) == menu._rows[1], "right goes to the next post")
+	var up := menu._rows[0].find_valid_focus_neighbor(SIDE_TOP)
+	check(up in menu._tabs or up == menu._search, "up from the posts goes to the tabs or search")
+	# Open the big post.
+	var most := [0]
+	var watch := func(): most[0] = maxi(most[0], menu._fetching.size())
+	get_tree().process_frame.connect(watch)
 	menu._rows[0].tapped.emit()
-	check(menu.selected == "p3" and menu._things.size() == 23 + 1, "picking a post lists its 24 drivers")
+	await frames()
+	check(menu.opened and menu.selected == "p3" and menu._things.size() == 24, "picking a post shows its 24 drivers")
+	check(menu._things.all(func(t): return t.card is MenuCard and t.card.is_ancestor_of(t.download)), "each thing is a card with its own Download")
+	check(menu._post_bar.visible and menu._post_title.text == "Drivers galore" and not menu._download_all.disabled, "the post's title and Download all are shown")
+	check(not has_picture(menu._things[23].card, "TextureRect"), "a card is blank until its file is in")
+	check(menu._things[23].download.text == "Needs SnapRacers 99.0.0" and menu._things[23].download.disabled, "a newer game's driver says what it needs")
+	await settle(menu)
+	var fetched := menu._things.filter(func(t): return menu._cache.has(t.item.file)).size()
+	check(fetched > 0 and fetched < 23, "only the cards in view are fetched (%d of 23)" % fetched)
+	check(most[0] > 0 and most[0] <= GalleryMenu.MOST_FETCHES, "a few files are fetched at a time (%d)" % most[0])
+	check(await until(func(): return has_picture(menu._things[0].card, "TextureRect") and menu._things[0].card.get_global_rect().size.x > 0), "a card in view gets its portrait's data")
+	menu._grid.scroll_vertical = int(menu._grid.get_v_scroll_bar().max_value)
+	await frames(4)
+	await settle(menu)
+	check(menu._cache.has(menu._things[22].item.file), "scrolling down fetches the rest")
+	get_tree().process_frame.disconnect(watch)
+	# Pad around a post's things.
+	var first: MenuCard = menu._things[0].card
+	first.grab_focus()
+	var right := first.find_valid_focus_neighbor(SIDE_RIGHT)
+	check(right == menu._things[1].card, "right goes to the next thing")
+	var below := first.find_valid_focus_neighbor(SIDE_BOTTOM)
+	check(below == menu._things[0].download, "down goes to its Download")
+	menu.go_back()
+	await frames(4)
+	check(not menu.opened and menu._rows.size() == 2 and menu.get_viewport().gui_get_focus_owner() == menu._rows[0], "Back goes to the posts with the post's card focused")
+	menu.next_tab(-1)
+	check(menu.kind == Sharing.KART and menu.get_viewport().gui_get_focus_owner() == menu._tabs[2], "a shoulder switches tabs")
+	menu.next_tab(1)
 	# Search.
 	menu._search.text = "SAM"
 	menu._search.text_changed.emit("SAM")
-	check(ids(menu) == ["p2"], "search matches the poster, any case")
+	check(ids(menu) == ["p2"] and menu._rows.size() == 1, "search matches the poster, any case")
 	menu._search.text = "galore"
 	menu._search.text_changed.emit("galore")
 	check(ids(menu) == ["p3"], "search matches the title")
 	menu._search.text = "solo"
 	menu._search.text_changed.emit("solo")
-	check(ids(menu) == ["p2"] and menu.selected == "p2", "search matches a thing's name and picks that post")
+	check(ids(menu) == ["p2"] and menu._rows.size() == 1, "search matches a thing's name")
 	menu._search.text = "driver 1"
 	menu._search.text_changed.emit("driver 1")
 	menu._pick("p3")
@@ -181,28 +239,32 @@ func _run() -> void:
 	check(menu._things.size() == want and want > 1 and want < 24, "search narrows the post's drivers to the %d named like it (%d)" % [want, menu._things.size()])
 	menu._search.text = "galore"
 	menu._search.text_changed.emit("galore")
-	check(menu.selected == "p3" and menu._things.size() == 24, "a title match shows all of the post's drivers")
+	check(menu.opened and menu._things.size() == 24, "a title match shows all of the post's drivers")
 	menu._search.text = "nothing like this"
 	menu._search.text_changed.emit("")
-	check(ids(menu).is_empty() and _list_text(menu) == "Nothing found.", "no match says so")
+	check(not menu.opened and ids(menu).is_empty() and _list_text(menu) == "Nothing found.", "no match says so")
 	menu._search.text = ""
 	menu._search.text_changed.emit("")
 	check(ids(menu) == ["p3", "p2"], "empty search shows all")
 	# Pick a post, download one.
 	menu._tab(Sharing.COURSE)
-	check(menu.selected == "p1" and menu._things.size() == 2, "picking a post lists its courses")
+	menu._rows[0].tapped.emit()
+	check(menu.selected == "p1" and menu._things.size() == 2, "picking a post shows its courses")
 	check(menu._things[1].download.disabled and menu._things[1].download.text == "Needs SnapRacers 99.0.0", "a newer game's course says what it needs")
 	menu._select("items/1.json")
 	check(await until(func(): return menu._cache.has("items/1.json")), "a selected course is fetched")
 	await frames()
-	check(not menu._things[0].download.disabled and menu._outline.visible and menu._preview_text.text.contains("About 1"), "Download is ready and the course is shown")
+	check(not menu._things[0].download.disabled and menu._preview_name.text.contains("Gallery course") and menu._preview_text.text.contains("About 1"), "Download is ready and the course says what it is")
+	check(has_picture(menu._things[0].card, "CourseOutlineView") and not has_picture(menu._things[1].card, "CourseOutlineView"), "the course has its outline and the too-new one stays blank")
 	var before := Sharing.saved_paths(Sharing.COURSE).size()
 	menu._things[0].download.pressed.emit()
 	await until(func(): return menu._things[0].download.text == "You have this")
-	check(Sharing.saved_paths(Sharing.COURSE).size() == before + 1, "Download adds the course once")
+	check(Sharing.saved_paths(Sharing.COURSE).size() == before + 1, "Download on a card adds the course once")
+	check(menu._things[0].download.disabled, "and it then says You have this")
 	check(menu._download_all.disabled, "Download all has nothing left in the course post")
 	# Download all.
 	menu._tab(Sharing.DRIVER)
+	menu._pick("p3")
 	await settle(menu)
 	var count := Sharing.saved_paths(Sharing.DRIVER).size()
 	menu._things[3].download.pressed.emit()
@@ -218,11 +280,13 @@ func _run() -> void:
 	# Cup and kart.
 	for pair in [[Sharing.CUP, "items/3.json"], [Sharing.KART, "items/4.json"]]:
 		menu._tab(pair[0])
+		menu._pick("p2")
 		await settle(menu)
 		var n := Sharing.saved_paths(pair[0]).size()
 		menu._download_all.pressed.emit()
 		await until(func(): return menu._status.text.begins_with("Added"))
 		check(Sharing.saved_paths(pair[0]).size() == n + 1, "a %s downloads" % pair[0])
+	menu.go_back()
 	menu.go_back()
 	await frames()
 	check(screen() is CreationsMenu and screen().kind == Sharing.KART, "Back returns to Your creations on that tab")
@@ -310,7 +374,7 @@ func _more() -> void:
 	# A failed fetch is shown, and picking again fetches again.
 	menu._search.text = "zed"
 	menu._search.text_changed.emit("zed")
-	check(menu._things.size() == 5, "a poster match shows all 5 karts")
+	check(menu.opened and menu._things.size() == 5, "a poster match shows all 5 karts")
 	await settle(menu)
 	menu._select("items/gone.json")
 	await frames()
@@ -347,7 +411,7 @@ func _more() -> void:
 
 func _list_text(menu: GalleryMenu) -> String:
 	var texts: Array[String] = []
-	for child in menu._list.get_children():
+	for child in menu._grid._sections.get_children():
 		if child is Label and not child.is_queued_for_deletion():
 			texts.append(child.text)
 	return " ".join(texts)

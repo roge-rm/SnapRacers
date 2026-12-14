@@ -11,45 +11,59 @@ const MOST_ITEMS := 200
 const MOST_POSTS := 500
 const SINGULAR := {"cup": "cup", "course": "course", "kart": "kart", "driver": "driver"}
 
+const CARD_WIDTH := 200.0
+const PICTURE_HEIGHT := 110.0
+## Files fetched at once for the cards in view.
+const MOST_FETCHES := 3
+
 ## Set by tests; empty means use the --gallery-url argument or GALLERY_URL.
 static var url_override := ""
 
+## A thing's file has been fetched, or failed to be.
+signal fetched(file: String)
+
 var kind := Sharing.COURSE
-## The selected post's id, and the selected thing's file in it.
+## The open (or last opened) post's id, and the picked thing's file in it.
 var selected := ""
 var selected_file := ""
+## A post is open, showing its things.
+var opened := false
 var _base := ""
 var _posts: Array = []
 var _loaded := false
 var _loading := false
 ## Try again had focus, so focus moves into the list once the index loads.
 var _refocus := false
-## The posts in the list now, and their buttons.
+## The posts shown now, and their cards.
 var _shown_posts: Array[Dictionary] = []
-var _rows: Array[Button] = []
-## The things of this kind in the selected post: {item, pick, download}.
+var _rows: Array[MenuCard] = []
+## The things of this kind in the open post: {item, card, download}.
 var _things: Array[Dictionary] = []
-## The search words the things list was built for.
-var _things_words := ""
+## The files the cards shown now need for their pictures: {file: {item, cards}}.
+var _watched := {}
+## Files being fetched now.
+var _fetching := {}
 var _tabs: Array[Button] = []
-var _list_scroll: ScrollContainer
-var _list: VBoxContainer
+var _grid: PictureGrid
 var _search: LineEdit
+var _post_bar: HBoxContainer
+var _all_posts: Button
 var _post_title: Label
 var _post_by: Label
-var _thing_list: VBoxContainer
+var _info: HBoxContainer
 var _status: Label
 var _preview_name: Label
 var _preview_text: Label
-var _outline: CourseOutlineView
 var _download_all: Button
 var _retry: Button
 ## Fetched things by file: {kind, data} or {why}.
 var _cache := {}
-## Changes whenever the things list is rebuilt, so old fetches stop.
+## Changes whenever the cards are rebuilt, so old Download alls stop.
 var _token := 0
 var _load_id := 0
 var _busy := false
+## Frames to keep looking for cards in view, while a new grid's laid out.
+var _settling := 0
 
 
 func _init(which := Sharing.COURSE) -> void:
@@ -68,6 +82,7 @@ static func gallery_url() -> String:
 
 
 func _ready() -> void:
+	set_process(false)
 	_base = gallery_url()
 	var column := MenuStyle.page(self, "Browse online", go_back, 640.0)
 	var page_scroll := column.get_parent().get_parent()
@@ -83,64 +98,52 @@ func _ready() -> void:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		tabs.add_child(button)
 		_tabs.append(button)
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 16)
-	body.size_flags_vertical = SIZE_EXPAND_FILL
-	column.add_child(body)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 6)
-	left.size_flags_horizontal = SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.1
-	body.add_child(left)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search"
 	_search.clear_button_enabled = true
 	_search.max_length = 40
+	_search.custom_minimum_size.x = 260.0
 	PadKeyboard.attach(_search)
-	_search.text_changed.connect(func(_text: String) -> void: _show_list())
-	left.add_child(_search)
-	_list_scroll = ScrollContainer.new()
-	_list_scroll.follow_focus = true
-	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	left.add_child(_list_scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 6)
-	_list_scroll.add_child(_list)
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 6)
-	body.add_child(right)
+	_search.text_changed.connect(_searched)
+	tabs.add_child(_search)
+	_post_bar = HBoxContainer.new()
+	_post_bar.add_theme_constant_override("separation", 12)
+	_post_bar.visible = false
+	column.add_child(_post_bar)
+	_all_posts = MenuStyle.button("All posts", _close_post)
+	_post_bar.add_child(_all_posts)
+	var named := VBoxContainer.new()
+	named.size_flags_horizontal = SIZE_EXPAND_FILL
+	named.add_theme_constant_override("separation", 0)
+	_post_bar.add_child(named)
 	_post_title = Label.new()
 	_post_title.theme_type_variation = "AccentLabel"
-	_post_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(_post_title)
+	_post_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	named.add_child(_post_title)
 	_post_by = Label.new()
-	right.add_child(_post_by)
-	var thing_scroll := ScrollContainer.new()
-	thing_scroll.follow_focus = true
-	thing_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	thing_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	thing_scroll.size_flags_stretch_ratio = 1.4
-	right.add_child(thing_scroll)
-	_thing_list = VBoxContainer.new()
-	_thing_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	_thing_list.add_theme_constant_override("separation", 4)
-	thing_scroll.add_child(_thing_list)
+	named.add_child(_post_by)
 	_download_all = MenuStyle.button("Download all", _start_all)
-	right.add_child(_download_all)
+	_post_bar.add_child(_download_all)
+	_grid = PictureGrid.new()
+	_grid.card_width = CARD_WIDTH
+	_grid.most_columns = 6
+	_grid.picture_height = PICTURE_HEIGHT
+	_grid.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_grid.tapped.connect(_tapped)
+	_grid.get_v_scroll_bar().value_changed.connect(func(_value: float) -> void: set_process(true))
+	_grid.resized.connect(_shown)
+	column.add_child(_grid)
+	_info = HBoxContainer.new()
+	_info.add_theme_constant_override("separation", 12)
+	_info.visible = false
+	column.add_child(_info)
 	_preview_name = Label.new()
 	_preview_name.theme_type_variation = "AccentLabel"
-	_preview_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(_preview_name)
-	_outline = CourseOutlineView.new()
-	_outline.custom_minimum_size = Vector2(0.0, 110.0)
-	_outline.visible = false
-	right.add_child(_outline)
+	_info.add_child(_preview_name)
 	_preview_text = Label.new()
-	_preview_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(_preview_text)
+	_preview_text.size_flags_horizontal = SIZE_EXPAND_FILL
+	_preview_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_info.add_child(_preview_text)
 	_retry = MenuStyle.button("Try again", _load_index)
 	column.add_child(_retry)
 	_status = Label.new()
@@ -164,7 +167,20 @@ func _tab(which: String) -> void:
 	kind = which
 	if _loaded:
 		_status.text = ""
+	# An open post stays open if it has things of this kind.
+	if opened and _count_of(_post(), kind) == 0:
+		opened = false
 	_show_list()
+
+
+func _searched(_text: String) -> void:
+	if opened and not _matches(_post(), _words()):
+		opened = false
+	_show_list()
+
+
+func _words() -> String:
+	return _search.text.strip_edges().to_lower()
 
 
 ## Fetches the index, or uses the one already in memory when it's loaded.
@@ -282,19 +298,22 @@ func _matches(post: Dictionary, words: String) -> bool:
 	return post.items.any(func(item: Dictionary) -> bool: return _name_matches(item, words))
 
 
+## Puts a line of words in place of the cards, or nothing if `note` is "".
 func _clear_list(note: String) -> void:
-	for child in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()
+	_token += 1
+	_grid.clear()
 	_rows.clear()
+	_things.clear()
+	_watched.clear()
 	_shown_posts.clear()
+	_post_bar.visible = false
+	_info.visible = false
 	if note != "":
-		var label := Label.new()
-		label.text = note
-		_list.add_child(label)
-	_show_post({})
+		_grid.show_empty(note)
 
 
+## Shows the post cards of this kind that match the search, or the open
+## post's things.
 func _show_list() -> void:
 	for i in _tabs.size():
 		MenuStyle.mark_tab(_tabs[i], KINDS[i] == kind)
@@ -302,87 +321,170 @@ func _show_list() -> void:
 	if not _loaded:
 		_clear_list("Loading..." if _loading else "")
 		return
-	var words := _search.text.strip_edges().to_lower()
-	_clear_list("")
+	var words := _words()
 	var found: Array[Dictionary] = []
 	for post in _posts:
 		if _count_of(post, kind) > 0 and _matches(post, words):
 			found.append(post)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.posted) > str(b.posted))
+	var open := opened and found.any(func(post: Dictionary) -> bool: return post.id == selected)
+	_clear_list("")
 	_shown_posts = found
-	if found.is_empty():
-		var empty := Label.new()
-		empty.text = "Nothing found." if words != "" else "Nothing here yet."
-		_list.add_child(empty)
+	opened = open
+	if opened:
+		_show_post(_post())
 		return
+	if found.is_empty():
+		_grid.show_empty("Nothing found." if words != "" else "Nothing here yet.")
+		return
+	var entries: Array[Dictionary] = []
 	for post in found:
 		var count := _count_of(post, kind)
-		var line := "%s  %s  %d %s%s" % [post.by, str(post.posted).substr(0, 10), count, SINGULAR[kind], "" if count == 1 else "s"]
-		var button := MenuStyle.button(post.title, _pick.bind(post.id), line)
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.set_meta("post", post.id)
-		_rows.append(button)
-		_list.add_child(button)
-	if not found.any(func(post: Dictionary) -> bool: return post.id == selected):
-		selected = found[0].id
-	_pick(selected)
+		var notes := ["by %s" % post.by, "%d %s%s" % [count, SINGULAR[kind], "" if count == 1 else "s"]]
+		entries.append({"kind": kind, "name": post.title, "id": post.id, "post": post.id, "notes": notes})
+	_rows = _grid.add_section("", entries)
+	for i in _rows.size():
+		_rows[i].set_meta("post", found[i].id)
+		_rows[i].tooltip_text = "%s by %s" % [found[i].title, found[i].by]
+		for item in found[i].items:
+			if item.kind == kind:
+				_watch(_rows[i], item)
+				break
+	_grid.pick(selected)
+	_shown()
+
+
+## The post card's picture or thing card's picture comes from this item's
+## file, once it's fetched.
+func _watch(card: MenuCard, item: Dictionary) -> void:
+	var watched: Dictionary = _watched.get_or_add(item.file, {"item": item, "cards": []})
+	watched.cards.append(card)
+	var found: Dictionary = _cache.get(item.file, {})
+	if found.has("data"):
+		_grid.give(card, found.data)
+
+
+func _shown() -> void:
+	_grid.show_pictures.call_deferred()
+	_settling = 5
+	set_process(true)
+
+
+## Fetches the files for the cards in view, a few at a time.
+func _process(_delta: float) -> void:
+	var left := false
+	for file: String in _watched:
+		if _fetching.size() >= MOST_FETCHES:
+			return
+		var item: Dictionary = _watched[file].item
+		if _cache.has(file) or _fetching.has(file) or _newer(str(item.game), GalleryCheck.game_version()):
+			continue
+		left = true
+		if _watched[file].cards.any(_grid.in_view):
+			_ensure(item)
+	# Nothing in view needs fetching, so wait for a scroll or a new list.
+	_settling -= 1
+	if _settling <= 0 and (not left or _fetching.is_empty()):
+		set_process(false)
+
+
+## Makes the pictures and Download states for a file that's just come in.
+func _got(file: String) -> void:
+	var found: Dictionary = _cache.get(file, {})
+	if found.has("data") and _watched.has(file):
+		for card: MenuCard in _watched[file].cards:
+			if is_instance_valid(card):
+				_grid.give(card, found.data)
+	var thing := _thing(file)
+	if not thing.is_empty():
+		_refresh(thing)
+		_download_all.disabled = _busy or not _things.any(func(t: Dictionary) -> bool: return t.download.text == "Download")
+	if selected_file == file:
+		_set_preview(thing.get("item", {}))
+	if not _fetching.is_empty() or _watched.keys().any(func(f: String) -> bool: return not _cache.has(f)):
+		set_process(true)
 
 
 func _post() -> Dictionary:
-	for post in _shown_posts:
+	for post in _posts:
 		if post.id == selected:
 			return post
 	return {}
 
 
+func _tapped(entry: Dictionary) -> void:
+	if entry.has("post"):
+		_pick(entry.post)
+	else:
+		_select(entry.id)
+
+
+## Opens a post to show its things.
 func _pick(id: String) -> void:
-	var changed := id != selected or _things.is_empty() or _things_words != _search.text.strip_edges().to_lower()
 	selected = id
+	selected_file = ""
+	opened = true
 	_status.text = ""
-	for button in _rows:
-		MenuStyle.mark(button, button.get_meta("post", "") == id)
-	if changed:
-		selected_file = ""
-		_show_post(_post())
+	_show_list()
+	if PadFocus.using_pad and not _things.is_empty():
+		_focus.call_deferred(_things[0].card)
 
 
-## Fills the right side with the post's things of this kind.
-func _show_post(post: Dictionary) -> void:
-	_token += 1
-	for child in _thing_list.get_children():
-		_thing_list.remove_child(child)
-		child.queue_free()
-	_things.clear()
-	_things_words = _search.text.strip_edges().to_lower()
-	_set_preview({})
-	_download_all.disabled = true
-	if post.is_empty():
-		_post_title.text = ""
-		_post_by.text = ""
+## Goes back from a post's things to the post cards.
+func _close_post() -> void:
+	opened = false
+	selected_file = ""
+	_status.text = ""
+	_show_list()
+	if PadFocus.using_pad:
+		_focus.call_deferred(_grid.card_for(selected))
+
+
+func _focus(control: Control) -> void:
+	if not is_instance_valid(control):
 		return
+	# The grid needs a layout pass before it can scroll to a new card.
+	await get_tree().process_frame
+	if is_instance_valid(control):
+		control.grab_focus()
+		_grid.ensure_control_visible(control)
+
+
+## Shows the post's things of this kind as cards.
+func _show_post(post: Dictionary) -> void:
+	_post_bar.visible = true
+	_info.visible = true
+	_set_preview({})
 	_post_title.text = str(post.title)
 	_post_by.text = "By %s, %s" % [post.by, str(post.posted).substr(0, 10)]
-	# Names that match the search narrow the list, unless the post itself matched.
-	var words := _things_words
+	# Names that match the search narrow the things, unless the post itself matched.
+	var words := _words()
 	var only_named: bool = words != "" and not _post_matches(post, words) and post.items.any(func(item: Dictionary) -> bool: return item.kind == kind and _name_matches(item, words))
-	for item in post.items:
+	var items: Array[Dictionary] = []
+	var entries: Array[Dictionary] = []
+	for item: Dictionary in post.items:
 		if item.kind != kind or (only_named and not _name_matches(item, words)):
 			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		_thing_list.add_child(row)
-		var pick := MenuStyle.button(str(item.name), _select.bind(item.file))
-		pick.size_flags_horizontal = SIZE_EXPAND_FILL
-		pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_child(pick)
+		items.append(item)
+		entries.append({"kind": kind, "name": item.name, "id": item.file})
+	var cards := _grid.add_section("", entries)
+	for i in cards.size():
+		var item := items[i]
 		var download := MenuStyle.button("Download", _start_one.bind(item.file))
-		download.custom_minimum_size.x = 150.0
-		row.add_child(download)
-		_things.append({"item": item, "pick": pick, "download": download})
-	for thing in _things:
-		_refresh(thing)
+		download.custom_minimum_size.y = 40.0
+		download.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		download.add_theme_font_size_override("font_size", 16)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			download.add_theme_stylebox_override(state, UiKit.pad(UiKit.pill(state, UiKit.LEAN, 40.0), 8, 4, UiKit.LEAN, 40.0))
+		cards[i].content.add_child(download)
+		# Down from a card goes to its Download, which is inside it.
+		cards[i].focus_neighbor_bottom = cards[i].get_path_to(download)
+		download.focus_neighbor_top = download.get_path_to(cards[i])
+		_things.append({"item": item, "card": cards[i], "download": download})
+		_watch(cards[i], item)
 	_update_all()
-	_prefetch(_token)
+	_grid.pick(selected_file)
+	_shown()
 
 
 func _thing(file: String) -> Dictionary:
@@ -415,29 +517,14 @@ func _update_all() -> void:
 	_download_all.disabled = _busy or not _things.any(func(thing: Dictionary) -> bool: return thing.download.text == "Download")
 
 
-## Reads the post's files one at a time so each row knows if you have it.
-func _prefetch(token: int) -> void:
-	for thing in _things.duplicate():
-		if token != _token:
-			return
-		var item: Dictionary = thing.item
-		if _cache.has(item.file) or _newer(str(item.game), GalleryCheck.game_version()):
-			continue
-		await _ensure(item)
-		if token != _token:
-			return
-		_refresh(thing)
-		if selected_file == item.file:
-			_set_preview(item)
-	if token == _token:
-		_update_all()
-
-
 ## The thing's file, read and checked: {kind, data} or {why}. A failed fetch is
 ## remembered with "again", and fetched again when asked for with `again`.
 func _ensure(item: Dictionary, again := false) -> Dictionary:
+	while _fetching.has(item.file):
+		await fetched
 	if _cache.has(item.file) and not (again and _cache[item.file].has("again")):
 		return _cache[item.file]
+	_fetching[item.file] = true
 	var got := await _fetch(_base + str(item.file), Sharing.MOST_BYTES)
 	var body: PackedByteArray = got[1]
 	var found: Dictionary
@@ -452,26 +539,24 @@ func _ensure(item: Dictionary, again := false) -> Dictionary:
 		if not found.has("why") and found.kind != item.kind:
 			found = {"why": "That isn't the right kind."}
 	_cache[item.file] = found
+	_fetching.erase(item.file)
+	fetched.emit(item.file)
+	_got(item.file)
 	return found
 
 
+## Picks a thing's card to show what it says about itself.
 func _select(file: String) -> void:
 	selected_file = file
 	_status.text = ""
-	for thing in _things:
-		MenuStyle.mark(thing.pick, thing.item.file == file)
+	_grid.pick(file)
 	var thing := _thing(file)
 	_set_preview(thing.get("item", {}))
 	if thing.is_empty() or _newer(str(thing.item.game), GalleryCheck.game_version()):
 		return
 	if _cache.has(file) and not _cache[file].has("again"):
 		return
-	var token := _token
 	await _ensure(thing.item, true)
-	if token == _token:
-		_refresh(thing)
-		if selected_file == file:
-			_set_preview(thing.item)
 
 
 ## True when version `a` is newer than `b`, comparing dotted numbers.
@@ -486,8 +571,8 @@ static func _newer(a: String, b: String) -> bool:
 	return false
 
 
+## The picked thing's name, its about line and what's known about its file.
 func _set_preview(item: Dictionary) -> void:
-	_outline.visible = false
 	if item.is_empty():
 		_preview_name.text = ""
 		_preview_text.text = ""
@@ -506,15 +591,13 @@ func _set_preview(item: Dictionary) -> void:
 		match item.kind:
 			Sharing.COURSE:
 				lines.append("%d pieces" % (data.get("pieces", []) as Array).size())
-				_outline.visible = true
-				_outline.show_track(CourseDesign.from_dict(data).track())
 			Sharing.CUP:
 				lines.append("%d courses" % (data.get("races", []) as Array).size())
 			Sharing.KART:
 				lines.append("%d parts" % (data.get("parts", []) as Array).size())
 	else:
 		lines.append("Loading...")
-	_preview_text.text = "\n".join(lines)
+	_preview_text.text = "  ".join(lines)
 
 
 ## Downloads one thing; returns {said} when added, {have} when you had it, or {why}.
@@ -577,5 +660,9 @@ func _start_all() -> void:
 		_status.text = ""
 
 
+## Back from a post goes to the post cards, and from them to Your creations.
 func go_back() -> void:
-	Game.show_creations(kind)
+	if opened:
+		_close_post()
+	else:
+		Game.show_creations(kind)
