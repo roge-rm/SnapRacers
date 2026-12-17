@@ -393,6 +393,9 @@ func _your_cup(mine: CupDesign, path: String) -> void:
 			_starter(mine, id, true).call()
 		else:
 			Game.show_race_setup(_starter(mine, id, false), Game.show_your_cups, true, false))
+	# Change and Share are left off when picking a cup for two.
+	if _for_two():
+		return
 	var inset := MarginContainer.new()
 	inset.add_theme_constant_override("margin_right", MenuCard.EDGE)
 	inset.mouse_filter = MOUSE_FILTER_IGNORE
