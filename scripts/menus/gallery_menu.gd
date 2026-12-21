@@ -174,6 +174,7 @@ func _ready() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.theme_type_variation = "DangerLabel"
+	_status.visible = false
 	column.add_child(_status)
 	_load_index()
 
@@ -191,7 +192,7 @@ func next_tab(by: int) -> void:
 func _tab(which: String) -> void:
 	kind = which
 	if _loaded:
-		_status.text = ""
+		_say("")
 	# An open post stays open if it has things of this kind.
 	if opened and _count_of(_post(), kind) == 0:
 		opened = false
@@ -217,7 +218,7 @@ func _load_index() -> void:
 		_refocus = true
 		_tabs[KINDS.find(kind)].grab_focus()
 	_retry.visible = false
-	_status.text = ""
+	_say("")
 	_loading = true
 	_show_list()
 	_load_id += 1
@@ -253,7 +254,7 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 	if failed != "":
 		_refocus = false
 		_show_list()
-		_status.text = failed
+		_say(failed)
 		_retry.visible = true
 		_retry.grab_focus()
 		return
@@ -563,7 +564,7 @@ func _pick(id: String) -> void:
 	selected = id
 	selected_file = ""
 	opened = true
-	_status.text = ""
+	_say("")
 	_show_list()
 	if PadFocus.using_pad and not _things.is_empty():
 		_focus.call_deferred(_things[0].card)
@@ -573,7 +574,7 @@ func _pick(id: String) -> void:
 func _close_post() -> void:
 	opened = false
 	selected_file = ""
-	_status.text = ""
+	_say("")
 	_show_list()
 	if PadFocus.using_pad:
 		_focus.call_deferred(_grid.card_for(selected))
@@ -697,7 +698,7 @@ func _ensure(item: Dictionary, again := false) -> Dictionary:
 ## Picks a thing's card to show what it says about itself.
 func _select(file: String) -> void:
 	selected_file = file
-	_status.text = ""
+	_say("")
 	_grid.pick(file)
 	var thing := _thing(file)
 	_set_preview(thing.get("item", {}))
@@ -766,7 +767,7 @@ func _start_one(file: String) -> void:
 	_busy = true
 	_update_all()
 	var result := await _add(thing.item)
-	_status.text = str(result.get("why", result.get("said", "")))
+	_say(str(result.get("why", result.get("said", ""))))
 	_busy = false
 	_update_all()
 	_refresh(thing)
@@ -800,13 +801,13 @@ func _start_all() -> void:
 	if token != _token:
 		return
 	if added > 0:
-		_status.text = "Added %d." % added + (" %d failed." % failed if failed > 0 else "")
+		_say("Added %d." % added + (" %d failed." % failed if failed > 0 else ""))
 	elif failed > 0:
-		_status.text = "Couldn't get them." if had == 0 else "%d failed." % failed
+		_say("Couldn't get them." if had == 0 else "%d failed." % failed)
 	elif had > 0:
-		_status.text = "You have these already."
+		_say("You have these already.")
 	else:
-		_status.text = ""
+		_say("")
 
 
 ## Back from a post goes to the post cards, and from them to Your creations.
@@ -815,3 +816,10 @@ func go_back() -> void:
 		_close_post()
 	else:
 		Game.show_creations(kind)
+
+
+## Shows a line under the cards, or hides it when there's nothing to say so
+## the cards reach the bottom.
+func _say(text: String) -> void:
+	_status.text = text
+	_status.visible = text != ""

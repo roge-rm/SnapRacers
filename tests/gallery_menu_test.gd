@@ -172,6 +172,7 @@ func _run() -> void:
 	check(ids(menu) == ["p1"] and menu._rows.size() == 1 and menu._rows[0] is MenuCard, "Courses shows the one post with courses as a card")
 	var text := card_text(menu._rows[0])
 	check(text.contains("Course pack") and text.contains("by Pat") and text.contains("2 courses"), "a post card has title, by and count (%s)" % text)
+	check(not menu._status.visible and not menu._retry.visible and not menu._info.visible, "nothing under the post cards takes room when there's nothing to say")
 	check(await until(func(): return has_picture(menu._rows[0], "CourseOutlineView")), "a post card shows its first course once its file is in")
 	menu._tab(Sharing.CUP)
 	check(ids(menu) == ["p2"] and card_text(menu._rows[0]).ends_with("1 cup"), "Cups shows the mixed post with 1 cup")
