@@ -81,6 +81,9 @@ var _trophies := {}
 var _pictures: Array[TextureRect] = []
 ## Each card's course layouts, lower when there are three rows.
 var _outlines: Array[Control] = []
+## Your cups shown while they're checked on another thread, as card ->
+## [file text, key], till CupDesign.problem_soon() has the answer.
+var _unchecked := {}
 ## Where a finger went down, for a swipe, or INF.
 var _swipe_from := Vector2.INF
 
@@ -176,6 +179,7 @@ func _show_page(which: String) -> void:
 	_pictures.clear()
 	_outlines.clear()
 	_trophies.clear()
+	_unchecked.clear()
 	var scroll := _column.get_parent().get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 	# Your cups grows down from the top as cups are added.
@@ -183,10 +187,20 @@ func _show_page(which: String) -> void:
 	if yours and mode != Game.MODE_GRAND_PRIX:
 		_your_courses()
 	elif yours:
+		# Cups not checked yet show straight away, and go if they turn out
+		# not to be ready.
 		for path in CupDesign.saved():
-			var mine := CupDesign.load_file(path)
-			if mine != null and mine.problem() == "":
-				_your_cup(mine, path)
+			var text := FileAccess.get_file_as_string(path)
+			var data = JSON.parse_string(text)
+			if not data is Dictionary:
+				continue
+			var key := CupDesign.problem_key(text)
+			var problem: Variant = CupDesign.problem_soon(text, key)
+			if problem == null or problem == "":
+				var card := _your_cup(CupDesign.from_dict(data), path, text, key)
+				if problem == null:
+					_unchecked[card] = [text, key]
+		set_process(not _unchecked.is_empty())
 		var make := _card_with_words("Make a cup", "", Game.show_cup_builder.bind(""))
 		make.set_meta("make", true)
 		var add := _card_with_words("Add a cup", "From a code or a file", func() -> void:
@@ -383,11 +397,16 @@ func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, pa
 	return card
 
 
-func _your_cup(mine: CupDesign, path: String) -> void:
+## `text` is the cup's file and `key` its CupDesign.problem_key().
+func _your_cup(mine: CupDesign, path: String, text: String, key: String) -> MenuCard:
 	var id := CupDesign.id_of(path)
 	var paths := mine.races.map(func(r): return str(r.from))
 	var card := _cup_card(id, mine.name, mine.trophy_spec(), mine.trophy_colour(), paths)
 	card.tapped.connect(func() -> void:
+		# One still being checked is waited for.
+		if CupDesign.problem_now(text, key) != "":
+			_drop(card)
+			return
 		Game.mode = Game.MODE_GRAND_PRIX
 		if Game.cups_for_two:
 			_starter(mine, id, true).call()
@@ -395,7 +414,7 @@ func _your_cup(mine: CupDesign, path: String) -> void:
 			Game.show_race_setup(_starter(mine, id, false), Game.show_your_cups, true, false))
 	# Change and Share are left off when picking a cup for two.
 	if _for_two():
-		return
+		return card
 	var inset := MarginContainer.new()
 	inset.add_theme_constant_override("margin_right", MenuCard.EDGE)
 	inset.mouse_filter = MOUSE_FILTER_IGNORE
@@ -411,6 +430,35 @@ func _your_cup(mine: CupDesign, path: String) -> void:
 		# The card's words ignore the mouse, but these have to be tapped.
 		link.mouse_filter = MOUSE_FILTER_STOP
 		links.add_child(link)
+	return card
+
+
+## Takes in the checks of your cups as they come back, dropping the cups that
+## aren't ready.
+func _process(_delta: float) -> void:
+	for card: MenuCard in _unchecked.keys():
+		var problem: Variant = CupDesign.problem_soon(_unchecked[card][0], _unchecked[card][1])
+		if problem != null:
+			_unchecked.erase(card)
+			if problem != "":
+				_drop(card)
+	set_process(not _unchecked.is_empty())
+
+
+## Takes a cup that isn't ready off the page.
+func _drop(card: MenuCard) -> void:
+	_unchecked.erase(card)
+	if card.get_parent() != _grid:
+		return
+	var focused := card.has_focus()
+	for view in card.find_children("*", "CourseOutlineView", true, false):
+		_outlines.erase(view)
+	_pictures.erase(card.get_meta("trophy"))
+	_grid.remove_child(card)
+	card.queue_free()
+	_fit()
+	if focused and _grid.get_child_count() > 0:
+		(_grid.get_child(0) as Control).grab_focus()
 
 
 ## A card with only words on it, for Make a cup and Add a cup.
