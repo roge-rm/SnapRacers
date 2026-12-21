@@ -81,8 +81,8 @@ var _trophies := {}
 var _pictures: Array[TextureRect] = []
 ## Each card's course layouts, lower when there are three rows.
 var _outlines: Array[Control] = []
-## Your cups shown while they're checked on another thread, as card ->
-## [file text, key], till CupDesign.problem_soon() has the answer.
+## Your cups or courses shown while they're checked on another thread, as
+## card -> [KeptChecks, file text, key], till its soon() has the answer.
 var _unchecked := {}
 ## Where a finger went down, for a swipe, or INF.
 var _swipe_from := Vector2.INF
@@ -199,7 +199,7 @@ func _show_page(which: String) -> void:
 			if problem == null or problem == "":
 				var card := _your_cup(CupDesign.from_dict(data), path, text, key)
 				if problem == null:
-					_unchecked[card] = [text, key]
+					_unchecked[card] = [CupDesign.checks(), text, key]
 		set_process(not _unchecked.is_empty())
 		var make := _card_with_words("Make a cup", "", Game.show_cup_builder.bind(""))
 		make.set_meta("make", true)
@@ -318,7 +318,7 @@ func _picture_height(rows: int) -> float:
 	var high := scroll.size.y
 	if high <= 0.0 or rows < 1 or _pictures.is_empty():
 		return -1.0
-	# What's on a card besides its trophy and its Change and Share, with the
+	# What's on a card besides its trophy, with the
 	# card's margins of 10.
 	var content := _pictures[0].get_parent() as Control
 	var shown := content.get_children().filter(func(c): return not c is MarginContainer)
@@ -412,32 +412,15 @@ func _your_cup(mine: CupDesign, path: String, text: String, key: String) -> Menu
 			_starter(mine, id, true).call()
 		else:
 			Game.show_race_setup(_starter(mine, id, false), Game.show_your_cups, true, false))
-	# Change and Share are left off when picking a cup for two.
-	if _for_two():
-		return card
-	var inset := MarginContainer.new()
-	inset.add_theme_constant_override("margin_right", MenuCard.EDGE)
-	inset.mouse_filter = MOUSE_FILTER_IGNORE
-	card.content.add_child(inset)
-	var links := VBoxContainer.new()
-	links.alignment = BoxContainer.ALIGNMENT_CENTER
-	links.add_theme_constant_override("separation", 6)
-	links.mouse_filter = MOUSE_FILTER_IGNORE
-	inset.add_child(links)
-	for pair in [["Change", Game.show_cup_builder.bind(path)], ["Share", func() -> void: ShareWindow.open(mine.to_dict(), self)]]:
-		var link := MenuStyle.chip(pair[0], pair[1])
-		link.custom_minimum_size.y = 40.0
-		# The card's words ignore the mouse, but these have to be tapped.
-		link.mouse_filter = MOUSE_FILTER_STOP
-		links.add_child(link)
 	return card
 
 
-## Takes in the checks of your cups as they come back, dropping the cups that
-## aren't ready.
+## Takes in the checks of your cups or courses as they come back, dropping
+## the ones that aren't ready.
 func _process(_delta: float) -> void:
 	for card: MenuCard in _unchecked.keys():
-		var problem: Variant = CupDesign.problem_soon(_unchecked[card][0], _unchecked[card][1])
+		var job: Array = _unchecked[card]
+		var problem: Variant = (job[0] as KeptChecks).soon(job[1], job[2])
 		if problem != null:
 			_unchecked.erase(card)
 			if problem != "":
@@ -445,7 +428,7 @@ func _process(_delta: float) -> void:
 	set_process(not _unchecked.is_empty())
 
 
-## Takes a cup that isn't ready off the page.
+## Takes a cup or course that isn't ready off the page.
 func _drop(card: MenuCard) -> void:
 	_unchecked.erase(card)
 	if card.get_parent() != _grid:
@@ -453,7 +436,8 @@ func _drop(card: MenuCard) -> void:
 	var focused := card.has_focus()
 	for view in card.find_children("*", "CourseOutlineView", true, false):
 		_outlines.erase(view)
-	_pictures.erase(card.get_meta("trophy"))
+	if card.has_meta("trophy"):
+		_pictures.erase(card.get_meta("trophy"))
 	_grid.remove_child(card)
 	card.queue_free()
 	_fit()
@@ -461,15 +445,32 @@ func _drop(card: MenuCard) -> void:
 		(_grid.get_child(0) as Control).grab_focus()
 
 
-## A card with only words on it, for Make a cup and Add a cup.
-## The courses you've built, each with Share, and a card to add one.
+## The courses you've built and a card to add one. Ones not
+## checked yet show straight away, and go if they turn out not to be ready.
 func _your_courses() -> void:
-	for path in CourseGrid.your_courses():
-		var card := CourseGrid.course_card(path, MenuStyle.ACCENT, mode, alone, true, self, Game.show_tracks.bind(mode, alone))
+	for path in CourseDesign.saved():
+		var text := FileAccess.get_file_as_string(path)
+		var key := CourseDesign.problem_key(text)
+		var problem: Variant = CourseDesign.problem_soon(text, key)
+		if problem != null and problem != "":
+			continue
+		# One still being checked is waited for. The card's put in `made` once
+		# it's made, since a lambda keeps a copy of a variable.
+		var made: Array[MenuCard] = []
+		var checked := func() -> bool:
+			if CourseDesign.problem_now(text, key) == "":
+				return true
+			_drop(made[0])
+			return false
+		var card := CourseGrid.course_card(path, MenuStyle.ACCENT, mode, alone, Game.show_tracks.bind(mode, alone), checked)
+		made.append(card)
 		var view: Control = card.content.get_child(0)
 		view.custom_minimum_size.y = OUTLINES
 		_outlines.append(view)
 		_grid.add_child(card)
+		if problem == null:
+			_unchecked[card] = [CourseDesign.checks(), text, key]
+	set_process(not _unchecked.is_empty())
 	var add := _card_with_words("Add a course", "From a code or a file", func() -> void:
 		AddWindow.open(self, "Add a course").done.connect(func(any_added: bool) -> void:
 			if any_added:
@@ -477,6 +478,7 @@ func _your_courses() -> void:
 	add.set_meta("add", true)
 
 
+## A card with only words on it, for Make a cup and Add a cup.
 func _card_with_words(text: String, more: String, action: Callable) -> MenuCard:
 	var card := MenuCard.new()
 	card.content.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -13,6 +13,11 @@ extends RefCounted
 ## (with_start_on_longest_straight(), or with_start_at() for one you pick).
 
 const FOLDER := "user://courses"
+## What problems() found for each course, kept between runs as "version md5"
+## of the course's file -> the first problem, or "" when it's ready. Checking
+## builds the track, so it's slow. Only the newest MOST_KNOWN are kept.
+const KNOWN := "user://pictures/course_problems.json"
+const MOST_KNOWN := 500
 ## The shortest lap worth racing, in metres.
 const SHORTEST := 600.0
 ## Tiles of straight road the grid needs behind the start line.
@@ -24,6 +29,8 @@ const STEEP_GAP := 4.0
 const DUG_DEEP := 3.0
 ## Problem spots closer than this are marked once.
 const SPOT_GAP := 24.0
+
+static var _checks: KeptChecks
 
 var name := "My course"
 var theme := "orchard"
@@ -237,6 +244,45 @@ func problems(path: TrackPath = null) -> Array[String]:
 	if path.closes and _grid_split(units, found) < 0:
 		out.append("The starting grid needs a ground-level straight connector with %d m behind it and %d m ahead." % [GRID_TILES * TrackPiece.TILE, TrackPiece.TILE])
 	return out
+
+
+## The key problem_soon() keeps a course's first problem under, from its
+## file's text.
+static func problem_key(text: String) -> String:
+	return KeptChecks.key_of(text)
+
+
+## The first of problems() for the course in this file text if it's known, ""
+## when it's ready, or null while it's checked on another thread. With no
+## threads it's checked here.
+static func problem_soon(text: String, key: String) -> Variant:
+	return checks().soon(text, key)
+
+
+## The first of problems() for the course in this file text, or "", waiting
+## for it if it's being checked on another thread.
+static func problem_now(text: String, key: String) -> String:
+	return checks().now(text, key)
+
+
+## Waits for every course being checked, for when the game quits.
+static func finish_checks() -> void:
+	checks().finish()
+
+
+static func checks() -> KeptChecks:
+	if _checks == null:
+		_checks = KeptChecks.new(KNOWN, MOST_KNOWN, _problem_of, "course check")
+	return _checks
+
+
+## Only touches data, so it's safe on another thread.
+static func _problem_of(text: String) -> String:
+	var data = JSON.parse_string(text)
+	if typeof(data) != TYPE_DICTIONARY:
+		return "That isn't a course."
+	var found := from_dict(data).problems()
+	return found[0] if not found.is_empty() else ""
 
 
 func _below_ground(path: TrackPath) -> bool:

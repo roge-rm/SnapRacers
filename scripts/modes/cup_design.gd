@@ -20,10 +20,7 @@ const MOST := 8
 const KNOWN := "user://pictures/cup_problems.json"
 const MOST_KNOWN := 500
 
-static var _known := {}
-static var _known_loaded := false
-## Cups being checked on other threads, by key: [task id, what it gives back in].
-static var _checking := {}
+static var _checks: KeptChecks
 
 var name := "My cup"
 var made_by := ""
@@ -152,78 +149,36 @@ func problem() -> String:
 
 ## The key problem_soon() keeps a cup's problem under, from its file's text.
 static func problem_key(text: String) -> String:
-	return "%s %s" % [ProjectSettings.get_setting("application/config/version", ""), text.md5_text()]
+	return KeptChecks.key_of(text)
 
 
 ## problem() for the cup in this file text if it's known, or null while it's
 ## checked on another thread. With no threads it's checked here.
 static func problem_soon(text: String, key: String) -> Variant:
-	_load_known()
-	if _known.has(key):
-		return _known[key]
-	if _checking.has(key):
-		return problem_now(text, key) if WorkerThreadPool.is_task_completed(_checking[key][0]) else null
-	if not CourseOutline.threaded():
-		return problem_now(text, key)
-	# Loops and corkscrews are shaped once, before any thread builds a course.
-	CourseOutline.ready_for_threads()
-	var into := []
-	var id := WorkerThreadPool.add_task(func() -> void: into.append(_problem_of(text)), false, "cup check")
-	_checking[key] = [id, into]
-	return null
+	return checks().soon(text, key)
 
 
 ## problem() for the cup in this file text, waiting for it if it's being
 ## checked on another thread.
 static func problem_now(text: String, key: String) -> String:
-	_load_known()
-	if _known.has(key):
-		return _known[key]
-	var found := ""
-	if _checking.has(key):
-		var job: Array = _checking[key]
-		_checking.erase(key)
-		WorkerThreadPool.wait_for_task_completion(job[0])
-		found = job[1][0] if not job[1].is_empty() else _problem_of(text)
-	else:
-		found = _problem_of(text)
-	_known[key] = found
-	_write_known()
-	return found
+	return checks().now(text, key)
 
 
 ## Waits for every cup being checked, for when the game quits.
 static func finish_checks() -> void:
-	for key: String in _checking.keys():
-		WorkerThreadPool.wait_for_task_completion(_checking[key][0])
-	_checking.clear()
+	checks().finish()
+
+
+static func checks() -> KeptChecks:
+	if _checks == null:
+		_checks = KeptChecks.new(KNOWN, MOST_KNOWN, _problem_of, "cup check")
+	return _checks
 
 
 ## Only touches data, so it's safe on another thread.
 static func _problem_of(text: String) -> String:
 	var data = JSON.parse_string(text)
 	return from_dict(data).problem() if data is Dictionary else "That isn't a cup."
-
-
-static func _load_known() -> void:
-	if _known_loaded:
-		return
-	_known_loaded = true
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(KNOWN)) if FileAccess.file_exists(KNOWN) else null
-	if saved is Dictionary:
-		for key in saved:
-			if saved[key] is String:
-				_known[key] = saved[key]
-
-
-static func _write_known() -> void:
-	var keys := _known.keys()
-	for key in keys.slice(0, maxi(0, keys.size() - MOST_KNOWN)):
-		_known.erase(key)
-	DirAccess.make_dir_recursive_absolute(KNOWN.get_base_dir())
-	var file := FileAccess.open(KNOWN, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(_known, "", false))
 
 
 func course_names() -> Array:

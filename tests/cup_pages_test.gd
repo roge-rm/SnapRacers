@@ -110,6 +110,7 @@ func _ready() -> void:
 	await _back_to_the_page()
 	await _your_cups_scroll()
 	await _not_ready()
+	await _courses_not_ready()
 	await _header_fits()
 	print("cup pages: %s" % ("passed" if failures == 0 else "%d failed" % failures))
 	get_tree().quit(1 if failures > 0 else 0)
@@ -334,9 +335,7 @@ func _your_cups_scroll() -> void:
 func _not_ready() -> void:
 	print("-- A cup that isn't ready")
 	# Forget earlier runs' checks, so these cups start unchecked.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(CupDesign.KNOWN))
-	CupDesign._known.clear()
-	CupDesign._known_loaded = false
+	CupDesign.checks().forget()
 	var ready := CupDesign.new()
 	ready.name = "Pages test ready cup"
 	ready.add(Tracks.path_of("peach_pit"))
@@ -377,6 +376,68 @@ func _not_ready() -> void:
 	Game.show_your_cups()
 	await frames(1)
 	check(shown.call() == [ids[0]] and (screen() as CupGrid)._unchecked.is_empty(), "with no threads it's left off straight away")
+	CourseOutline.no_threads = false
+	for path in paths:
+		DirAccess.remove_absolute(path)
+	Game.show_menu()
+	await frames(2)
+
+
+func _courses_not_ready() -> void:
+	print("-- A course of yours that isn't ready")
+	# Forget earlier runs' checks, so these courses start unchecked.
+	CourseDesign.checks().forget()
+	var good := CourseDesign.load_file(Tracks.path_of("lemon_lake"))
+	good.name = "Pages test ready course"
+	var unfinished := CourseDesign.load_file(Tracks.path_of("lemon_lake"))
+	unfinished.name = "Pages test unfinished course"
+	# The road stops short of the start.
+	unfinished.pieces.resize(unfinished.pieces.size() - 3)
+	var paths := [good.save(), unfinished.save()]
+	var shown := func() -> Array:
+		return (screen() as CupGrid)._grid.get_children().map(func(c): return c.get_meta("track", "")).filter(func(p): return p in paths)
+	var open := func() -> void:
+		Game.show_tracks(Game.MODE_TIME_TRIAL, true)
+		await frames(1)
+		(screen() as CupGrid)._turn(CupGrid.YOURS)
+	await open.call()
+	check(shown.call().size() == 2 and not (screen() as CupGrid)._unchecked.is_empty(), "both show straight away while they're checked (%s)" % [shown.call()])
+	var from := Time.get_ticks_msec()
+	while not (screen() as CupGrid)._unchecked.is_empty() and Time.get_ticks_msec() - from < 30000:
+		await frames(1)
+	await frames(1)
+	check(shown.call() == [paths[0]], "the unfinished one goes once it's checked")
+	check(paths[0] in CourseGrid.your_courses() and not paths[1] in CourseGrid.your_courses(), "and your_courses() agrees")
+	Game.show_menu()
+	await frames(2)
+	await open.call()
+	check(shown.call() == [paths[0]] and (screen() as CupGrid)._unchecked.is_empty(), "and it's left off straight away after that")
+	# Tapping one still being checked waits for it, and drops it if it isn't ready.
+	for path in paths:
+		var file := FileAccess.open(path, FileAccess.READ_WRITE)
+		file.seek_end()
+		file.store_string("\n")
+		file.close()
+	Game.show_menu()
+	await frames(2)
+	await open.call()
+	var grid := screen() as CupGrid
+	var cards := grid._grid.get_children().filter(func(c): return c.get_meta("track", "") == paths[1])
+	if cards.size() == 1:
+		(cards[0] as MenuCard).tapped.emit()
+	await frames(1)
+	check(screen() == grid and shown.call().size() <= 1 and not paths[1] in shown.call(), "tapping the unfinished one while it's checked drops it")
+	# Checked here with no threads, as on the web.
+	for path in paths:
+		var file := FileAccess.open(path, FileAccess.READ_WRITE)
+		file.seek_end()
+		file.store_string("\n")
+		file.close()
+	CourseOutline.no_threads = true
+	Game.show_menu()
+	await frames(2)
+	await open.call()
+	check(shown.call() == [paths[0]] and (screen() as CupGrid)._unchecked.is_empty(), "with no threads it's left off straight away")
 	CourseOutline.no_threads = false
 	for path in paths:
 		DirAccess.remove_absolute(path)

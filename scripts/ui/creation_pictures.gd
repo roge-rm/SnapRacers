@@ -169,6 +169,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	CourseOutline.finish_all()
 	CupDesign.finish_checks()
+	CourseDesign.finish_checks()
 	Sharing.finish_game_courses()
 
 

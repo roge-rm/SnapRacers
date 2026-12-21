@@ -529,9 +529,11 @@ func _your_cup() -> void:
 	check(builder != null and builder._save.disabled, "Make a cup starts empty, and can't be saved yet")
 	builder._name.text = "Modes Test Cup"
 	builder._name.text_changed.emit("Modes Test Cup")
-	var courses := builder.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("track"))
-	courses.filter(func(b): return b.get_meta("track") == Tracks.path_of("peach_pit"))[0].pressed.emit()
-	courses.filter(func(b): return b.get_meta("track") == course_path)[0].pressed.emit()
+	# Add a race lists only your own courses, so the game's one goes in first.
+	builder.cup.add(Tracks.path_of("peach_pit"))
+	var courses := builder.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("track", "") == course_path)
+	check(courses.size() == 1, "Add a race lists the course you built")
+	courses[0].tapped.emit()
 	check(builder.cup.races.size() == 2 and not builder._save.disabled, "adding two races makes it ready to save")
 	builder.save()
 	await frames(2)
@@ -541,21 +543,14 @@ func _your_cup() -> void:
 	var listed := picker.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("cup", "") == CupDesign.id_of(path))
 	check(picker.yours and listed.size() == 1, "and it's with your cups")
 	await frames(3)
-	check(_cup_actions_fit(listed[0]), "Change and Share fit inside the custom cup's slanted card")
-	var narrow := SubViewport.new()
-	narrow.size = Vector2i(800, 450)
-	add_child(narrow)
-	var narrow_picker := CupGrid.new(Game.MODE_GRAND_PRIX, false, true)
-	narrow.add_child(narrow_picker)
-	await frames(4)
-	var narrow_cards := narrow_picker.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("cup", "") == CupDesign.id_of(path))
-	check(narrow_cards.size() == 1 and _cup_actions_fit(narrow_cards[0]), "custom cup actions stay readable and inside the card at 800 by 450")
-	narrow.queue_free()
-	await frames(2)
+	check(listed.size() == 1 and _no_cup_actions(listed[0]), "its card has no Change or Share, which are in Your creations")
 	Game.show_cups()
 	await frames(2)
-	var yours := screen().find_children("*", "Button", true, false).filter(func(b): return b.has_meta("yours"))
-	check(yours.size() == 1, "which the Grand Prix has a card for")
+	var cups: CupGrid = screen()
+	cups._turn(CupGrid.YOURS)
+	await frames(2)
+	var yours := cups.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("cup", "") == CupDesign.id_of(path))
+	check(cups.page == CupGrid.YOURS and yours.size() == 1, "which the Grand Prix shows on its Your cups page")
 
 	# Racing it.
 	var cup := CupDesign.load_file(path)
@@ -574,19 +569,5 @@ func _your_cup() -> void:
 	DirAccess.remove_absolute(course_path)
 
 
-func _cup_actions_fit(card: MenuCard) -> bool:
-	var actions := card.find_children("*", "Button", true, false).filter(func(button): return button.text in ["Change", "Share"])
-	if actions.size() != 2 or actions[0].get_global_rect().intersects(actions[1].get_global_rect()):
-		return false
-	var face := card.get_theme_stylebox("normal") as SlantBox
-	var tilt := face.tilt_for(card.size.y)
-	var into := card.get_global_transform().affine_inverse()
-	for action in actions:
-		if action.size.y < 40.0 or action.size.x < action.get_combined_minimum_size().x:
-			return false
-		for corner in [Vector2.ZERO, Vector2(action.size.x, 0), action.size, Vector2(0, action.size.y)]:
-			var point: Vector2 = into * (action.get_global_transform() * corner)
-			var right := card.size.x - point.y * tilt - face.edge_width
-			if point.y < 0.0 or point.y > card.size.y or point.x < face.left_at(card.size, point.y) or point.x > right:
-				return false
-	return true
+func _no_cup_actions(card: MenuCard) -> bool:
+	return not card.find_children("*", "Button", true, false).any(func(button): return button.text in ["Change", "Share"])
