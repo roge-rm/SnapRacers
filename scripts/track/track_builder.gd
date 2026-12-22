@@ -42,6 +42,9 @@ const KERB_EASE := 0.8
 const ISLAND_KERB_EASE := 0.2
 const KERB_BLOCK := 1.2
 const KERB_SHORTEST := 6
+## How long the ramp up at each end of a curb is, in metres, so a kart that
+## meets the end square on drives up it instead of hitting a step.
+const KERB_RAMP := 2.0
 ## Curbs get less grip than the road, besides the bumping (see Kart).
 const KERB_GRIP := 0.9
 
@@ -842,12 +845,27 @@ func _add_kerbs() -> void:
 		for extra in mini(n / 4, 8):
 			out_run.append((run[n - 1] + extra + 1) % count)
 		outside.append([out_run, -turning[i]])
-	for kerb in inside + outside:
-		_kerb_run(kerb[0], kerb[1])
+	for side: int in [1, -1]:
+		# Curbs that meet or overlap are laid as one, with no ramps between.
+		var kerbed := PackedByteArray()
+		kerbed.resize(count)
+		for kerb in inside + outside:
+			if kerb[1] == side:
+				_mark_kerb(kerb[0], side, kerbed)
+		var from := maxi(kerbed.find(0), 0)
+		var run: Array[int] = []
+		for i in count + 1:
+			var at := (from + i) % count
+			if i < count and kerbed[at] == 1:
+				run.append(at)
+			elif not run.is_empty():
+				_add_kerb(run, side)
+				run = []
 
 
-## One run of curb down one side (1 right, -1 left), where the road allows.
-func _kerb_run(samples: Array, side: int) -> void:
+## Marks the samples of one corner's curb down one side (1 right, -1 left),
+## where the road allows.
+func _mark_kerb(samples: Array, side: int, kerbed: PackedByteArray) -> void:
 	var usable: Array[int] = []
 	for k in samples:
 		var piece := track.pieces[track.piece_of[k]]
@@ -863,7 +881,30 @@ func _kerb_run(samples: Array, side: int) -> void:
 		pieces_of_run[-1].append(usable[n])
 	for run in pieces_of_run:
 		if run.size() >= KERB_SHORTEST:
-			_add_kerb(run, side)
+			for k in run:
+				kerbed[k] = 1
+
+
+## How much of its full height a curb has at each of a run of samples, from
+## nothing at both ends up to 1 over KERB_RAMP.
+func _kerb_rises(run: Array) -> PackedFloat32Array:
+	var rises := PackedFloat32Array()
+	rises.resize(run.size())
+	var along := 0.0
+	for n in run.size():
+		if n > 0:
+			along += _metres_between(run[n - 1], run[n])
+		rises[n] = minf(along / KERB_RAMP, 1.0)
+	along = 0.0
+	for n in range(run.size() - 1, -1, -1):
+		if n < run.size() - 1:
+			along += _metres_between(run[n], run[n + 1])
+		rises[n] = minf(along / KERB_RAMP, rises[n])
+	return rises
+
+
+func _metres_between(a: int, b: int) -> float:
+	return (track.distances[b] if b > a else track.length) - track.distances[a]
 
 
 ## Leave a gap in the curbs where another stretch of road crosses them.
@@ -901,15 +942,7 @@ func _add_kerb(run: Array, side: int) -> void:
 	var outer := (half + TrackPath.KERB) * side
 	var ramp := (half + 0.3) * side
 	var top := (half + TrackPath.KERB - KERB_EASE) * side
-	# Across the curb, up a little ramp from the road, over the ridged top and
-	# down to the grass, listed so each edge faces up and out.
-	var across := [
-		[Vector2(inner, 0.0), Vector2(ramp, KERB_HEIGHT)],
-		[Vector2(ramp, KERB_HEIGHT), Vector2(top, KERB_HEIGHT)],
-		[Vector2(top, KERB_HEIGHT), Vector2(outer, 0.0)],
-	]
-	if side < 0:
-		across = across.map(func(e): return [e[1], e[0]])
+	var rises := _kerb_rises(run)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for n in run.size() - 1:
@@ -917,8 +950,17 @@ func _add_kerb(run: Array, side: int) -> void:
 		var b: int = run[n + 1]
 		var red := int(track.distances[a] / KERB_BLOCK) % 2 == 0
 		var colour := Color(_theme.curbs[0] if red else _theme.curbs[1])
-		for edge in across:
-			_sweep(tool, a, b, edge[0], edge[1], colour, KIND["kerb"])
+		# Across the curb, up a little ramp from the road, over the ridged top
+		# and down to the grass, listed so each edge faces up and out.
+		var high_a := KERB_HEIGHT * rises[n]
+		var high_b := KERB_HEIGHT * rises[n + 1]
+		var across_a := [Vector2(inner, 0.0), Vector2(ramp, high_a), Vector2(top, high_a), Vector2(outer, 0.0)]
+		var across_b := [Vector2(inner, 0.0), Vector2(ramp, high_b), Vector2(top, high_b), Vector2(outer, 0.0)]
+		if side < 0:
+			across_a.reverse()
+			across_b.reverse()
+		for i in 3:
+			_sweep_moving(tool, a, b, [across_a[i], across_a[i + 1], across_b[i], across_b[i + 1]], colour, KIND["kerb"])
 	var mesh := tool.commit()
 	var body := StaticBody3D.new()
 	body.collision_layer = Kart.LAYER_WORLD
@@ -1012,6 +1054,19 @@ func _split_kerb(samples: Array[int], side: int, island: bool) -> void:
 	var dirt := piece.branch_surface(branch) == "dirt" and piece.surface != "dirt"
 	var colours: Array = DIRT_EDGE if dirt else _theme.curbs
 	var block := KERB_BLOCK * (2.0 if dirt else 1.0)
+	# It ramps up at its own ends too, like _add_kerb()'s: the split's ends,
+	# and where a jump's kicker and landing cut it off.
+	var rises := PackedFloat32Array()
+	rises.resize(samples.size())
+	var stretch: Array[int] = []
+	for n in samples.size() + 1:
+		if n < samples.size() and track.branch_flat(samples[n], branch):
+			stretch.append(samples[n])
+		elif not stretch.is_empty():
+			var part := _kerb_rises(stretch)
+			for i in part.size():
+				rises[n - part.size() + i] = part[i]
+			stretch = []
 	for n in samples.size() - 1:
 		var a: int = samples[n]
 		var b: int = samples[n + 1]
@@ -1019,12 +1074,12 @@ func _split_kerb(samples: Array[int], side: int, island: bool) -> void:
 			continue
 		var fade_a := 0.0 if not island and n == 0 else 1.0
 		var fade_b := 0.0 if not island and n == samples.size() - 2 else 1.0
-		var ends := [_split_kerb_across(a, side, island, false, fade_a), _split_kerb_across(b, side, island, false, fade_b)]
+		var ends := [_split_kerb_across(a, side, island, false, fade_a, rises[n]), _split_kerb_across(b, side, island, false, fade_b, rises[n + 1])]
 		if ends[0].is_empty() and ends[1].is_empty():
 			continue
 		for e in 2:
 			if ends[e].is_empty():
-				ends[e] = _split_kerb_across(a if e == 0 else b, side, island, true, fade_a if e == 0 else fade_b)
+				ends[e] = _split_kerb_across(a if e == 0 else b, side, island, true, fade_a if e == 0 else fade_b, rises[n + e])
 		var red := int(track.distances[a] / block) % 2 == 0
 		var colour := Color(colours[0] if red else colours[1])
 		for i in 3:
@@ -1051,8 +1106,8 @@ func _split_kerb(samples: Array[int], side: int, island: bool) -> void:
 ## Across a split's curb at sample k, as three edges like _add_kerb()'s, or
 ## empty where there's no room for it. With `flat` a curb with no room comes
 ## out as a sliver, to close off one that ends between samples. `fade` scales
-## its size, and at 0 it's a sliver.
-func _split_kerb_across(k: int, side: int, island: bool, flat := false, fade := 1.0) -> Array:
+## its size, and at 0 it's a sliver. `rise` scales only its height.
+func _split_kerb_across(k: int, side: int, island: bool, flat := false, fade := 1.0, rise := 1.0) -> Array:
 	var strips := _split_strips(k)
 	var edge: float
 	var out := side
@@ -1072,7 +1127,7 @@ func _split_kerb_across(k: int, side: int, island: bool, flat := false, fade := 
 			return []
 		wide = 0.0
 	var scale := wide / TrackPath.KERB
-	var height := KERB_HEIGHT * scale
+	var height := KERB_HEIGHT * scale * rise
 	var ramp := edge + 0.3 * scale * out
 	# An island's curb keeps a short edge, so the island's grass starts
 	# where karts are used to it.
