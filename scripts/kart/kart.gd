@@ -39,6 +39,15 @@ const BUMP_START := 1.5
 const BUMP_STIFFNESS := 14.0
 ## The bump stop is damped too, or the kart bounces off it going around a loop.
 const BUMP_DAMPING := 3.0
+## The most a spring can push, as a multiple of what its wheel carries standing
+## still. A wheel that meets the edge of a curb or a wall top squashes its
+## spring all in one step, which would fire the kart into the air.
+const MOST_LOAD := 8.0
+## How much upward speed the body can pick up from bumping into things, in
+## m/s, and how fast that comes back, in m/s a second. Landing isn't counted,
+## and the springs and ramps still lift it as far as they like.
+const MOST_RISE := 2.0
+const RISE_BACK := 4.0
 const MAX_STEER := deg_to_rad(30.0)
 ## How far the front wheels look turned at full lock. At speed they really
 ## turn only a degree or two, which nobody could see, so they show how much of
@@ -659,6 +668,7 @@ var _impact := {} # part index -> recent knocks, in newton seconds
 var _breaking: Array[int] = []
 var _last_velocity := Vector3.ZERO
 var _last_applied := Vector3.ZERO
+var _rise_left := MOST_RISE # upward speed it can still pick up from bumps
 var _break_wait := 0.0
 ## The grip the driven wheels had left for driving last step, for each
 ## newton of weight they carry standing still, taking the one with least.
@@ -1487,6 +1497,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		_reset_asked = false
 		_reset(state)
 	_reset_held = controls.reset
+	_hold_down(state)
 	slowdown_left = maxf(slowdown_left - dt, 0.0)
 	# Locked before the start, it brakes and won't drive.
 	var held := locked
@@ -1621,6 +1632,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var bump := maxf(squash - SUSPENSION_TRAVEL * BUMP_START, 0.0) * w.spring * BUMP_STIFFNESS
 		var damping := w.damper * (BUMP_DAMPING if bump > 0.0 else 1.0)
 		var load := maxf(w.spring * squash + w.spring_offset + bump - damping * stretch_rate, 0.0)
+		load = minf(load, w.standing_load * MOST_LOAD)
 		w.load = load
 
 		var normal: Vector3 = hit.normal
@@ -2103,6 +2115,22 @@ static func ground_drag(ground: float, offroad: float) -> float:
 ## engine, tires, air and gravity did. The physics engine's contact impulses
 ## come out well under the real knock, so they only share it out between the
 ## parts that were touching something.
+## Takes off the upward speed the body got from bumping into something past
+## what it's allowed (see MOST_RISE), so hitting a wall, a curb or a stack of
+## tires stops it or turns it instead of throwing it into the air.
+func _hold_down(state: PhysicsDirectBodyState3D) -> void:
+	_rise_left = minf(_rise_left + RISE_BACK * state.step, MOST_RISE)
+	if sticking or state.get_contact_count() == 0:
+		return
+	var meant := _last_velocity.y + (_last_applied.y / mass - KartStats.gravity()) * state.step
+	var rise := state.linear_velocity.y - maxf(meant, 0.0)
+	if rise <= 0.0:
+		return
+	var kept := minf(rise, _rise_left)
+	_rise_left -= kept
+	state.linear_velocity.y -= rise - kept
+
+
 ## Breaks scenery the kart's gone into hard enough (see WorldDamage). Only
 ## the kart's own device decides, and tells the others. Going through
 ## something small only slows it down a bit.

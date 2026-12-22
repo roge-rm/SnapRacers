@@ -52,6 +52,24 @@ func kart_at(where: Transform3D, speed: float) -> Kart:
 	return kart
 
 
+## Drives onto a ledge `tall` metres high, and says how far above it the kart
+## gets.
+func hit_ledge(at: Vector3, tall: float, speed: float) -> float:
+	var road := road_pad(at + Vector3(0.0, -0.04, 0.0), Vector3(8.0, 0.08, 60.0))
+	var ledge := road_pad(at + Vector3(0.0, tall * 0.5, -60.0), Vector3(8.0, tall, 90.0))
+	var kart := kart_at(Transform3D(Basis.IDENTITY, at + Vector3(0.0, 0.35, 5.0)), speed)
+	await frames(2)
+	var start := kart.global_position.y
+	var top := start
+	for i in 120:
+		await physics_frame
+		top = maxf(top, kart.global_position.y)
+	for thing: Node in [kart, road, ledge]:
+		thing.queue_free()
+	await frames(2)
+	return top - start - tall
+
+
 func _run() -> void:
 	world = Node3D.new()
 	root.add_child(world)
@@ -108,6 +126,13 @@ func _run() -> void:
 			check(airborne > 0.1, "riding a curb at %d m/s throws the wheels into the air (%.2f of the time)" % [speed, airborne])
 		else:
 			check(airborne < 0.03, "at %d m/s a curb only rumbles (%.2f of the time in the air)" % [speed, airborne])
+
+	# Going square onto the open end of a curb, or into a low ledge, bumps the
+	# kart without throwing it into the air.
+	for tall: float in [0.1, 0.3]:
+		for speed: float in [20.0, 30.0]:
+			var rise := await hit_ledge(Vector3(-120.0, 0.0, 60.0), tall, speed)
+			check(rise < 0.2, "hitting a %.1f m ledge at %d m/s doesn't throw it up (%.2f m)" % [tall, speed, rise])
 
 	# Running wide onto the grass at speed, and coasting.
 	var off := track.frame_at(40.0)
