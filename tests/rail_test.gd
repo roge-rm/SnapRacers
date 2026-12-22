@@ -185,7 +185,7 @@ func _holes(rects: Array[Rect2]) -> void:
 func _groups(count: int) -> void:
 	var rail := RailBox.new()
 	rail.position = Vector2(20, 20)
-	rail.size = Vector2(48, 640)
+	rail.size = Vector2(BuilderStyle.RAIL_TAB.x, 692)
 	rail.add_theme_constant_override("separation", 0)
 	add_child(rail)
 	var tabs: Array[IconButton] = []
@@ -198,7 +198,7 @@ func _groups(count: int) -> void:
 	safe.flow(rail)
 	await frames()
 	var original := tabs.map(func(tab: IconButton) -> Vector2: return tab.position)
-	var hole := Rect2(20, 310, 32, 40)
+	var hole := Rect2(20, 346, 32, 40)
 	_holes([hole])
 	safe.refit()
 	await frames()
@@ -212,7 +212,7 @@ func _groups(count: int) -> void:
 	tabs[ceili(count * 0.5) - 1].grab_focus()
 	check(tabs[ceili(count * 0.5) - 1].find_next_valid_focus() == tabs[ceili(count * 0.5)], "focus crosses the centre gap in category order")
 	# Enlarging the rail stretches only the gap.
-	rail.size.y = 700
+	rail.size.y = 740
 	safe.refit()
 	await frames()
 	_check_groups(rail, tabs, hole, "%d tabs after growing" % count)
@@ -221,13 +221,13 @@ func _groups(count: int) -> void:
 	await frames()
 	if count == 9:
 		check(gap.size_flags_vertical == Control.SIZE_FILL, "shrinking the rail falls back when a group would meet the cutout")
-	rail.size.y = 640
+	rail.size.y = 692
 	safe.refit()
 	await frames()
 	_check_groups(rail, tabs, hole, "%d tabs after shrinking and restoring" % count)
 	# This hole cannot fit between equal groups, so normal flow moves only
 	# the tabs that would meet it.
-	rail.size.y = 640
+	rail.size.y = 692
 	hole = Rect2(20, 210, 32, 24)
 	_holes([hole])
 	safe.refit()
@@ -241,7 +241,7 @@ func _groups(count: int) -> void:
 	await frames()
 	check(tabs.map(func(tab: IconButton) -> Vector2: return tab.position) == original and not gap.visible and gap.custom_minimum_size == Vector2.ZERO, "%d tabs restore their original layout without a cutout" % count)
 	# A hole elsewhere on the screen does not spread the rail apart.
-	_holes([Rect2(800, 310, 32, 40)])
+	_holes([Rect2(800, 346, 32, 40)])
 	safe.refit()
 	await frames()
 	check(tabs.map(func(tab: IconButton) -> Vector2: return tab.position) == original, "%d tabs stay together for a cutout on the other side" % count)
@@ -290,12 +290,35 @@ func _ordinary_flow(horizontal: bool) -> void:
 	await frames()
 
 
+## Every tab shows its name, the same as its drawer's heading, and they all
+## fit in the drawer without scrolling.
+func _check_names(ui: Control) -> void:
+	var what := "garage" if ui is GarageUI else "driver" if ui is DriverUI else "track editor"
+	var drawer: Rect2 = ui._drawer.get_global_rect()
+	var wrong := []
+	if ui is DriverUI:
+		ui.design = CharacterDesign.new()
+	for i in ui._rail.size():
+		var tab: IconButton = ui._rail[i]
+		if ui is DriverUI:
+			ui.show_slot(DriverUI.SLOTS[i][0])
+		else:
+			ui._show_category(i)
+		if " ".join(tab.caption_lines()).to_upper() != ui._heading.text or not drawer.encloses(tab.get_global_rect()):
+			wrong.append(tab.caption)
+		for line in tab.caption_lines():
+			if tab._caption_width(line) > tab.size.x + IconButton.CAPTION_OVER * 2.0:
+				wrong.append(line + " is too wide")
+	check(wrong.is_empty() and drawer.end.y <= ui.size.y, "%s tabs all show their drawer's name and fit %s" % [what, wrong])
+
+
 func _builders() -> void:
 	for ui in [GarageUI.new(), DriverUI.new(), TrackEditorUI.new()]:
 		add_child(ui)
 		await frames()
 		if ui is TrackEditorUI:
 			check(ui._rail.size() == 10 and ui._rail[4].picture == "banked" and ui._rail[9].picture == "ground", "the track editor has ten native rail tabs including Banked and Ground")
+		_check_names(ui)
 		var rail: RailBox = ui._rail_box
 		var safe: SafeArea = ui.find_child("SafeArea", false, false)
 		var rect := rail.get_global_rect()

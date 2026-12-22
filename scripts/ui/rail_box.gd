@@ -7,8 +7,13 @@ extends VBoxContainer
 ## thin yellow line along the band's inner side. A gap SafeArea leaves for a camera hole gets a
 ## thin line across the band.
 
+## How high a tab is on a screen too short for all of them with their names.
+const SHORT_TAB := 40.0
+
 ## The drawer it's in, whose backing has the band.
 var drawer: Control
+## Each tab's height with its name showing.
+var _tall := {}
 
 
 func _ready() -> void:
@@ -17,6 +22,23 @@ func _ready() -> void:
 	if drawer != null:
 		drawer.resized.connect(queue_redraw)
 		drawer.item_rect_changed.connect(queue_redraw)
+		drawer.resized.connect(_fit_tabs)
+		_fit_tabs()
+
+
+## Leaves the names off when the drawer's too short for them. It goes by
+## where the drawer was put, since its own size can't be less than the tabs.
+func _fit_tabs() -> void:
+	var tabs := get_children().filter(func(c: Node) -> bool: return c is IconButton)
+	var wanted := 0.0
+	for tab: IconButton in tabs:
+		if not _tall.has(tab):
+			_tall[tab] = tab.custom_minimum_size.y
+		wanted += _tall[tab]
+	var room := drawer.get_parent_area_size().y * (drawer.anchor_bottom - drawer.anchor_top) + drawer.offset_bottom - drawer.offset_top
+	room -= drawer.get_theme_stylebox("panel").get_minimum_size().y
+	for tab: IconButton in tabs:
+		tab.custom_minimum_size.y = _tall[tab] if wanted <= room else minf(_tall[tab], SHORT_TAB)
 
 
 ## The lower half's first tab, if both end-aligned groups clear the cutouts.

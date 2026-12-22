@@ -142,6 +142,7 @@ func _ready() -> void:
 	await _snapping(parts)
 	await _controller(parts)
 	await _suspension()
+	await _panels()
 	await _camera()
 	await _camera_hole()
 	await _loose_and_new(parts)
@@ -708,6 +709,57 @@ func _suspension() -> void:
 	garage.select(-1)
 	garage._rebuild()
 	await frames(2)
+
+
+## The part menu keeps off the picked out part, and the FRONT marker shows
+## clear of the panels, for a wide phone and a narrower one.
+func _panels() -> void:
+	var ui := garage.ui
+	var original := garage.design
+	var window := get_window()
+	var was := window.size
+	for wide in [1600, 1280]:
+		window.size = Vector2i(wide, 720)
+		await frames(3)
+		check(ui.size == Vector2(wide, 720), "the garage is %d by 720 (%s)" % [wide, ui.size])
+		for key in ["", "quarter_mile", "fire_chief", "night_shift"]:
+			garage.design = original if key == "" else Game.stock_kart(key).duplicate_design()
+			garage.select(-1)
+			garage._rebuild()
+			garage.show_view("angle")
+			await frames(3)
+			var label := "%s at %d wide" % ["the starter" if key == "" else key, wide]
+			var front := garage._screen_box(garage._corners(garage._front_box()))
+			check(not front.intersects(ui._drive.get_global_rect()) and not front.intersects(ui._race.get_global_rect()), "%s: Test drive and Race are off the FRONT marker" % label)
+			check(ui._drawer.visible and not front.intersects(ui._drawer.get_global_rect()) and Rect2(Vector2.ZERO, ui.size).encloses(front), "%s: and all of it shows beside the drawer" % label)
+			var over := []
+			var most := 0
+			for i in garage.design.parts.size():
+				garage.select(i)
+				await frames(2)
+				var menu: Rect2 = ui._actions.get_global_rect()
+				if not ui._actions.visible or menu.intersects(garage._screen_box(garage._corners(garage._part_box(i)))):
+					over.append(garage.design.parts[i].id)
+				most = maxi(most, range(garage.design.parts.size()).filter(func(j: int) -> bool: return menu.intersects(garage._screen_box(garage._corners(garage._part_box(j))))).size())
+			check(over.is_empty(), "%s: the part menu is off every part picked out %s" % [label, over])
+			check(most <= garage.design.parts.size() * 0.1, "%s: and off nearly all of the kart (over %d of %d parts at most)" % [label, most, garage.design.parts.size()])
+			check(not ui._actions.get_global_rect().intersects(ui._bottom.get_global_rect()), "%s: and off the race buttons" % label)
+	# Slid under the menu, the part sends it to another corner.
+	garage.design = original
+	garage._rebuild()
+	garage.show_view("angle")
+	garage.select(0)
+	await frames(2)
+	var part := garage._screen_box(garage._corners(garage._part_box(0)))
+	garage._pan(ui._actions.get_global_rect().get_center() - part.get_center())
+	await frames(3)
+	part = garage._screen_box(garage._corners(garage._part_box(0)))
+	var moved: Rect2 = ui._actions.get_global_rect()
+	check(ui._corner != Control.PRESET_BOTTOM_RIGHT and not moved.intersects(part) and Rect2(Vector2.ZERO, ui.size).encloses(moved), "the part menu goes to another corner when the part's under it")
+	garage.select(-1)
+	garage.show_view("angle")
+	window.size = was
+	await frames(3)
 
 
 func _camera() -> void:

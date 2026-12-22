@@ -611,8 +611,8 @@ func _build_drawer() -> void:
 	var tabs: Array = CATEGORIES.map(func(c): return [c[0], c[1]]) + [["Landmarks", "landmarks"], ["Paint", "paint"], ["Ground", "ground"]]
 	for i in tabs.size():
 		var tab := BuilderStyle.rail_tab(tabs[i][1], tabs[i][0])
-		# Shorter than the garage's, so all ten fit a short screen.
-		tab.custom_minimum_size.y = 40.0
+		# Shorter than the garage's, so all ten fit round a camera hole.
+		tab.custom_minimum_size.y = 56.0
 		tab.pressed.connect(_show_category.bind(i))
 		rail.add_child(tab)
 		_rail.append(tab)

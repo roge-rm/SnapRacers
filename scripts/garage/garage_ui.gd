@@ -13,7 +13,7 @@ extends Control
 ##
 ## A part in hand shows in a chip under the toolbar, with the arrows, up and
 ## down, turn, flip, way on, slide and place in the bottom right. Tap a part on the kart and its
-## actions pop up beside it. Painting, the colours are in a drawer down the
+## actions come up in a bottom corner. Painting, the colours are in a drawer down the
 ## right. Race and test drive are along the bottom.
 
 signal part_chosen(id: String)
@@ -198,9 +198,12 @@ var _way: Button
 var _slide: Button
 var _actions: PanelContainer
 var _action_title: Label
-var _suspension: HBoxContainer
+var _suspension: VBoxContainer
 var _suspension_buttons: Array[Button] = []
-var _anchor := Vector2.ZERO
+## The corner the actions are in, and where the picked out part is on screen.
+var _corner := PRESET_BOTTOM_RIGHT
+var _picked := Rect2()
+var _safe: SafeArea
 var _painting: ColourDrawer
 var _palette: ColourPalette
 var _paint_colour := Color(PAINTS[0])
@@ -235,6 +238,7 @@ func _ready() -> void:
 	_build_held_chip()
 	_build_placing()
 	_build_actions()
+	_dock_actions(PRESET_BOTTOM_RIGHT)
 	_build_painting()
 	_build_bottom()
 	_build_dialogs()
@@ -243,6 +247,7 @@ func _ready() -> void:
 	# Nothing hides under a camera hole.
 	var safe := SafeArea.new()
 	add_child(safe)
+	_safe = safe
 	for panel in [_toolbar, _drawer_handle, _stats_chip, _stats_card, _held_chip, _placing, _actions, _painting, _painting.handle, _bottom]:
 		safe.watch(panel)
 	safe.watch(_drawer, true)
@@ -275,6 +280,8 @@ func set_kart_name(text: String) -> void:
 func set_mode(mode: Mode, what: String, moves := {}) -> void:
 	if mode != _mode:
 		_peek = false
+		if mode == Mode.SELECTED:
+			_dock_actions(PRESET_BOTTOM_RIGHT)
 	_mode = mode
 	for button in _turn_buttons:
 		button.disabled = not moves.get("turn", true)
@@ -286,7 +293,14 @@ func set_mode(mode: Mode, what: String, moves := {}) -> void:
 	_actions.visible = mode == Mode.SELECTED
 	_suspension.visible = mode == Mode.SELECTED and moves.has("suspension")
 	for i in _suspension_buttons.size():
-		_suspension_buttons[i].set_pressed_no_signal(["soft", "medium", "hard"][i] == moves.get("suspension", ""))
+		var button := _suspension_buttons[i]
+		var on: bool = ["soft", "medium", "hard"][i] == moves.get("suspension", "")
+		button.set_pressed_no_signal(on)
+		# A toggle that's on is drawn as pressed, so that's outlined too.
+		button.remove_theme_stylebox_override("pressed")
+		MenuStyle.mark(button, on)
+		if on:
+			button.add_theme_stylebox_override("pressed", button.get_theme_stylebox("normal"))
 	_painting.set_shown(mode == Mode.PAINTING)
 	_paint.on = mode == Mode.PAINTING
 	match mode:
@@ -333,11 +347,21 @@ func paint_colour() -> Color:
 	return _paint_colour
 
 
-## Where the picked out part is on the screen, so its actions sit beside it.
-func set_selection_anchor(pos: Vector2) -> void:
-	_anchor = pos
+## Where the picked out part is on the screen, so its actions stay off it.
+func set_selection_rect(rect: Rect2) -> void:
+	_picked = rect
 	if _actions.visible:
 		_place_actions()
+
+
+## The part of the screen the panels leave clear while you're building, with
+## the drawer out. It goes by where they were put, so it's right before the
+## first frame.
+func open_room() -> Rect2:
+	var screen := get_viewport_rect().size
+	var from := Vector2(_drawer.offset_left + _drawer.get_combined_minimum_size().x, _toolbar.offset_top + _toolbar.get_combined_minimum_size().y)
+	var to := Vector2(screen.x, screen.y + _bottom.offset_bottom - _race.get_combined_minimum_size().y)
+	return Rect2(from, to - from).grow(-UiKit.GAP_S)
 
 
 func show_stats(stats: KartStats, problems: Array[String]) -> void:
@@ -393,7 +417,10 @@ func _show_status() -> void:
 
 
 func _process(delta: float) -> void:
-	BuilderStyle.slide_clear(_bottom, [_drawer, _drawer_handle], [_stats_card, _placing, _actions, _painting, _painting.handle])
+	var left: Array = [_drawer, _drawer_handle]
+	var right: Array = [_stats_card, _placing, _painting, _painting.handle]
+	(right if _corner in [PRESET_BOTTOM_RIGHT, PRESET_TOP_RIGHT] else left).append(_actions)
+	BuilderStyle.slide_clear(_bottom, left, right)
 	if _toast_left > 0.0:
 		_toast_left -= delta
 		if _toast_left <= 0.0:
@@ -798,61 +825,113 @@ func _build_placing() -> void:
 	column.add_child(_place)
 
 
-## A picked out part's actions, which float beside it.
+## A picked out part's actions, in a corner clear of the part: its name, a
+## wheel's suspension, then even buttons with Delete last past a line.
 func _build_actions() -> void:
 	_actions = PanelContainer.new()
-	_actions.add_theme_stylebox_override("panel", BuilderStyle.scrim(8, 6, 0.75))
+	_actions.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
 	add_child(_actions)
 	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", UiKit.GAP_S)
 	_actions.add_child(column)
-	var row := HBoxContainer.new()
-	column.add_child(row)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", UiKit.GAP_S)
+	column.add_child(top)
 	_action_title = Label.new()
-	_action_title.theme_type_variation = "SmallLabel"
-	_action_title.custom_minimum_size = Vector2(150, 0)
-	_action_title.clip_text = true
-	row.add_child(_action_title)
-	row.add_child(BuilderStyle.word("Move", UiKit.ACCENT, func() -> void: move_pressed.emit()))
-	var turn := BuilderStyle.word("Turn", UiKit.ACCENT, func() -> void: turn_pressed.emit())
-	_turn_buttons.append(turn)
-	row.add_child(turn)
-	row.add_child(BuilderStyle.word("Copy", UiKit.ACCENT, func() -> void: copy_pressed.emit()))
-	row.add_child(BuilderStyle.word("Delete", DANGER, func() -> void: delete_pressed.emit()))
+	_action_title.theme_type_variation = "CardTitleLabel"
+	_action_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_action_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	_action_title.size_flags_vertical = SIZE_SHRINK_CENTER
+	top.add_child(_action_title)
 	var close := IconButton.new("close", "Done")
-	close.custom_minimum_size = Vector2(40, 40)
+	close.size_flags_vertical = SIZE_SHRINK_BEGIN
 	close.pressed.connect(func() -> void: deselect_pressed.emit())
-	row.add_child(close)
-	_suspension = HBoxContainer.new()
-	_suspension.add_theme_constant_override("separation", 8)
+	top.add_child(close)
+
+	_suspension = VBoxContainer.new()
+	_suspension.add_theme_constant_override("separation", UiKit.GAP_XS)
 	column.add_child(_suspension)
 	var label := Label.new()
 	label.text = "Suspension"
 	label.theme_type_variation = "SmallLabel"
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.mouse_filter = MOUSE_FILTER_PASS
 	label.tooltip_text = "S or LB/RB changes suspension"
 	_suspension.add_child(label)
+	var presets := HBoxContainer.new()
+	presets.add_theme_constant_override("separation", UiKit.GAP_S)
+	_suspension.add_child(presets)
 	for preset in ["soft", "medium", "hard"]:
 		var button := Button.new()
-		BuilderStyle.chip(button, preset)
+		button.text = preset.capitalize()
 		button.toggle_mode = true
-		button.tooltip_text = "%s suspension (S or LB/RB to change)" % preset.capitalize()
+		button.focus_mode = FOCUS_ALL
 		button.pressed.connect(func() -> void: suspension_chosen.emit(preset))
-		_suspension.add_child(button)
+		button.theme_type_variation = "SnugChoiceButton"
+		button.custom_minimum_size = Vector2(0, 48)
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		button.tooltip_text = "%s suspension (S or LB/RB to change)" % preset.capitalize()
+		presets.add_child(button)
 		_suspension_buttons.append(button)
 
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiKit.GAP_S)
+	column.add_child(row)
+	var turn := BuilderStyle.word("Turn", UiKit.ACCENT, func() -> void: turn_pressed.emit())
+	_turn_buttons.append(turn)
+	var delete := BuilderStyle.word("Delete", DANGER, func() -> void: delete_pressed.emit())
+	for button: Button in [
+		BuilderStyle.word("Move", UiKit.ACCENT, func() -> void: move_pressed.emit()), turn,
+		BuilderStyle.word("Copy", UiKit.ACCENT, func() -> void: copy_pressed.emit()), delete,
+	]:
+		BuilderStyle.straighten(button)
+		button.custom_minimum_size.x = 86.0
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		if button == delete:
+			row.add_child(VSeparator.new())
+		row.add_child(button)
 
-## Under the part where there's room, otherwise over it, and always on screen.
+
+## Moves the actions to another corner if they're over the picked out part.
+## They stay put while they're clear of it, so they don't jump about.
 func _place_actions() -> void:
-	_actions.reset_size()
-	var bar := _actions.size
-	var screen := size
-	var bottom_limit := screen.y - 150.0
-	var y := _anchor.y + 44.0
-	if y + bar.y > bottom_limit:
-		y = _anchor.y - 44.0 - bar.y
-	y = clampf(y, 64.0, maxf(bottom_limit - bar.y, 64.0))
-	var x := clampf(_anchor.x - bar.x * 0.5, 8.0, maxf(screen.x - bar.x - 8.0, 8.0))
-	_actions.position = Vector2(x, y)
+	if not _actions.get_global_rect().intersects(_picked):
+		return
+	var best := _corner
+	var least := INF
+	for corner in [_corner, PRESET_BOTTOM_RIGHT, PRESET_BOTTOM_LEFT, PRESET_TOP_RIGHT, PRESET_TOP_LEFT]:
+		var over := _actions_rect(corner).intersection(_picked).get_area()
+		if over < least:
+			least = over
+			best = corner
+	if best != _corner:
+		_dock_actions(best)
+
+
+## Where the actions go in a corner, under the toolbar's row in a top one.
+func _actions_rect(corner: LayoutPreset) -> Rect2:
+	var bar := _actions.get_combined_minimum_size()
+	var at := Vector2(8.0, 66.0)
+	if corner in [PRESET_BOTTOM_RIGHT, PRESET_TOP_RIGHT]:
+		at.x = size.x - 8.0 - bar.x
+	if corner in [PRESET_BOTTOM_RIGHT, PRESET_BOTTOM_LEFT]:
+		at.y = size.y - 8.0 - bar.y
+	return Rect2(at, bar)
+
+
+func _dock_actions(corner: LayoutPreset) -> void:
+	_corner = corner
+	var right := corner in [PRESET_BOTTOM_RIGHT, PRESET_TOP_RIGHT]
+	var bottom := corner in [PRESET_BOTTOM_RIGHT, PRESET_BOTTOM_LEFT]
+	_actions.set_anchors_preset(corner)
+	_actions.grow_horizontal = GROW_DIRECTION_BEGIN if right else GROW_DIRECTION_END
+	_actions.grow_vertical = GROW_DIRECTION_BEGIN if bottom else GROW_DIRECTION_END
+	# Both sides at the same place, so it's only ever as big as what's in it.
+	_actions.offset_left = -8.0 if right else 8.0
+	_actions.offset_right = _actions.offset_left
+	_actions.offset_top = -8.0 if bottom else 66.0
+	_actions.offset_bottom = _actions.offset_top
+	if _safe != null:
+		_safe.moved(_actions)
 
 
 func _build_painting() -> void:

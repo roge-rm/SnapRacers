@@ -442,7 +442,7 @@ func _garage_shots() -> void:
 	PadFocus.using_pad = true
 	garage.ui._rail[3].grab_focus()
 	await save("garage_focus")
-	garage.ui._tiles.get_child(1).grab_focus()
+	garage.ui.part_tiles.values()[1].grab_focus()
 	await save("garage_tile_focus")
 	PadFocus.using_pad = false
 	get_viewport().gui_release_focus()
@@ -457,7 +457,14 @@ func _garage_shots() -> void:
 	garage.select(0)
 	await frames(5)
 	await save("garage_selected")
+	garage.select(range(garage.design.parts.size()).filter(func(i: int) -> bool: return KartDesign.is_wheel(garage.design.parts[i].id))[0])
+	await frames(5)
+	await save("garage_wheel")
 	garage.select(-1)
+	for view in ["front", "side", "top"]:
+		garage.show_view(view)
+		await save("garage_view_" + view)
+	garage.show_view("angle")
 	garage.set_painting(true)
 	await save("garage_paint")
 	garage.set_painting(false)

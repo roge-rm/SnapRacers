@@ -26,8 +26,9 @@ const BUTTON_LEAN := 0.0
 const DIVIDER := Color(1, 1, 1, 0.2)
 ## The darker band behind a drawer's rail of tabs.
 const RAIL_BAND := Color(0, 0, 0, 0.35)
-## A rail tab's size, and the room between the rail and the tiles.
-const RAIL_TAB := Vector2(48, 52)
+## A rail tab's size, with room for its name under the picture, and the room
+## between the rail and the tiles.
+const RAIL_TAB := Vector2(66, 60)
 const RAIL_GAP := 14.0
 ## How far above and below the buttons a toolbar's backing reaches, so it's
 ## IconButton.SIZE plus twice this high.
@@ -181,9 +182,10 @@ static func dress_drawer(drawer: PanelContainer, row: HBoxContainer) -> RailBox:
 	return rail
 
 
-## A tab for a drawer's rail.
-static func rail_tab(picture: String, tip: String) -> IconButton:
-	var tab := IconButton.new(picture, tip)
+## A tab for a drawer's rail, with its name under its picture.
+static func rail_tab(picture: String, title: String) -> IconButton:
+	var tab := IconButton.new(picture, title)
+	tab.caption = title
 	tab.custom_minimum_size = RAIL_TAB
 	tab.look = "rail"
 	return tab

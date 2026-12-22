@@ -32,6 +32,10 @@ const DOT_COLOURS := {
 	"pin": Color("#36aebf"), "hole": Color("#36aebf"), "axle": Color("#36aebf"), "axle_hole": Color("#36aebf"), "hub": Color("#36aebf"),
 	"hinge_a": Color("#da8540"), "hinge_b": Color("#da8540"), "ball": Color("#da8540"), "cup": Color("#da8540"),
 }
+## How far ahead of the kart the middle of the FRONT marker is, in metres.
+const FRONT_GAP := 0.32
+## How much further back than usual the camera goes to fit between the panels.
+const MOST_BACK := 1.15
 const MIN_DISTANCE := 2.0
 const MAX_DISTANCE := 16.0
 const UNDO_LIMIT := 100
@@ -68,6 +72,10 @@ var _yaw := deg_to_rad(215.0)
 var _pitch := deg_to_rad(-32.0)
 var _distance := 7.5
 var _focus := Vector3.ZERO
+## How far the camera's moved over and up to show the kart clear of the
+## panels, as a share of _distance.
+var _moved_over := Vector2.ZERO
+var _front: Label3D
 
 var _parts_root: Node3D
 ## A faint outline of the build area, shown while the kart's empty.
@@ -869,6 +877,7 @@ func _rebuild() -> void:
 	elif _mode == GarageUI.Mode.SELECTED:
 		_mode = GarageUI.Mode.IDLE
 	_outline.visible = design.parts.is_empty()
+	_place_front_label()
 	ui.set_kart_name(design.name)
 	ui._file_menu.set_item_disabled(4, design.parts.is_empty())
 	# Checking for problems takes a while, so the card catches up on the
@@ -1180,19 +1189,27 @@ func _screen_to_grid(direction: Vector2i) -> Vector3i:
 	return Vector3i(0, 0, signi(roundi(ground.z * 10.0)))
 
 
-## The kart floats with nothing under it, so a word level with its bottom in
-## front of the build area says which way it faces.
+## The kart floats with nothing under it, so a word level with its bottom
+## just ahead of it says which way it faces.
 func _add_front_label() -> void:
-	var extent := Grid.to_metres(Vector3(KartDesign.BUILD_SIZE))
 	var front := Label3D.new()
 	front.text = "FRONT"
 	front.font_size = 96
-	front.pixel_size = 0.004
+	front.pixel_size = 0.0032
 	front.modulate = Color("#f2cd37")
 	front.outline_size = 16
 	front.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	front.position = Vector3(extent.x * 0.5, 0.06, -0.35)
 	add_child(front)
+	_front = front
+
+
+## Ahead of the frontmost part, or of the build area with no parts.
+func _place_front_label() -> void:
+	var extent := Grid.to_metres(Vector3(KartDesign.BUILD_SIZE))
+	var ahead := 0.0 if design.parts.is_empty() else extent.z
+	for i in design.parts.size():
+		ahead = minf(ahead, Grid.to_metres(design.box_of(i).position).z)
+	_front.position = Vector3(extent.x * 0.5, 0.06, ahead - FRONT_GAP)
 
 
 func _add_outline() -> void:
@@ -1226,7 +1243,8 @@ func show_view(view: String) -> void:
 	_frame_kart()
 
 
-## Aims at the middle of the kart and backs off until it all fits.
+## Aims at the middle of the kart and backs off until it all fits, then
+## moves over if it or the FRONT marker is under a panel.
 func _frame_kart() -> void:
 	var box := AABB(Grid.to_metres(Vector3(KartDesign.BUILD_SIZE.x * 0.5 - 4.0, 0.0, KartDesign.BUILD_SIZE.z * 0.5 - 5.0)), Grid.to_metres(Vector3(8, 6, 10)))
 	# An empty kart shows the whole build area.
@@ -1238,13 +1256,89 @@ func _frame_kart() -> void:
 	_focus = box.get_center()
 	var radius := box.size.length() * 0.5
 	_distance = clampf(radius / sin(deg_to_rad(_camera.fov * 0.5)) * 0.95, MIN_DISTANCE, MAX_DISTANCE)
+	_moved_over = Vector2.ZERO
 	_place_camera()
+	_clear_panels()
+
+
+func _clear_panels() -> void:
+	var room := ui.open_room()
+	var points := _framed_points()
+	var shown := _screen_box(points)
+	var back := maxf(shown.size.x / room.size.x, shown.size.y / room.size.y)
+	_distance = clampf(_distance * clampf(back, 1.0, MOST_BACK), MIN_DISTANCE, MAX_DISTANCE)
+	_place_camera()
+	var scale := 2.0 * tan(deg_to_rad(_camera.fov * 0.5)) / get_viewport().get_visible_rect().size.y
+	# Near things move further than far ones, so it takes a few goes.
+	for i in 4:
+		shown = _screen_box(points)
+		var by := Vector2(_move_into(shown.position.x, shown.end.x, room.position.x, room.end.x), _move_into(shown.position.y, shown.end.y, room.position.y, room.end.y))
+		_moved_over += Vector2(-by.x, by.y) * scale
+		_place_camera()
+
+
+## How far to move something between `from` and `to` to get it between
+## `least` and `most`, or into the middle of them if it's too big.
+static func _move_into(from: float, to: float, least: float, most: float) -> float:
+	if to - from > most - least:
+		return (least + most - from - to) * 0.5
+	return maxf(least - from, 0.0) + minf(most - to, 0.0)
+
+
+## The corners of everything that should show in a view: the parts (or the
+## build area with none), the driver's head and the FRONT marker.
+func _framed_points() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	if design.parts.is_empty():
+		points.append_array(_corners(AABB(Vector3.ZERO, Grid.to_metres(Vector3(KartDesign.BUILD_SIZE.x, 0.0, KartDesign.BUILD_SIZE.z)))))
+	for i in design.parts.size():
+		points.append_array(_corners(_part_box(i)))
+	if _rig != null:
+		points.append(_rig.transform * Vector3(0.0, CharacterRig.HEAD_Y + CharacterRig.HEAD_HEIGHT, 0.0))
+	points.append_array(_corners(_front_box()))
+	return points
+
+
+## The FRONT marker's box in metres, worked out from its font since the label
+## only makes its own shape once it's drawn.
+func _front_box() -> AABB:
+	var font := _front.font if _front.font != null else ThemeDB.fallback_font
+	var words := (font.get_string_size(_front.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _front.font_size) + Vector2.ONE * _front.outline_size) * _front.pixel_size
+	return _front.global_transform * AABB(Vector3(-words.x, -words.y, 0.0) * 0.5, Vector3(words.x, words.y, 0.0))
+
+
+func _part_box(index: int) -> AABB:
+	var box := design.box_of(index)
+	return AABB(Grid.to_metres(box.position), Grid.to_metres(box.size))
+
+
+static func _corners(box: AABB) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for i in 8:
+		points.append(box.get_endpoint(i))
+	return points
+
+
+## The box on the screen round some points, leaving out any behind the camera.
+func _screen_box(points: PackedVector3Array) -> Rect2:
+	var least := Vector2.INF
+	var most := -Vector2.INF
+	for point in points:
+		if not _camera.is_position_behind(point):
+			var at := _camera.unproject_position(point)
+			least = least.min(at)
+			most = most.max(at)
+	return Rect2(least, most - least) if least.is_finite() else Rect2()
 
 
 func _place_camera() -> void:
 	var offset := Vector3(0.0, 0.0, _distance).rotated(Vector3.RIGHT, _pitch).rotated(Vector3.UP, _yaw)
 	_camera.position = _focus + offset
 	_camera.look_at(_focus, Vector3.FORWARD if absf(_pitch) > deg_to_rad(80.0) else Vector3.UP)
+	_camera.h_offset = _moved_over.x * _distance
+	_camera.v_offset = _moved_over.y * _distance
+	# The marker reads the right way up from in front of the kart and behind.
+	_front.rotation_degrees.y = 180.0 if offset.z < -0.001 else 0.0
 
 
 func _orbit(by: Vector2) -> void:
@@ -1265,10 +1359,10 @@ func _zoom(factor: float) -> void:
 
 
 func _view_middle() -> Vector2:
-	return get_viewport().get_visible_rect().size * Vector2(0.5, 0.55)
+	return _camera.unproject_position(_focus) + Vector2(0.0, get_viewport().get_visible_rect().size.y * 0.05)
 
 
-## Keeps a picked out part's actions beside it as the view moves.
+## Keeps a picked out part's actions off it as the view moves.
 func _process(_delta: float) -> void:
 	# What a change leaves to do is spread over the next few frames, one
 	# thing a frame: the card, then the spots for a part that's been
@@ -1283,8 +1377,7 @@ func _process(_delta: float) -> void:
 	elif _open_for != design.parts:
 		_open_spots()
 	if _selected != -1 and _selected < _part_nodes.size():
-		var node := _part_nodes[_selected]
-		ui.set_selection_anchor(_camera.unproject_position(node.global_position))
+		ui.set_selection_rect(_screen_box(_corners(_part_box(_selected))))
 
 
 # Touches.

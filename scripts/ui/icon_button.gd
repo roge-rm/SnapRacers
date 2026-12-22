@@ -11,8 +11,20 @@ extends Button
 ## or the rail is its backing (see BuilderStyle.toolbar() and RailBox).
 
 const SIZE := 48.0
+## How high a picture is with a name under it, and how far apart a name's
+## lines are. A button lower than CAPTION_ROOM shows only its picture.
+const PICTURE_HEIGHT := 26.0
+const CAPTION_LINE := 14.0
+const CAPTION_ROOM := 48.0
+## How far a name can stick out past each side, into the rail's own margin.
+const CAPTION_OVER := 5.0
 
 var picture := ""
+## A name under the picture, on one line or split over two.
+var caption := "":
+	set(value):
+		caption = value
+		queue_redraw()
 var on := false:
 	set(value):
 		on = value
@@ -49,9 +61,30 @@ func _style() -> void:
 		add_theme_stylebox_override(state, BuilderStyle.icon_box(state, on, SIZE, look, rail_lean))
 
 
+## The name's lines, or none when there's no name or no room for it.
+func caption_lines() -> PackedStringArray:
+	if caption == "" or size.y < CAPTION_ROOM:
+		return []
+	var cut := caption.rfind(" ")
+	if cut == -1 or _caption_width(caption) <= size.x + CAPTION_OVER * 2.0:
+		return [caption]
+	return [caption.left(cut), caption.substr(cut + 1)]
+
+
+func _caption_width(text: String) -> float:
+	return UiKit.font("body").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TINY).x
+
+
 func _draw() -> void:
 	var c := Vector2(size) * 0.5
 	var ink := UiKit.ON_ACCENT if on else (UiKit.FADED if disabled else UiKit.WHITE)
+	var lines := caption_lines()
+	if not lines.is_empty():
+		var top := (size.y - PICTURE_HEIGHT - 2.0 - CAPTION_LINE * lines.size()) * 0.5
+		c.y = top + PICTURE_HEIGHT * 0.5
+		for i in lines.size():
+			var at := Vector2((size.x - _caption_width(lines[i])) * 0.5, top + PICTURE_HEIGHT + CAPTION_LINE * (i + 1))
+			draw_string(UiKit.font("body"), at.round(), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TINY, ink)
 	var w := 3.0
 	match picture:
 		"close":
