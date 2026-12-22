@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/shots/stat_changes_shots.gd" id="1"]
+
+[node name="StatChangesShots" type="Node"]
+script = ExtResource("1")

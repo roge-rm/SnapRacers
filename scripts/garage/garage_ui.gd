@@ -180,6 +180,11 @@ var _stats_card: PanelContainer
 var _stats_name: Label
 var _stats_label: Label
 var _problems_label: Label
+## The stats as shown, and what the part in hand would change, by key.
+var _numbers := {}
+var _changed := {}
+var _change_strip: PanelContainer
+var _change_labels := {}
 var _tip_label: Label
 var _problem_count := 0
 
@@ -248,7 +253,7 @@ func _ready() -> void:
 	var safe := SafeArea.new()
 	add_child(safe)
 	_safe = safe
-	for panel in [_toolbar, _drawer_handle, _stats_chip, _stats_card, _held_chip, _placing, _actions, _painting, _painting.handle, _bottom]:
+	for panel in [_toolbar, _drawer_handle, _stats_chip, _change_strip, _stats_card, _held_chip, _placing, _actions, _painting, _painting.handle, _bottom]:
 		safe.watch(panel)
 	safe.watch(_drawer, true)
 	safe.flow(_rail_box)
@@ -365,32 +370,46 @@ func open_room() -> Rect2:
 
 
 func show_stats(stats: KartStats, problems: Array[String]) -> void:
-	var lines := [
-		"Top speed  %d km/h" % roundi(stats.top_speed() * 3.6),
-		"Pull  %.2f g" % stats.pull(),
-		"Cornering  %.2f g" % stats.cornering(),
-		"Control  %d%%" % roundi(stats.control * 100.0),
-		"Off-road grip  %+d%%" % roundi(stats.offroad * 100.0),
-		"Weight  %d kg" % roundi(stats.mass),
-		"Power  %.1f kW" % (stats.power / 1000.0),
-	]
-	if stats.thrust > 0.0:
-		lines.append("Thrust  %d N" % roundi(stats.thrust))
-	lines.append("Drag  %.2f m²" % stats.drag_area)
-	lines.append("Wheels  %d" % stats.wheels.size())
-	if stats.lift_area > 0.0:
-		lines.append("Wing  %.2f m²" % stats.lift_area)
-	_stats_label.text = "\n".join(lines)
+	_numbers = StatLines.numbers(stats)
+	_write_card()
 	_tip_label.text = DRAG_TIPS.get(stats.most_drag(), "") if not stats.parts.is_empty() else ""
 	_tip_label.visible = _tip_label.text != ""
 	_problems_label.text = "\n\n".join(problems)
 	_problems_label.visible = not problems.is_empty()
 	_problem_count = problems.size()
-	_stats_chip.text = "%s%d km/h  ·  %.2f g  ·  %d kg" % ["!  " if problems.size() > 0 else "", roundi(stats.top_speed() * 3.6), stats.pull(), roundi(stats.mass)]
+	var main := StatLines.MAIN.map(func(key: String) -> String: return StatLines.written(key, _numbers[key]))
+	_stats_chip.text = ("!  " if problems.size() > 0 else "") + "  ·  ".join(main)
 	_stats_chip.add_theme_color_override("font_color", DANGER if problems.size() > 0 else DATA)
 	_drive.disabled = not problems.is_empty()
 	_race.disabled = not problems.is_empty() and not _new_kart
 	_show_status()
+
+
+## What putting the part in hand down would do to the stats, by key (see
+## StatLines.changes()), or empty for nothing to show.
+func show_changes(changed: Dictionary) -> void:
+	if changed == _changed:
+		return
+	_changed = changed
+	for key in _change_labels:
+		var label: Label = _change_labels[key]
+		label.visible = changed.has(key)
+		if label.visible:
+			label.text = StatLines.change_text(key, changed[key])
+			label.add_theme_color_override("font_color", [UiKit.SOFT, UiKit.GREEN, DANGER][StatLines.better(key, changed[key])])
+	_change_strip.reset_size()
+	_show_change_strip()
+	_write_card()
+
+
+## The changes go under the chip, or in the card when it's open.
+func _show_change_strip() -> void:
+	_change_strip.visible = _stats_chip.visible and StatLines.MAIN.any(func(key: String) -> bool: return _changed.has(key))
+
+
+func _write_card() -> void:
+	if not _numbers.is_empty():
+		_stats_label.text = StatLines.card(_numbers, _changed)
 
 
 func toast(text: String) -> void:
@@ -691,12 +710,32 @@ func _build_stats() -> void:
 	_stats_chip = BuilderStyle.stats_chip()
 	_stats_chip.pressed.connect(func() -> void:
 		_stats_chip.visible = false
-		_stats_card.visible = true)
+		_stats_card.visible = true
+		_show_change_strip())
 	add_child(_stats_chip)
 	_stats_chip.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_stats_chip.grow_horizontal = GROW_DIRECTION_BEGIN
 	_stats_chip.offset_right = -8.0
 	_stats_chip.offset_top = 8.0
+
+	_change_strip = PanelContainer.new()
+	_change_strip.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 4))
+	_change_strip.mouse_filter = MOUSE_FILTER_IGNORE
+	_change_strip.visible = false
+	add_child(_change_strip)
+	_change_strip.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	_change_strip.grow_horizontal = GROW_DIRECTION_BEGIN
+	_change_strip.offset_right = -8.0
+	_change_strip.offset_top = 52.0
+	var changes := HBoxContainer.new()
+	changes.add_theme_constant_override("separation", UiKit.GAP_M)
+	changes.mouse_filter = MOUSE_FILTER_IGNORE
+	_change_strip.add_child(changes)
+	for key in StatLines.MAIN:
+		var change := Label.new()
+		change.theme_type_variation = "StatsLabel"
+		changes.add_child(change)
+		_change_labels[key] = change
 
 	_stats_card = PanelContainer.new()
 	_stats_card.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
@@ -719,7 +758,8 @@ func _build_stats() -> void:
 	close.custom_minimum_size = Vector2(40, 40)
 	close.pressed.connect(func() -> void:
 		_stats_card.visible = false
-		_stats_chip.visible = true)
+		_stats_chip.visible = true
+		_show_change_strip())
 	top.add_child(close)
 	_stats_label = Label.new()
 	_stats_label.theme_type_variation = "StatsLabel"
@@ -1025,6 +1065,7 @@ func _build_dialogs() -> void:
 
 	_new_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_new_dialog)
+	PadFocus.start_on_cancel(_new_dialog)
 	_new_dialog.theme = MenuStyle.theme()
 	_new_dialog.ok_button_text = "New"
 	_new_dialog.cancel_button_text = "Keep building"

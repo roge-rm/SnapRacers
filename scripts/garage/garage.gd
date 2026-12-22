@@ -38,6 +38,10 @@ const FRONT_GAP := 0.32
 const MOST_BACK := 1.15
 const MIN_DISTANCE := 2.0
 const MAX_DISTANCE := 16.0
+## The stat changes wait until the part's been still this long, or this long
+## at most, so dragging one stays smooth. In seconds.
+const CHANGE_STILL := 0.05
+const CHANGE_WAIT := 0.25
 const UNDO_LIMIT := 100
 const BIKE_STARTER := "res://data/karts/bike_starter.json"
 const VIEWS := {
@@ -127,6 +131,13 @@ var _node_keys: Array[String] = []
 var _card_stats: KartStats
 ## The stats of the kart as it is now.
 var _stats: KartStats
+## The part in hand and its spot that the stat changes were last worked out
+## for, whether they're still to be worked out, and for how long the spot's
+## been the same and they've been due, in seconds.
+var _change_key := []
+var _change_due := false
+var _change_still := 0.0
+var _change_waited := 0.0
 ## Whether the part in hand's spots are still to be found.
 var _spots_due := false
 ## The kart's open spots, and the parts they were worked out for (see
@@ -335,6 +346,7 @@ func _stop_placing() -> void:
 			ghost.queue_free()
 	_ghost = null
 	_twin_ghost = null
+	_note_change()
 	_show_dots()
 	if _mode == GarageUI.Mode.PLACING:
 		_set_mode(GarageUI.Mode.IDLE)
@@ -499,23 +511,11 @@ func place() -> void:
 	# A move took its undo step when it started.
 	if _moving.is_empty():
 		_remember()
+	var added := _put_down(design)
+	var placed := design.parts.size() - added
 	if _ghost_lift > 0:
-		design.raise(_ghost_lift)
 		_ghost_place.origin.y += _ghost_lift * Grid.PLATE_FINE
 		_ghost_lift = 0
-	var entry := KartDesign.placed_entry(_holding, _ghost_place, _holding_colour)
-	KartDesign.set_suspension(entry, _holding_suspension)
-	# Across the middle from before the part goes on, the same as its ghost.
-	var middle := design.middle()
-	design.parts.append(entry)
-	var placed := design.parts.size() - 1
-	var added := 1
-	if mirror and _moving.is_empty():
-		var twin := mirrored(entry, middle)
-		var twin_place := KartDesign.place_of(twin)
-		if not twin_place.is_equal_approx(_ghost_place) and design.fits_place(twin.id, twin_place):
-			design.parts.append(twin)
-			added = 2
 	if not _moving.is_empty():
 		# A part that was being moved is done, so pick it out where it landed.
 		_moving = {}
@@ -531,6 +531,56 @@ func place() -> void:
 	# Keep holding the same part, so you can put down a row of them.
 	_find_spots()
 	_show_ghost()
+
+
+## Puts the part in hand onto a kart where its ghost is, and its mirror image
+## with Mirror on, lifting the kart for one under the floor. Returns how many
+## parts went on.
+func _put_down(onto: KartDesign) -> int:
+	var place := _ghost_place
+	if _ghost_lift > 0:
+		onto.raise(_ghost_lift)
+		place.origin.y += _ghost_lift * Grid.PLATE_FINE
+	var entry := KartDesign.placed_entry(_holding, place, _holding_colour)
+	KartDesign.set_suspension(entry, _holding_suspension)
+	# Across the middle from before the part goes on, the same as its ghost.
+	var middle := onto.middle()
+	onto.parts.append(entry)
+	if mirror and _moving.is_empty():
+		var twin := mirrored(entry, middle)
+		var twin_place := KartDesign.place_of(twin)
+		if not twin_place.is_equal_approx(place) and onto.fits_place(twin.id, twin_place):
+			onto.parts.append(twin)
+			return 2
+	return 1
+
+
+## Has the stat changes worked out in a moment when the part in hand or its
+## spot is a new one. They go right away where it can't go.
+func _note_change() -> void:
+	if _holding == "" or not _ghost_ok:
+		_change_key = []
+		_change_due = false
+		ui.show_changes({})
+		return
+	var key := [_holding, _ghost_place, _ghost_lift, mirror, not _moving.is_empty()]
+	if key != _change_key:
+		_change_key = key
+		_change_still = 0.0
+		if not _change_due:
+			_change_waited = 0.0
+		_change_due = true
+
+
+## Shows what putting the part in hand down would change, against the kart
+## before it was picked up for one that's being moved.
+func _show_change() -> void:
+	_change_due = false
+	var after := KartDesign.new()
+	after.parts = design.parts.duplicate()
+	_put_down(after)
+	var before: KartStats = _moving.get("stats", _stats)
+	ui.show_changes(StatLines.changes(before, KartStats.compute(after, {}, null, Game.character.mass())))
 
 
 ## Stops placing. A part that was being moved goes back where it was.
@@ -553,14 +603,19 @@ func move_selected() -> void:
 	if _selected == -1:
 		return
 	var p: Dictionary = design.parts[_selected]
+	# The card keeps the kart as it was while the part's in hand.
+	if _card_stats != null:
+		ui.show_stats(_card_stats, design.problems())
+	var before := _stats
 	_remember()
 	var index := _selected
 	design.parts.remove_at(index)
 	Sounds.play("fx/unsnap")
 	_selected = -1
 	_rebuild()
+	_card_stats = null
 	start_placing(p.id, KartDesign.place_of(p).basis, p.get("color"), KartDesign.place_of(p), true, KartDesign.suspension_of(p))
-	_moving = { "index": index, "entry": p }
+	_moving = { "index": index, "entry": p, "stats": before }
 	_show_ghost()
 
 
@@ -765,6 +820,8 @@ func _load(path: String) -> void:
 
 
 func _drive() -> void:
+	if not _moving.is_empty():
+		cancel()
 	if not design.problems().is_empty():
 		return
 	Game.keep_design(design)
@@ -772,6 +829,8 @@ func _drive() -> void:
 
 
 func _race() -> void:
+	if not _moving.is_empty():
+		cancel()
 	if made.is_valid():
 		made.call(design)
 		return
@@ -1062,6 +1121,7 @@ func _show_ghost() -> void:
 	if _twin_ghost.visible:
 		_twin_ghost.position = _world_centre(twin.id, twin_place)
 		PartVisuals.set_ghost(_twin_ghost, design.fits_lifted(twin.id, twin_place))
+	_note_change()
 	_show_dots()
 	_refresh_ui()
 
@@ -1363,13 +1423,17 @@ func _view_middle() -> Vector2:
 
 
 ## Keeps a picked out part's actions off it as the view moves.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_change_still += delta
+	_change_waited += delta
 	# What a change leaves to do is spread over the next few frames, one
 	# thing a frame: the card, then the spots for a part that's been
 	# grabbed, then the open spots, ready for the next part picked up.
 	if _card_stats != null:
 		ui.show_stats(_card_stats, design.problems())
 		_card_stats = null
+	elif _change_due and (_change_still >= CHANGE_STILL or _change_waited >= CHANGE_WAIT):
+		_show_change()
 	elif _spots_due:
 		_spots_due = false
 		_find_spots()
