@@ -44,6 +44,10 @@ signal delete_pressed
 signal start_here_pressed
 signal reverse_pressed
 signal add_after_pressed
+signal copy_pressed
+signal copy_next_pressed
+signal copy_back_pressed
+signal copy_cancelled
 signal surface_chosen(surface: String)
 signal edges_chosen(edges: String)
 signal deselect_pressed
@@ -245,6 +249,10 @@ var _join_ends: Button
 var _join_actions: PanelContainer
 var _join_accept: Button
 var _join_restore_card := false
+var _copy_actions: PanelContainer
+var _copy_title: Label
+var _copy_next: Button
+var _copy_back: Button
 var _themes: Dictionary = {}
 
 var _actions: PanelContainer
@@ -307,7 +315,7 @@ func _ready() -> void:
 	show_selection(-1, {})
 	var safe := SafeArea.new()
 	add_child(safe)
-	for panel in [_toolbar, _chip, _card, _actions, _join_actions, _landmark_actions, _bottom]:
+	for panel in [_toolbar, _chip, _card, _actions, _join_actions, _copy_actions, _landmark_actions, _bottom]:
 		safe.watch(panel)
 	safe.watch(_drawer, true)
 	safe.flow(_rail_box)
@@ -339,7 +347,7 @@ func _fit_actions() -> void:
 ## cover otherwise. Built on where the buttons were put, before SafeArea
 ## moves anything.
 func _lift_actions() -> void:
-	for panel in [_actions, _join_actions, _landmark_actions]:
+	for panel in [_actions, _join_actions, _copy_actions, _landmark_actions]:
 		panel.offset_bottom = BOTTOM_GAP - _bottom.size.y - 8.0
 		_safe.moved(panel)
 
@@ -347,7 +355,7 @@ func _lift_actions() -> void:
 ## The race buttons keep clear of the card and the drawer, and the card ends
 ## above the piece or landmark panel when one's up.
 func _keep_clear() -> void:
-	BuilderStyle.slide_clear(_bottom, [_drawer], [_card, _actions, _join_actions, _landmark_actions])
+	BuilderStyle.slide_clear(_bottom, [_drawer], [_card, _actions, _join_actions, _copy_actions, _landmark_actions])
 	# Leave room to scroll every part above the race buttons on narrow screens.
 	var drawer_rect := _drawer.get_global_rect()
 	var buttons_rect := _bottom.get_global_rect()
@@ -357,7 +365,7 @@ func _keep_clear() -> void:
 	_drawer_clearance.custom_minimum_size.y = clearance
 	var bottom := 1.0
 	if size.y > 0.0:
-		for panel: Control in [_actions, _join_actions, _landmark_actions]:
+		for panel: Control in [_actions, _join_actions, _copy_actions, _landmark_actions]:
 			if panel.visible:
 				bottom = minf(bottom, panel.get_global_rect().position.y / size.y)
 	if not is_equal_approx(_card.anchor_bottom, bottom):
@@ -368,7 +376,7 @@ func _keep_clear() -> void:
 func is_over_ui(pos: Vector2) -> bool:
 	if _load_popup.visible or _new_dialog.visible or _name_dialog.visible or _file_menu.visible or _close_failure.visible:
 		return true
-	for panel in [_toolbar, _drawer, _chip, _card, _actions, _join_actions, _landmark_actions, _bottom]:
+	for panel in [_toolbar, _drawer, _chip, _card, _actions, _join_actions, _copy_actions, _landmark_actions, _bottom]:
 		if panel.is_visible_in_tree() and panel.get_global_rect().has_point(pos):
 			return true
 	return false
@@ -507,6 +515,30 @@ func show_join_preview(on: bool, restore_controls := false) -> void:
 		if restore_controls:
 			_card.visible = _join_restore_card
 			(_join_ends if _card.visible else _chip).grab_focus()
+
+
+## The panel for copying a run of pieces, or none for no `title`. `placing` is
+## picking where the copy goes, after picking which pieces.
+func show_copy(title: String, placing := false) -> void:
+	var opening := title != "" and not _copy_actions.visible
+	_copy_actions.visible = title != ""
+	if title == "":
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused != null and _copy_actions.is_ancestor_of(focused):
+			focused.release_focus()
+		return
+	_copy_title.text = title
+	_copy_next.text = ("Place" if placing else "Choose where").to_upper()
+	_copy_back.text = ("Back" if placing else "Cancel").to_upper()
+	show_copy_fits(true)
+	if opening:
+		_actions.hide()
+		_copy_next.grab_focus()
+
+
+## Dims Place where the copy won't fit. It can still be pressed, to say why.
+func show_copy_fits(fits: bool) -> void:
+	_copy_next.modulate.a = 1.0 if fits else 0.4
 
 
 ## Whether a landmark's in hand, being put down, and which.
@@ -1324,10 +1356,11 @@ func _build_actions() -> void:
 	_choice_section(body, "Surface", SURFACES, _surfaces, func(id: String) -> void: surface_chosen.emit(id))
 	_choice_section(body, "Walls", EDGES, _edges, func(id: String) -> void: edges_chosen.emit(id))
 	var add_after := BuilderStyle.word("Add after", UiKit.ACCENT, func() -> void: add_after_pressed.emit())
+	var copy := BuilderStyle.word("Copy", UiKit.ACCENT, func() -> void: copy_pressed.emit())
 	_start_here = BuilderStyle.word("Start here", UiKit.ACCENT, func() -> void: start_here_pressed.emit())
 	_start_here.visible = false
 	var take_out := BuilderStyle.word("Take out", DANGER, func() -> void: delete_pressed.emit())
-	_panel_actions(box, [add_after, _start_here], take_out)
+	_panel_actions(box, [add_after, copy, _start_here], take_out)
 	for id in _surfaces:
 		_add_strip(_surfaces[id], id)
 
@@ -1338,18 +1371,17 @@ func _build_actions() -> void:
 	join_title.text = "Join ends"
 	join_title.theme_type_variation = "CardTitleLabel"
 	_panel_header(join_box, join_title, "Cancel", join_cancelled)
-	var join_row := HBoxContainer.new()
-	join_row.add_theme_constant_override("separation", UiKit.GAP_M)
-	join_box.add_child(join_row)
-	_join_accept = BuilderStyle.main_pill("Use join", func() -> void: join_accepted.emit())
-	var join_cancel := BuilderStyle.word("Cancel", UiKit.WHITE, func() -> void: join_cancelled.emit())
-	join_cancel.flat = false
-	join_cancel.add_theme_font_size_override("font_size", UiKit.BODY)
-	BuilderStyle.straighten(join_cancel)
-	for button: Button in [_join_accept, join_cancel]:
-		button.custom_minimum_size.x = 170
-		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		join_row.add_child(button)
+	_join_accept = _button_pair(join_box, "Use join", join_accepted, "Cancel", join_cancelled)[0]
+
+	_copy_actions = _side_panel()
+	_copy_actions.hide()
+	var copy_box := _copy_actions.get_child(0)
+	_copy_title = Label.new()
+	_copy_title.theme_type_variation = "CardTitleLabel"
+	_panel_header(copy_box, _copy_title, "Cancel", copy_cancelled)
+	var pair := _button_pair(copy_box, "Choose where", copy_next_pressed, "Cancel", copy_back_pressed)
+	_copy_next = pair[0]
+	_copy_back = pair[1]
 
 	_landmark_actions = _side_panel()
 	_landmark_actions.hide()
@@ -1365,6 +1397,23 @@ func _build_actions() -> void:
 		lm_row.add_child(_choice_button(item[0], func() -> void: pressed.emit()))
 	_panel_actions(lm, [BuilderStyle.word("Put it down", UiKit.ACCENT, func() -> void: drop_landmark_pressed.emit())],
 		BuilderStyle.word("Take away", DANGER, func() -> void: remove_landmark_pressed.emit()))
+
+
+## A side panel's main button and a plain one beside it.
+func _button_pair(box: Node, main: String, chosen: Signal, other: String, left: Signal) -> Array[Button]:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiKit.GAP_M)
+	box.add_child(row)
+	var accept := BuilderStyle.main_pill(main, func() -> void: chosen.emit())
+	var plain := BuilderStyle.word(other, UiKit.WHITE, func() -> void: left.emit())
+	plain.flat = false
+	plain.add_theme_font_size_override("font_size", UiKit.BODY)
+	BuilderStyle.straighten(plain)
+	for button: Button in [accept, plain]:
+		button.custom_minimum_size.x = 170
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(button)
+	return [accept, plain]
 
 
 ## A line along the bottom of a surface's button in the colour its road is
@@ -1569,6 +1618,7 @@ func _build_dialogs() -> void:
 
 	_new_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_new_dialog)
+	PadFocus.start_on_cancel(_new_dialog)
 	_new_dialog.theme = MenuStyle.theme()
 	_new_dialog.title = "Start a new course?"
 	_new_dialog.dialog_text = "This clears the course. Undo brings it back."

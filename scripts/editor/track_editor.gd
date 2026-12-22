@@ -27,6 +27,9 @@ const LANDMARK_LAYER := 1 << 19
 const LANDMARK_GAP := Props.LANDMARK_GAP
 ## From a landmark's room to the curb along a split's island.
 const ISLAND_GAP := 1.0
+## Road that isn't placed yet, and where it can't go.
+const PREVIEW := Color(0.25, 0.85, 1.0, 0.65)
+const PREVIEW_STUCK := Color(1.0, 0.3, 0.3, 0.65)
 const HIGHLIGHT := Color(0.702, 0.616, 1.0, 0.45)
 
 ## Each kind of piece's road, made once: key -> [mesh, collision shape].
@@ -77,6 +80,21 @@ var _last_landmark := -1
 var _join_spec: Dictionary = {}
 var _join_source: Dictionary = {}
 var _join_preview: MeshInstance3D
+
+## Copying a run of pieces: the piece it was started from, or -1, how many
+## pieces it goes ahead of that one or behind it, the pieces in it, and once
+## you're picking where it goes, the piece it goes after, or -1 before then.
+var _copy_from := -1
+var _copy_span := 0
+var _copy_run: Array[int] = []
+var _copy_after := -1
+var _copy_preview: Node3D
+## What stops the copy going there, and how long until that's worked out, or
+## 0 when it has been.
+var _copy_trouble := ""
+var _copy_check_in := 0.0
+## How long the spot has to stay the same first, in seconds.
+const COPY_CHECK := 0.12
 
 ## Painting: the squares of the course as one flat mesh for while you paint
 ## and until the smooth ground is built, the squares under the brush, where
@@ -254,6 +272,14 @@ func _ready() -> void:
 		insert_after = selected
 		ui.set_hint("New pieces go in after piece %d" % (selected + 1))
 		_refresh())
+	ui.copy_pressed.connect(start_copy)
+	ui.copy_next_pressed.connect(func() -> void:
+		if _copy_after >= 0:
+			place_copy()
+		else:
+			choose_copy_spot())
+	ui.copy_back_pressed.connect(back_copy)
+	ui.copy_cancelled.connect(cancel_copy)
 	ui.surface_chosen.connect(func(surface: String) -> void: _set_on_selected("surface", surface, "asphalt"))
 	ui.edges_chosen.connect(func(edges: String) -> void: _set_on_selected("edges", edges, "auto"))
 	ui.deselect_pressed.connect(_select.bind(-1))
@@ -457,17 +483,22 @@ func join_ends() -> void:
 	_join_source = course.to_dict().duplicate(true)
 	_join_preview = MeshInstance3D.new()
 	_join_preview.mesh = TrackBuilder.piece_mesh(spec, course.width, course.theme, course.road_colour)
-	var look := StandardMaterial3D.new()
-	look.albedo_color = Color(0.25, 0.85, 1.0, 0.65)
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.no_depth_test = true
-	_join_preview.material_override = look
+	_join_preview.material_override = _preview_look()
 	_join_preview.transform = end
 	add_child(_join_preview)
 	ui.show_join_preview(true)
 	_focus_goal = end.origin.lerp(course.start.origin, 0.5)
 	_following = true
+
+
+## The see-through look of road that isn't placed yet.
+static func _preview_look() -> StandardMaterial3D:
+	var look := StandardMaterial3D.new()
+	look.albedo_color = PREVIEW
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.no_depth_test = true
+	return look
 
 
 func cancel_join(restore_controls := true) -> void:
@@ -496,6 +527,168 @@ func accept_join() -> void:
 	_select(-1)
 	_refresh()
 	Sounds.play("fx/snap")
+
+
+# Copying pieces.
+
+func copying() -> bool:
+	return _copy_from >= 0
+
+
+## Starts copying from the picked out piece. Tapping another piece copies
+## everything up to it.
+func start_copy() -> void:
+	if selected < 0 or selected >= course.pieces.size():
+		return
+	var from := selected
+	_drop_holding()
+	_select(-1)
+	_copy_from = from
+	_extend_copy(0)
+
+
+## A tap on a piece while copying: how far the run goes, or once that's done,
+## which piece it goes after. Tapping the run's end again on a course that
+## closes takes it round the other way.
+func tap_copy(index: int) -> void:
+	if not copying() or index < 0 or index >= course.pieces.size():
+		return
+	if _copy_after >= 0:
+		_aim_copy(index)
+	elif track.closes and _copy_span != 0 and index == posmod(_copy_from + _copy_span, course.pieces.size()):
+		_extend_copy(PieceRun.other_way(_copy_span, course.pieces.size()))
+	else:
+		_extend_copy(PieceRun.span_to(course.pieces, _copy_from, index, track.closes))
+
+
+## Takes the run, or the spot it goes to, a piece on or back, for the pad.
+func step_copy(by: int) -> void:
+	var count := course.pieces.size()
+	if _copy_after >= 0:
+		_aim_copy(posmod(_copy_after + by, count))
+		look_at_piece(_copy_after)
+		return
+	var span := clampi(_copy_span + by, 1 - count, count - 1)
+	if not track.closes:
+		span = clampi(span, -_copy_from, count - 1 - _copy_from)
+	_extend_copy(span)
+	look_at_piece(posmod(_copy_from + span, count))
+
+
+func _extend_copy(span: int) -> void:
+	_copy_span = span
+	_copy_run = PieceRun.spanning(_copy_from, span, course.pieces.size())
+	ui.show_copy("Copy " + _copy_name())
+	_apply_highlight()
+	_update_hint()
+
+
+func _copy_name() -> String:
+	if _copy_run.size() == 1:
+		return "piece %d" % (_copy_run[0] + 1)
+	return "pieces %d to %d" % [_copy_run[0] + 1, _copy_run.back() + 1]
+
+
+## Goes on to picking where the copy goes: the open end to begin with, or
+## after the run when the course closes.
+func choose_copy_spot() -> void:
+	if not copying():
+		return
+	_copy_preview = Node3D.new()
+	add_child(_copy_preview)
+	var look := _preview_look()
+	var pose := Transform3D.IDENTITY
+	for spec in PieceRun.specs(course.pieces, _copy_run):
+		var part := MeshInstance3D.new()
+		part.mesh = TrackBuilder.piece_mesh(spec, course.width, course.theme, course.road_colour)
+		part.material_override = look
+		part.transform = pose
+		_copy_preview.add_child(part)
+		pose = TrackPath.advance_pose(pose, TrackPiece.from_spec(spec))
+	_aim_copy(_copy_run.back() if track.closes else course.pieces.size() - 1)
+	_focus_goal = _insert_pose().origin
+	_following = true
+
+
+func _aim_copy(after: int) -> void:
+	_copy_after = after
+	_copy_preview.transform = _insert_pose()
+	_copy_trouble = ""
+	_copy_check_in = COPY_CHECK
+	_tint_copy()
+	var at_end := after == course.pieces.size() - 1 and not track.closes
+	ui.show_copy("Put %s %s" % [_copy_name(), "at the end" if at_end else "after piece %d" % (after + 1)], true)
+	_place_end_marker()
+	_update_hint()
+
+
+func _tint_copy() -> void:
+	var look: StandardMaterial3D = (_copy_preview.get_child(0) as MeshInstance3D).material_override
+	look.albedo_color = PREVIEW if _copy_trouble == "" else PREVIEW_STUCK
+	ui.show_copy_fits(_copy_trouble == "")
+
+
+func _check_copy() -> void:
+	_copy_check_in = 0.0
+	_copy_trouble = PieceRun.trouble(course, track, PieceRun.specs(course.pieces, _copy_run), _copy_after)
+	_tint_copy()
+
+
+## Puts the copy in, as one undo step, if there's room for it there.
+func place_copy() -> void:
+	if _copy_after < 0:
+		return
+	if _copy_check_in > 0.0:
+		_check_copy()
+	if _copy_trouble != "":
+		ui.toast(_copy_trouble)
+		Sounds.play("fx/nope")
+		return
+	var added := PieceRun.specs(course.pieces, _copy_run)
+	var after := _copy_after
+	_select(-1)
+	_remember()
+	course.pieces = PieceRun.with_copy(course, added, after).pieces
+	Sounds.play("fx/snap", 0.0, randf_range(0.95, 1.05))
+	ui.toast("Copied %d piece%s" % [added.size(), "" if added.size() == 1 else "s"])
+	_refresh()
+	look_at_piece(after + added.size())
+
+
+## Goes back from picking the spot to picking the pieces, or from there to
+## the piece it was started from.
+func back_copy() -> void:
+	if _copy_after < 0:
+		cancel_copy()
+		return
+	_drop_copy_preview()
+	_place_end_marker()
+	_extend_copy(_copy_span)
+
+
+func cancel_copy() -> void:
+	if copying():
+		_select(_copy_from)
+
+
+func _drop_copy_preview() -> void:
+	_copy_after = -1
+	_copy_trouble = ""
+	_copy_check_in = 0.0
+	if is_instance_valid(_copy_preview):
+		_copy_preview.queue_free()
+	_copy_preview = null
+
+
+func _end_copy() -> void:
+	if not copying():
+		return
+	_drop_copy_preview()
+	_copy_from = -1
+	_copy_span = 0
+	_copy_run = []
+	ui.show_copy("")
+	_place_end_marker()
 
 
 ## Looks for pieces to join the end of the road back to the start. It can
@@ -586,6 +779,7 @@ func _restore(step: Dictionary) -> void:
 
 
 func _remember(identity := false) -> void:
+	_end_copy()
 	_undo.append(_snapshot(identity))
 	if _undo.size() > 100:
 		_undo.pop_front()
@@ -593,6 +787,7 @@ func _remember(identity := false) -> void:
 
 
 func _select(index: int) -> void:
+	_end_copy()
 	selected = index
 	if index == -1:
 		insert_after = -1
@@ -604,6 +799,10 @@ func _select(index: int) -> void:
 func _update_hint() -> void:
 	if not _holding.is_empty():
 		ui.set_hint("Drag the landmark where you want it, off the road")
+	elif _copy_after >= 0:
+		ui.set_hint("Tap the piece it goes after")
+	elif copying():
+		ui.set_hint("Tap another piece to copy up to it")
 	elif insert_after >= 0:
 		ui.set_hint("New pieces go in after piece %d" % (insert_after + 1))
 	elif selected >= 0:
@@ -1032,17 +1231,21 @@ func _lay_out() -> void:
 		body.transform = track.piece_starts[i]
 	for i in range(track.pieces.size(), nodes.size()):
 		nodes[i].queue_free()
-	# The arrow shows where the next piece clicks on.
-	var end := _insert_pose()
-	_end_marker.visible = not track.closes or insert_after >= 0
-	_end_marker.transform = end * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 1.5, -4.0))
+	_place_end_marker()
 	_apply_highlight()
 
 
-## Where the next piece will click on.
+## The arrow shows where the next piece clicks on.
+func _place_end_marker() -> void:
+	_end_marker.visible = not track.closes or insert_after >= 0 or _copy_after >= 0
+	_end_marker.transform = _insert_pose() * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 1.5, -4.0))
+
+
+## Where the next piece or the copy will click on.
 func _insert_pose() -> Transform3D:
 	var pose := course.start
-	var upto := insert_after + 1 if insert_after >= 0 else course.pieces.size()
+	var after := _copy_after if _copy_after >= 0 else insert_after
+	var upto := after + 1 if after >= 0 else course.pieces.size()
 	for i in upto:
 		pose = TrackPath.advance_pose(pose, TrackPiece.from_spec(course.pieces[i]))
 	return pose
@@ -1056,12 +1259,17 @@ func _apply_highlight() -> void:
 			if body is StaticBody3D and body.has_meta("piece"):
 				for look in body.get_children():
 					if look is MeshInstance3D:
-						look.material_overlay = _highlight if int(body.get_meta("piece")) == selected else null
+						var piece := int(body.get_meta("piece"))
+						look.material_overlay = _highlight if piece == selected or piece in _copy_run else null
 
 
 func _process(delta: float) -> void:
 	if _closing != -1 and WorkerThreadPool.is_task_completed(_closing):
 		_finish_closing()
+	if _copy_check_in > 0.0:
+		_copy_check_in -= delta
+		if _copy_check_in <= 0.0:
+			_check_copy()
 	if _build_in > 0.0:
 		_build_in -= delta
 		if _build_in <= 0.0:
@@ -1123,6 +1331,12 @@ func _follow(index: int) -> void:
 		var end := _insert_pose()
 		_focus_goal = end.origin
 		_following = true
+
+
+## Glides the view over to a piece.
+func look_at_piece(index: int) -> void:
+	_focus_goal = track.piece_starts[index].origin
+	_following = true
 
 
 func _place_camera() -> void:
@@ -1250,6 +1464,12 @@ func _tap(pos: Vector2) -> void:
 		var at := _ground_point(pos)
 		_holding.at = [at.x, at.z]
 		_show_ghost()
+		return
+	if copying():
+		var road := _cast(pos, Kart.LAYER_WORLD)
+		if not road.is_empty() and road.collider.has_meta("piece"):
+			tap_copy(int(road.collider.get_meta("piece")))
+			Sounds.play("fx/pick")
 		return
 	var hit := _cast(pos, Kart.LAYER_WORLD | LANDMARK_LAYER)
 	if hit.is_empty():

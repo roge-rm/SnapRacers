@@ -9,6 +9,8 @@ extends Node
 ## - On the road, left and right step from piece to piece, A goes into its
 ##   buttons (surface, walls, add after), and X takes it out. B goes back to
 ##   the drawer.
+## - Copying pieces, left and right take the run to the piece before or after,
+##   then the spot it goes to. A goes on and places it, and B goes back.
 ## - On the Paint tab, with nothing in the drawer picked, the left stick moves
 ##   the brush, holding A paints, X is the eraser, Y is the brush size and B
 ##   leaves the tab. The d-pad goes into the drawer to pick a type, and B
@@ -69,6 +71,9 @@ func _button(button: JoyButton) -> bool:
 			return false
 	if editor.ui.palette_popup_open() or editor.ui._close_failure.visible:
 		return false
+	if editor.copying():
+		_copy_button(button)
+		return true
 	var holding := not editor._holding.is_empty()
 	if _brush_free():
 		match button:
@@ -167,6 +172,21 @@ func _button(button: JoyButton) -> bool:
 		_:
 			return false
 	return true
+
+
+## What the buttons do while a run of pieces is being copied. The rest wait
+## until it's done.
+func _copy_button(button: JoyButton) -> void:
+	match button:
+		JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			editor.step_copy(1 if button == JOY_BUTTON_DPAD_RIGHT else -1)
+			Sounds.play("fx/pick")
+		JOY_BUTTON_A:
+			editor.ui.copy_next_pressed.emit()
+		JOY_BUTTON_B:
+			editor.ui.copy_back_pressed.emit()
+		JOY_BUTTON_RIGHT_STICK:
+			editor.fit_view()
 
 
 ## Picks out the piece before or after along the road.
