@@ -52,6 +52,7 @@ signal turn_landmark_back_pressed
 signal size_landmark_pressed
 signal drop_landmark_pressed
 signal remove_landmark_pressed
+signal put_back_landmark_pressed
 signal drive_pressed
 signal race_pressed
 
@@ -180,6 +181,13 @@ const DANGER := BuilderStyle.DANGER
 ## How far the race buttons sit up from the bottom of the screen.
 const BOTTOM_GAP := -14.0
 const DATA := BuilderStyle.DATA
+## The piece panel's surface and wall buttons: how many in a row, how big and
+## how far apart. Together they set how wide the panel is.
+const CHOICE_COLUMNS := 5
+const CHOICE_SIZE := Vector2(104, 48)
+const CHOICE_GAP := 4
+## What the outer buttons change a length by, in metres.
+const BIG_STEP := 8.0
 
 var _toolbar: PanelContainer
 var _undo: IconButton
@@ -240,18 +248,25 @@ var _join_restore_card := false
 var _themes: Dictionary = {}
 
 var _actions: PanelContainer
+var _action_words: BoxContainer
 var _action_title: Label
 var _action_dimensions: Label
-var _dimension_rows: VBoxContainer
+var _setting_grid: GridContainer
 var _length: SpinBox
+var _length_row: HBoxContainer
+## The 8 m buttons at the ends of the Length row.
+var _length_less: Button
+var _length_more: Button
 var _sideways: SpinBox
 var _sideways_row: HBoxContainer
 var _island: SpinBox
 var _island_row: HBoxContainer
 var _steppers := {}
 var _surfaces: Dictionary = {}
+var _road_strip: StyleBoxFlat
 var _edges: Dictionary = {}
 var _landmark_actions: PanelContainer
+var _landmark_title: Label
 var _actions_scroll: ScrollContainer
 var _actions_body: VBoxContainer
 
@@ -383,6 +398,7 @@ func show_course(course: CourseDesign, length: float, problems: Array[String], c
 		BuilderStyle.show_swatch(_themes[id], Color(Scenery.theme_named(id).ground).darkened(0.35), id == course.theme, UiKit.LEAN)
 	for id in _road_colours:
 		BuilderStyle.show_swatch(_road_colours[id], TrackPath.ROAD_COLOURS[id][1], id == course.road_colour, UiKit.LEAN)
+	_road_strip.bg_color = TrackBuilder.surface_colour("asphalt", course.road_colour)
 	# A ground map takes the place of the hills, so none of them is picked.
 	for id in _hills:
 		MenuStyle.mark(_hills[id], course.ground == null and is_equal_approx(float(id), course.hills))
@@ -432,8 +448,10 @@ func show_selection(index: int, spec: Dictionary) -> void:
 	_action_title.text = "%d · %s" % [index + 1, TrackCatalogue.piece_name(spec)]
 	_action_dimensions.text = TrackCatalogue.dimensions(spec)
 	_action_dimensions.tooltip_text = _action_dimensions.text
+	_fit_action_words()
 	var adjustable := TrackPiece.adjustable_spec(spec)
-	_dimension_rows.visible = not adjustable.is_empty()
+	for row in [_length_row, _sideways_row, _island_row]:
+		row.visible = false
 	if not adjustable.is_empty():
 		var split: bool = adjustable.type == "adjustable_split"
 		_length.set_block_signals(true)
@@ -441,12 +459,20 @@ func show_selection(index: int, spec: Dictionary) -> void:
 		_length.max_value = TrackPiece.SPLIT_MOST_METRES if split else TrackPiece.MAX_METRES
 		_length.set_value_no_signal(float(adjustable.metres))
 		_length.set_block_signals(false)
+		_length_row.visible = true
 		_sideways_row.visible = adjustable.type == "adjustable_offset"
 		_sideways.set_value_no_signal(float(adjustable.get("shift", 0.0)))
 		_island_row.visible = split
 		_island.set_value_no_signal(float(adjustable.get("island", TrackPiece.SPLIT_ISLAND)))
 	for key in _steppers:
 		_show_stepper(key, spec)
+	var shown := _setting_grid.get_children().filter(func(row: Control) -> bool: return row.visible).size()
+	_setting_grid.visible = shown > 0
+	# Length on its own fills the row, with the 8 m buttons at its ends.
+	var alone := shown == 1 and _length_row.visible
+	_setting_grid.columns = 1 if alone else 2
+	_length_less.visible = alone
+	_length_more.visible = alone
 	_fit_actions.call_deferred()
 	var surface: String = spec.get("surface", "asphalt")
 	for id in _surfaces:
@@ -454,6 +480,17 @@ func show_selection(index: int, spec: Dictionary) -> void:
 	var edges: String = spec.get("edges", "auto")
 	for id in _edges:
 		MenuStyle.mark(_edges[id], id == edges)
+
+
+## Puts the piece's dimensions beside its name when there's room, or under it.
+func _fit_action_words() -> void:
+	var needed := float(UiKit.GAP_M)
+	for label: Label in [_action_title, _action_dimensions]:
+		needed += label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+	var room := CHOICE_COLUMNS * (CHOICE_SIZE.x + CHOICE_GAP) - CHOICE_GAP - IconButton.SIZE - UiKit.GAP_S
+	_action_words.vertical = needed > room
+	_action_words.add_theme_constant_override("separation", 0 if _action_words.vertical else UiKit.GAP_M)
+	_action_title.clip_text = _action_words.vertical
 
 
 func show_join_preview(on: bool, restore_controls := false) -> void:
@@ -472,8 +509,11 @@ func show_join_preview(on: bool, restore_controls := false) -> void:
 			(_join_ends if _card.visible else _chip).grab_focus()
 
 
-## Whether a landmark's in hand, being put down.
-func show_landmark_in_hand(on: bool) -> void:
+## Whether a landmark's in hand, being put down, and which.
+func show_landmark_in_hand(on: bool, prop := "") -> void:
+	if on:
+		var known := LANDMARKS.filter(func(l: Array) -> bool: return l[1] == prop)
+		_landmark_title.text = known[0][0] if not known.is_empty() else prop.capitalize()
 	_landmark_actions.visible = on
 	if on:
 		_actions.visible = false
@@ -1193,167 +1233,216 @@ func _build_card() -> void:
 	box.add_child(_reverse)
 
 
-func _build_actions() -> void:
-	_actions = PanelContainer.new()
-	_actions.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
-	add_child(_actions)
-	_actions.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	_actions.grow_horizontal = GROW_DIRECTION_BEGIN
-	_actions.grow_vertical = GROW_DIRECTION_BEGIN
-	_actions.offset_right = -8.0
-	_actions.offset_bottom = -8.0
+## A panel over the race buttons in the bottom right, with its rows in a box.
+func _side_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
+	panel.grow_horizontal = GROW_DIRECTION_BEGIN
+	panel.grow_vertical = GROW_DIRECTION_BEGIN
+	panel.offset_right = -8.0
+	panel.offset_bottom = -8.0
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	_actions.add_child(box)
+	panel.add_child(box)
+	return panel
+
+
+## The top row of a side panel: `words` with a close button at the right.
+func _panel_header(box: Node, words: Control, tip: String, closed: Signal) -> void:
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", UiKit.GAP_S)
 	box.add_child(top)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.size_flags_vertical = SIZE_SHRINK_CENTER
+	top.add_child(words)
+	var close := IconButton.new("close", tip)
+	close.pressed.connect(func() -> void: closed.emit())
+	top.add_child(close)
+
+
+## The bottom row of a side panel, evenly spread, with `danger` last past a
+## line.
+func _panel_actions(box: Node, buttons: Array, danger: Button) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiKit.GAP_S)
+	box.add_child(row)
+	for button: Button in buttons + [danger]:
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		BuilderStyle.straighten(button)
+		if button == danger:
+			row.add_child(VSeparator.new())
+		row.add_child(button)
+
+
+func _build_actions() -> void:
+	_actions = _side_panel()
+	var box := _actions.get_child(0)
+	_action_words = BoxContainer.new()
 	_action_title = Label.new()
 	_action_title.theme_type_variation = "CardTitleLabel"
-	_action_title.size_flags_horizontal = SIZE_EXPAND_FILL
-	_action_title.clip_text = true
-	top.add_child(_action_title)
-	var done := IconButton.new("close", "Done with this piece")
-	done.custom_minimum_size = Vector2(40, 40)
-	done.pressed.connect(func() -> void: deselect_pressed.emit())
-	top.add_child(done)
+	_action_words.add_child(_action_title)
 	_action_dimensions = Label.new()
 	_action_dimensions.theme_type_variation = "SmallLabel"
+	_action_dimensions.size_flags_horizontal = SIZE_EXPAND_FILL
 	_action_dimensions.clip_text = true
-	box.add_child(_action_dimensions)
-	# Everything under the title scrolls when the screen is short.
+	_action_words.add_child(_action_dimensions)
+	_panel_header(box, _action_words, "Done with this piece", deselect_pressed)
+	# What's between the title and the actions scrolls when the screen is short.
 	_actions_scroll = ScrollContainer.new()
 	_actions_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_actions_scroll.follow_focus = true
 	box.add_child(_actions_scroll)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 6)
+	body.add_theme_constant_override("separation", UiKit.GAP_S)
 	body.size_flags_horizontal = SIZE_EXPAND_FILL
 	_actions_scroll.add_child(body)
 	_actions_body = body
-	_dimension_rows = VBoxContainer.new()
-	_dimension_rows.add_theme_constant_override("separation", 4)
-	body.add_child(_dimension_rows)
-	_length = _dimension_control(_dimension_rows, "Length", "metres", 0.25, 512.0)
-	_sideways = _dimension_control(_dimension_rows, "Sideways", "shift", -256.0, 256.0)
+	_setting_grid = GridContainer.new()
+	_setting_grid.columns = 2
+	_setting_grid.add_theme_constant_override("h_separation", UiKit.GAP_M)
+	_setting_grid.add_theme_constant_override("v_separation", CHOICE_GAP)
+	body.add_child(_setting_grid)
+	_length = _dimension_control(_setting_grid, "Length", "metres", 0.25, 512.0)
+	_length_row = _length.get_parent()
+	_length_less = _big_step(_length, -BIG_STEP)
+	_length_more = _big_step(_length, BIG_STEP)
+	_length_row.add_child(_length_less)
+	_length_row.move_child(_length_less, 1)
+	_length_row.add_child(_length_more)
+	_sideways = _dimension_control(_setting_grid, "Sideways", "shift", -256.0, 256.0)
+	# Room for a minus sign and three decimals.
+	_sideways.custom_minimum_size.x = 102
 	_sideways_row = _sideways.get_parent()
-	_island = _dimension_control(_dimension_rows, "Island", "island", TrackPiece.SPLIT_LEAST_ISLAND, TrackPiece.SPLIT_MOST_ISLAND)
+	_island = _dimension_control(_setting_grid, "Island", "island", TrackPiece.SPLIT_LEAST_ISLAND, TrackPiece.SPLIT_MOST_ISLAND)
 	_island_row = _island.get_parent()
-	_step_control(body, "Rise", "rise")
-	_step_control(body, "Bank", "bank")
-	_step_control(body, "Height", "height")
-	_step_control(body, "Length", "hump")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	body.add_child(row)
-	row.add_child(BuilderStyle.word("Add after", UiKit.ACCENT, func() -> void: add_after_pressed.emit()))
-	row.add_child(BuilderStyle.word("Take out", DANGER, func() -> void: delete_pressed.emit()))
+	_step_control(_setting_grid, "Rise", "rise")
+	_step_control(_setting_grid, "Bank", "bank")
+	_step_control(_setting_grid, "Height", "height")
+	_step_control(_setting_grid, "Length", "hump")
+	_choice_section(body, "Surface", SURFACES, _surfaces, func(id: String) -> void: surface_chosen.emit(id))
+	_choice_section(body, "Walls", EDGES, _edges, func(id: String) -> void: edges_chosen.emit(id))
+	var add_after := BuilderStyle.word("Add after", UiKit.ACCENT, func() -> void: add_after_pressed.emit())
 	_start_here = BuilderStyle.word("Start here", UiKit.ACCENT, func() -> void: start_here_pressed.emit())
 	_start_here.visible = false
-	row.add_child(_start_here)
-	body.add_child(_choices(SURFACES, _surfaces, func(id: String) -> void: surface_chosen.emit(id), 3))
-	body.add_child(_choices(EDGES, _edges, func(id: String) -> void: edges_chosen.emit(id), 3))
-	_join_actions = PanelContainer.new()
-	_join_actions.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
+	var take_out := BuilderStyle.word("Take out", DANGER, func() -> void: delete_pressed.emit())
+	_panel_actions(box, [add_after, _start_here], take_out)
+	for id in _surfaces:
+		_add_strip(_surfaces[id], id)
+
+	_join_actions = _side_panel()
 	_join_actions.hide()
-	add_child(_join_actions)
-	_join_actions.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	_join_actions.grow_horizontal = GROW_DIRECTION_BEGIN
-	_join_actions.grow_vertical = GROW_DIRECTION_BEGIN
-	_join_actions.offset_right = -8.0
-	_join_actions.offset_bottom = -8.0
-	var join_box := VBoxContainer.new()
-	join_box.add_theme_constant_override("separation", 6)
-	_join_actions.add_child(join_box)
+	var join_box := _join_actions.get_child(0)
 	var join_title := Label.new()
 	join_title.text = "Join ends"
 	join_title.theme_type_variation = "CardTitleLabel"
-	join_box.add_child(join_title)
+	_panel_header(join_box, join_title, "Cancel", join_cancelled)
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", UiKit.GAP_M)
+	join_box.add_child(join_row)
 	_join_accept = BuilderStyle.main_pill("Use join", func() -> void: join_accepted.emit())
-	join_box.add_child(_join_accept)
-	join_box.add_child(BuilderStyle.dark_pill("Cancel", func() -> void: join_cancelled.emit()))
+	var join_cancel := BuilderStyle.word("Cancel", UiKit.WHITE, func() -> void: join_cancelled.emit())
+	join_cancel.flat = false
+	join_cancel.add_theme_font_size_override("font_size", UiKit.BODY)
+	BuilderStyle.straighten(join_cancel)
+	for button: Button in [_join_accept, join_cancel]:
+		button.custom_minimum_size.x = 170
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		join_row.add_child(button)
 
-	_landmark_actions = PanelContainer.new()
-	_landmark_actions.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
-	_landmark_actions.visible = false
-	add_child(_landmark_actions)
-	_landmark_actions.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	_landmark_actions.grow_horizontal = GROW_DIRECTION_BEGIN
-	_landmark_actions.grow_vertical = GROW_DIRECTION_BEGIN
-	_landmark_actions.offset_right = -8.0
-	_landmark_actions.offset_bottom = -8.0
-	var lm := VBoxContainer.new()
-	lm.add_theme_constant_override("separation", 8)
-	_landmark_actions.add_child(lm)
-	var hint := Label.new()
-	hint.text = "Drag it where you want it"
-	hint.theme_type_variation = "SmallLabel"
-	lm.add_child(hint)
+	_landmark_actions = _side_panel()
+	_landmark_actions.hide()
+	var lm := _landmark_actions.get_child(0)
+	_landmark_title = Label.new()
+	_landmark_title.theme_type_variation = "CardTitleLabel"
+	_panel_header(lm, _landmark_title, "Put it back", put_back_landmark_pressed)
 	var lm_row := HBoxContainer.new()
-	lm_row.add_theme_constant_override("separation", 10)
+	lm_row.add_theme_constant_override("separation", CHOICE_GAP)
 	lm.add_child(lm_row)
-	lm_row.add_child(BuilderStyle.dark_pill("Turn", func() -> void: turn_landmark_pressed.emit()))
-	lm_row.add_child(BuilderStyle.dark_pill("Turn back", func() -> void: turn_landmark_back_pressed.emit()))
-	lm_row.add_child(BuilderStyle.dark_pill("Size", func() -> void: size_landmark_pressed.emit()))
-	var lm_end := HBoxContainer.new()
-	lm_end.add_theme_constant_override("separation", 16)
-	lm.add_child(lm_end)
-	lm_end.add_child(BuilderStyle.word("Take away", DANGER, func() -> void: remove_landmark_pressed.emit()))
-	lm_end.add_child(BuilderStyle.main_pill("Put it down", func() -> void: drop_landmark_pressed.emit()))
+	for item in [["Turn", turn_landmark_pressed], ["Turn back", turn_landmark_back_pressed], ["Size", size_landmark_pressed]]:
+		var pressed: Signal = item[1]
+		lm_row.add_child(_choice_button(item[0], func() -> void: pressed.emit()))
+	_panel_actions(lm, [BuilderStyle.word("Put it down", UiKit.ACCENT, func() -> void: drop_landmark_pressed.emit())],
+		BuilderStyle.word("Take away", DANGER, func() -> void: remove_landmark_pressed.emit()))
 
 
-## A row of small pills to pick one of, like the surfaces.
-func _dimension_control(parent: VBoxContainer, title: String, key: String, minimum: float, maximum: float) -> SpinBox:
+## A line along the bottom of a surface's button in the colour its road is
+## drawn in.
+func _add_strip(button: Button, surface: String) -> void:
+	var look := StyleBoxFlat.new()
+	look.bg_color = TrackBuilder.surface_colour(surface, TrackPath.STOCK_ROAD)
+	look.set_corner_radius_all(2)
+	if surface == "asphalt":
+		_road_strip = look
+	var strip := Panel.new()
+	strip.add_theme_stylebox_override("panel", look)
+	strip.mouse_filter = MOUSE_FILTER_IGNORE
+	button.add_child(strip)
+	strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	strip.offset_left = 10
+	strip.offset_right = -10
+	strip.offset_top = -12
+	strip.offset_bottom = -7
+
+
+## A button at the end of a length's row that changes it by `metres`.
+func _big_step(number: SpinBox, metres: float) -> Button:
+	var button := BuilderStyle.step_button("%s%d" % ["−" if metres < 0.0 else "+", absf(metres)], func() -> void:
+		number.value = clampf(number.value + metres, number.min_value, number.max_value))
+	button.custom_minimum_size.x = 64
+	button.tooltip_text = "%s length by %d m" % ["Reduce" if metres < 0.0 else "Increase", absf(metres)]
+	return button
+
+
+## A setting's place in the piece panel's grid, with its name in it.
+func _setting_row(parent: Node, title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", CHOICE_GAP)
+	row.size_flags_horizontal = SIZE_EXPAND_FILL
 	parent.add_child(row)
 	var label := Label.new()
 	label.text = title
 	label.theme_type_variation = "SmallLabel"
-	label.custom_minimum_size.x = 80
+	label.custom_minimum_size.x = 56
 	row.add_child(label)
-	var less := BuilderStyle.pill("−", Color(BuilderStyle.SCRIM, 0.7), UiKit.WHITE, func() -> void: pass, 40.0)
-	less.custom_minimum_size.x = 40
+	return row
+
+
+## A length you can type, with - and + buttons that change it by 0.25 m.
+func _dimension_control(parent: Node, title: String, key: String, minimum: float, maximum: float) -> SpinBox:
+	var row := _setting_row(parent, title)
+	var number := SpinBox.new()
+	var less := BuilderStyle.step_button("−", func() -> void: number.value = maxf(number.min_value, number.value - 0.25))
 	less.tooltip_text = "Reduce %s by 0.25 m" % title.to_lower()
 	row.add_child(less)
-	var number := SpinBox.new()
 	number.min_value = minimum
 	number.max_value = maximum
 	number.step = 0.001
 	number.suffix = " m"
-	number.custom_minimum_size.x = 150
 	number.size_flags_horizontal = SIZE_EXPAND_FILL
-	number.get_line_edit().add_theme_font_size_override("font_size", UiKit.SMALL)
+	BuilderStyle.snug_number(number)
 	number.update_on_text_changed = false
 	number.value_changed.connect(func(value: float) -> void: dimension_changed.emit(key, value))
 	row.add_child(number)
-	less.pressed.connect(func() -> void: number.value = maxf(number.min_value, number.value - 0.25))
-	var more := BuilderStyle.pill("+", Color(BuilderStyle.SCRIM, 0.7), UiKit.WHITE, func() -> void: number.value = minf(number.max_value, number.value + 0.25), 40.0)
-	more.custom_minimum_size.x = 40
+	var more := BuilderStyle.step_button("+", func() -> void: number.value = minf(number.max_value, number.value + 0.25))
 	more.tooltip_text = "Increase %s by 0.25 m" % title.to_lower()
 	row.add_child(more)
 	return number
 
 
-## A row with - and + pills round a value, for the settings that go in steps.
+## A value with - and + buttons round it, for the settings that go in steps.
 func _step_control(parent: Node, title: String, key: String) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	parent.add_child(row)
-	var label := Label.new()
-	label.text = title
-	label.theme_type_variation = "SmallLabel"
-	label.custom_minimum_size.x = 80
-	row.add_child(label)
-	var less := BuilderStyle.pill("−", Color(BuilderStyle.SCRIM, 0.7), UiKit.WHITE, func() -> void: _step(key, -1), 40.0)
-	less.custom_minimum_size.x = 40
+	var row := _setting_row(parent, title)
+	var less := BuilderStyle.step_button("−", func() -> void: _step(key, -1))
 	row.add_child(less)
 	var value := Label.new()
 	value.theme_type_variation = "SmallLabel"
+	value.add_theme_color_override("font_color", UiKit.WHITE)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	value.custom_minimum_size.x = 90
+	value.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(value)
-	var more := BuilderStyle.pill("+", Color(BuilderStyle.SCRIM, 0.7), UiKit.WHITE, func() -> void: _step(key, 1), 40.0)
-	more.custom_minimum_size.x = 40
+	var more := BuilderStyle.step_button("+", func() -> void: _step(key, 1))
 	row.add_child(more)
 	_steppers[key] = {"row": row, "value": value, "less": less, "more": more}
 
@@ -1387,6 +1476,36 @@ func _show_stepper(key: String, spec: Dictionary) -> void:
 	stepper.value.text = text
 	stepper.less.disabled = now <= float(values[0]) + 0.0001
 	stepper.more.disabled = now >= float(values[values.size() - 1]) - 0.0001
+
+
+## A heading over rows of buttons to pick one of, like the surfaces. The
+## buttons in a row are the same width and fill it, so a short last row has
+## wider ones.
+func _choice_section(parent: Node, title: String, items: Array, keep: Dictionary, picked: Callable) -> void:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", CHOICE_GAP)
+	parent.add_child(section)
+	var heading := Label.new()
+	heading.text = title
+	heading.theme_type_variation = "SmallLabel"
+	section.add_child(heading)
+	var row: HBoxContainer
+	for i in items.size():
+		if i % CHOICE_COLUMNS == 0:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", CHOICE_GAP)
+			section.add_child(row)
+		var id: String = items[i][1]
+		keep[id] = _choice_button(items[i][0], picked.bind(id))
+		row.add_child(keep[id])
+
+
+func _choice_button(text: String, action: Callable) -> Button:
+	var button := MenuStyle.button(text, action)
+	button.theme_type_variation = "SnugChoiceButton"
+	button.custom_minimum_size = CHOICE_SIZE
+	button.size_flags_horizontal = SIZE_EXPAND_FILL
+	return button
 
 
 func _choices(items: Array, keep: Dictionary, picked: Callable, columns := 0) -> Container:

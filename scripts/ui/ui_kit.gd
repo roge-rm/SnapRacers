@@ -86,7 +86,7 @@ const GAP_XXL := 40
 # Slant, as how far the top moves right per pixel of height. Buttons and
 # chips lean like the type, cards less so they don't look squashed.
 const LEAN := 0.35
-const CARD_LEAN := 0.12
+const CARD_LEAN := 0.0
 const PANEL_LEAN := 0.3
 ## The hard drop shadow under panels and buttons.
 const SHADOW := Vector2(6, 6)

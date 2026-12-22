@@ -103,6 +103,8 @@ func _flat(colour: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = colour
 	box.anti_aliasing = true
+	if lean == 0.0:
+		box.set_corner_radius_all(8)
 	return box
 
 

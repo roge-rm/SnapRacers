@@ -19,9 +19,9 @@ const TILE := Vector2(104, 104)
 const BACKGROUND := Color("#2b3440")
 ## How far a panel's top edge sits to the right of its bottom edge, in pixels,
 ## whatever its height, so a tall drawer leans no more than a short chip.
-const PANEL_SLANT := 10.0
+const PANEL_SLANT := 0.0
 ## The lean of the round-ish buttons: the tool buttons, swatches and arrows.
-const BUTTON_LEAN := 0.25
+const BUTTON_LEAN := 0.0
 ## The thin lines between groups of buttons in a toolbar or a rail.
 const DIVIDER := Color(1, 1, 1, 0.2)
 ## The darker band behind a drawer's rail of tabs.
@@ -39,8 +39,8 @@ const BAR_LEAN := PANEL_SLANT / (48.0 + BAR_PAD * 2.0)
 ## The see-through panel behind a drawer, card or row of controls, padded
 ## `across` and `down` inside its lean.
 static func scrim(across := 8.0, down := 6.0, alpha := SCRIM.a) -> SlantBox:
-	var box := UiKit.slant(Color(SCRIM, alpha), UiKit.PANEL_LEAN, UiKit.EDGE, 1, false)
-	return UiKit.pad(box, across, down, UiKit.PANEL_LEAN, PANEL_SLANT / UiKit.PANEL_LEAN) as SlantBox
+	var box := UiKit.slant(Color(SCRIM, alpha), 0.0, UiKit.EDGE, 1, false)
+	return UiKit.pad(box, across, down, 0.0, 48.0) as SlantBox
 
 
 ## A word button, bold capitals in a colour with no box. One that `scrolls`
@@ -356,10 +356,64 @@ static func add_to(t: Theme) -> void:
 	for state in UiKit.STATES:
 		t.set_stylebox(state, "ChoiceButton", choice_box(state))
 
+	# The same with less room round its words, to fit a grid of equal ones.
+	t.set_type_variation("SnugChoiceButton", "Button")
+	t.set_font_size("font_size", "SnugChoiceButton", UiKit.SMALL)
+	for state in UiKit.STATES:
+		t.set_stylebox(state, "SnugChoiceButton", snug_choice_box(state))
+
 
 ## The backing of a ChoiceButton, padded less than a full size button.
 static func choice_box(state: String) -> SlantBox:
-	return UiKit.pad(UiKit.pill(state, UiKit.LEAN, 40.0), 12, 4, UiKit.LEAN, 40.0) as SlantBox
+	return UiKit.pad(UiKit.pill(state, 0.0, 40.0), 12, 4, 0.0, 40.0) as SlantBox
+
+
+## The backing of a SnugChoiceButton, flat and all inside its own rect so it
+## isn't clipped at the edge of a scrolling panel.
+static func snug_choice_box(state: String) -> SlantBox:
+	var box := UiKit.pad(UiKit.pill(state, 0.0, 48.0), 4, 4, 0.0, 48.0) as SlantBox
+	box.shadow = Vector2.ZERO
+	box.grow = 0.0
+	return box
+
+
+## Gives a word button straight boxes in place of its slanted ones.
+static func straighten(button: Button) -> void:
+	for state in UiKit.STATES:
+		button.add_theme_stylebox_override(state, snug_choice_box(state))
+
+
+## A small square - or + button beside a value.
+static func step_button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_ALL
+	button.custom_minimum_size = Vector2(44, 48)
+	button.theme_type_variation = "SnugChoiceButton"
+	button.add_theme_font_size_override("font_size", UiKit.BODY)
+	button.pressed.connect(action)
+	return button
+
+
+static var _no_arrow: Texture2D
+
+
+## Dresses a number field to sit between two step buttons, without its own
+## arrows.
+static func snug_number(number: SpinBox) -> void:
+	for constant in ["buttons_width", "field_and_buttons_separation", "set_min_buttons_width_from_icons"]:
+		number.add_theme_constant_override(constant, 0)
+	if _no_arrow == null:
+		_no_arrow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+	for arrow in ["updown", "up", "up_hover", "up_pressed", "up_disabled", "down", "down_hover", "down_pressed", "down_disabled"]:
+		number.add_theme_icon_override(arrow, _no_arrow)
+	var edit := number.get_line_edit()
+	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	edit.add_theme_font_size_override("font_size", UiKit.SMALL)
+	for state in ["normal", "focus", "read_only"]:
+		var box := UiKit.field(state == "focus") as SlantBox
+		box.lean = 0.0
+		edit.add_theme_stylebox_override(state, UiKit.pad(box, 4, 4, 0.0, 48.0))
 
 
 ## The see-through backing of a round-ish tool button: dark, solid accent

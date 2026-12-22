@@ -262,6 +262,7 @@ func _ready() -> void:
 	ui.size_landmark_pressed.connect(size_landmark)
 	ui.drop_landmark_pressed.connect(drop_landmark)
 	ui.remove_landmark_pressed.connect(remove_landmark)
+	ui.put_back_landmark_pressed.connect(_drop_holding)
 	ui.drive_pressed.connect(test_drive)
 	ui.race_pressed.connect(race)
 	_select(-1)
@@ -731,7 +732,7 @@ func _hold_landmark(index: int) -> void:
 	_select(-1)
 	_holding = {"prop": mark.prop, "at": mark.at.duplicate(), "facing": int(mark.get("facing", 0)), "angle": Props.angle_of(mark), "scale": float(mark.get("scale", 1.0)), "index": index}
 	_show_ghost()
-	ui.show_landmark_in_hand(true)
+	ui.show_landmark_in_hand(true, _holding.prop)
 	_update_hint()
 
 
@@ -740,7 +741,7 @@ func pick_up_landmark(prop: String) -> void:
 	var ahead := _ground_point(get_viewport().get_visible_rect().size * 0.5)
 	_holding = {"prop": prop, "at": [ahead.x, ahead.z], "facing": 0, "angle": 0, "scale": 1.0, "index": -1}
 	_show_ghost()
-	ui.show_landmark_in_hand(true)
+	ui.show_landmark_in_hand(true, _holding.prop)
 	_update_hint()
 
 

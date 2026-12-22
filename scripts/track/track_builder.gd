@@ -167,8 +167,12 @@ static func road_material() -> ShaderMaterial:
 ## What a surface is drawn as. Tarmac takes the course's road colour, which is
 ## baked into the road's vertices so the shared material stays the same.
 func _surface_colour(surface: String) -> Color:
+	return surface_colour(surface, track.road_colour)
+
+
+static func surface_colour(surface: String, road_colour: String) -> Color:
 	if surface == "asphalt":
-		return TrackPath.ROAD_COLOURS[track.road_colour][1]
+		return TrackPath.ROAD_COLOURS[road_colour][1]
 	return COLOURS.get(surface, COLOURS["asphalt"])
 
 

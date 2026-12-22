@@ -238,6 +238,8 @@ static func mark(b: Button, on: bool) -> void:
 						box = UiKit.card(state)
 					"ChoiceButton":
 						box = BuilderStyle.choice_box(state)
+					"SnugChoiceButton":
+						box = BuilderStyle.snug_choice_box(state)
 					_:
 						box = UiKit.pill(state)
 				box.edge = ACCENT

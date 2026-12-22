@@ -25,7 +25,7 @@ func _split(editor: TrackEditor) -> void:
 	editor._select(-1)
 	editor._refresh()
 	editor._select(1)
-	check(editor.ui._dimension_rows.visible and editor.ui._island_row.visible and not editor.ui._sideways_row.visible and editor.ui._length.value == 64.0 and editor.ui._island.value == 12.0, "a split offers Length and Island in metres")
+	check(editor.ui._length_row.visible and editor.ui._island_row.visible and not editor.ui._sideways_row.visible and editor.ui._length.value == 64.0 and editor.ui._island.value == 12.0, "a split offers Length and Island in metres")
 	check(editor.ui._length.min_value == 64.0 and editor.ui._length.max_value == 256.0 and editor.ui._island.min_value == 8.0 and editor.ui._island.max_value == 64.0, "a split's Length runs 64 to 256 m and Island 8 to 64 m")
 	var third := editor.track.piece_starts[2]
 	editor.ui._island.value = 14.0
@@ -52,6 +52,62 @@ func _split(editor: TrackEditor) -> void:
 	editor.course = was
 	editor._select(-1)
 	editor._refresh()
+
+
+## The 8 m buttons on a straight's Length: they step, stop at the limits and
+## undo one press at a time.
+func _big_steps(editor: TrackEditor) -> void:
+	var was := editor.course
+	var long := CourseDesign.new()
+	long.name = "Big steps"
+	long.pieces = [{"type": "adjustable_straight", "metres": 20.0}, {"type": "slant", "length": 3, "across": 1}, {"type": "split", "length": 2}]
+	editor.course = long
+	editor._select(-1)
+	editor._refresh()
+	editor._select(0)
+	var ui := editor.ui
+	check(ui._length_less.visible and ui._length_more.visible, "a straight's Length has the 8 m buttons")
+	var undos := editor._undo.size()
+	ui._length_more.pressed.emit()
+	check(editor.course.pieces[0].metres == 28.0 and ui._length.value == 28.0 and editor._undo.size() == undos + 1, "+8 adds 8 m as one undo step")
+	ui._length_less.pressed.emit()
+	ui._length_less.pressed.emit()
+	check(editor.course.pieces[0].metres == 12.0 and editor._undo.size() == undos + 3, "-8 takes 8 m off each press")
+	editor.undo()
+	check(editor.course.pieces[0].metres == 20.0, "undo takes back one press")
+	editor._select(0)
+	for k in 4:
+		ui._length_less.pressed.emit()
+	check(editor.course.pieces[0].metres == 0.25 and ui._length.value == 0.25, "-8 stops at the shortest length")
+	undos = editor._undo.size()
+	ui._length_less.pressed.emit()
+	check(editor._undo.size() == undos, "and does nothing there")
+	editor.set_dimension("metres", 508.0)
+	ui._length_more.pressed.emit()
+	check(editor.course.pieces[0].metres == 512.0, "+8 stops at the longest length")
+	for index in [1, 2]:
+		editor._select(index)
+		check(ui._length_row.visible and not ui._length_less.visible and not ui._length_more.visible, "%s has no 8 m buttons" % ["an offset", "a split"][index - 1])
+	editor.course = was
+	editor._select(-1)
+	editor._refresh()
+
+
+## The landmark panel's name, and its close button putting the landmark back.
+func _landmark_panel(editor: TrackEditor) -> void:
+	var was := editor.course.to_dict()
+	var undos := editor._undo.size()
+	editor.course.landmarks.append({"prop": "barn", "at": [300.0, 300.0], "facing": 0, "angle": 0})
+	var before := editor.course.to_dict()
+	editor._hold_landmark(editor.course.landmarks.size() - 1)
+	check(editor.ui._landmark_actions.visible and editor.ui._landmark_title.text == "Barn", "a landmark in hand has its name on its panel")
+	editor.turn_landmark(1)
+	var close: IconButton = editor.ui._landmark_actions.find_children("*", "IconButton", true, false)[0]
+	close.pressed.emit()
+	check(editor._holding.is_empty() and not editor.ui._landmark_actions.visible and editor.course.to_dict() == before and editor._undo.size() == undos, "and closing the panel puts it back as it was")
+	editor.course.landmarks.pop_back()
+	editor._refresh()
+	check(editor.course.to_dict() == was, "the course is as it was")
 
 
 ## Rise, Bank, Height and hump Length steps in the selected piece panel.
@@ -118,7 +174,7 @@ func _run() -> void:
 	add_child(editor)
 	await get_tree().process_frame
 	editor._select(0)
-	check(editor.ui._dimension_rows.visible and not editor.ui._sideways_row.visible and editor.ui._length.value == 64.0, "selected drawer straight has Length in metres")
+	check(editor.ui._length_row.visible and not editor.ui._sideways_row.visible and editor.ui._length.value == 64.0, "selected drawer straight has Length in metres")
 	var before := editor.course.to_dict()
 	var undo_count := editor._undo.size()
 	var old_second := editor.track.piece_starts[1]
@@ -145,7 +201,9 @@ func _run() -> void:
 	editor.set_dimension("shift", 300)
 	check(editor.course.to_dict() == safe, "nonfinite and out-of-range dimensions leave the course unchanged")
 	editor._select(1)
-	check(not editor.ui._dimension_rows.visible, "bends do not offer unsupported dimension editing")
+	check(not editor.ui._length_row.visible, "bends do not offer unsupported dimension editing")
+	_big_steps(editor)
+	_landmark_panel(editor)
 	await _steps(editor)
 	await _split(editor)
 	var join_course := CourseDesign.new()
