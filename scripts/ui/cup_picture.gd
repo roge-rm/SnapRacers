@@ -18,7 +18,7 @@ func _init(cup: CupDesign, tint := MenuStyle.ACCENT) -> void:
 	for race in races:
 		var from := str(race.from)
 		var view := CourseOutlineView.new(from, tint) if from.begins_with(Tracks.FOLDER) and FileAccess.file_exists(from) else CourseOutlineView.of_data(race.course, tint)
-		view.thickness = 2.0 if races.size() > 1 else 3.0
+		view.thickness = 2.6 if races.size() > 1 else 3.0
 		view.size_flags_horizontal = SIZE_EXPAND_FILL
 		view.size_flags_vertical = SIZE_EXPAND_FILL
 		add_child(view)

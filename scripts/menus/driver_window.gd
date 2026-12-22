@@ -11,8 +11,6 @@ signal new_driver
 
 ## How far in from the screen's edges it sits, in the UI's own units.
 const EDGE := 20.0
-## Room for the scroll bar beside the cards.
-const BAR := 16.0
 
 var grid: DriverGrid
 var _current := ""
@@ -57,7 +55,6 @@ func _ready() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
 	grid = DriverGrid.new(_current, _taken_by_p1, _player, _can_make)
-	grid.custom_minimum_size.x = DriverGrid.width() + BAR
 	scroll.add_child(grid)
 	grid.picked.connect(func(key: String) -> void:
 		hide()
@@ -88,6 +85,10 @@ func _room() -> Rect2i:
 			rect = Rect2(clear.end.x, rect.position.y, rect.end.x - clear.end.x, rect.size.y)
 		else:
 			rect.size.x = clear.position.x - rect.position.x
+	# The cards fit the room inside the window's frame.
+	var room := rect.size.x - get_theme_stylebox("panel", "PopupPanel").get_minimum_size().x
+	grid.fit(room)
+	grid.custom_minimum_size.x += DriverGrid.BAR
 	var wide := minf(rect.size.x, get_contents_minimum_size().x)
 	return Rect2i(Rect2(rect.position.x + (rect.size.x - wide) * 0.5, rect.position.y, wide, rect.size.y))
 

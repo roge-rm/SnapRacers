@@ -36,17 +36,20 @@ const GAP := 14
 ## before fewer go across.
 const GAME_ACROSS := 4
 const NARROWEST := 150.0
-## How tall the course layouts on a card are, and on a page of three rows,
-## which leaves the trophies more room.
-const OUTLINES := 40.0
-const OUTLINES_LOW := 28.0
+## How tall a course layout is on a card of yours.
+const OUTLINES := 96.0
+## How thick the layouts' road is.
+const ROAD := 2.6
+## The room at the top of a cup's card for its name and number.
+const HEAD := 30.0
+const NUMBER_WIDTH := 46.0
+const CARD_GAP := 4
 ## How far a finger slides across to turn the page.
 const SWIPE := 120.0
-## The trophy's height on a card. The game's cups shrink it down to SMALLEST so
-## every card fits on the screen, or grow it to BIGGEST to fill it.
-const TROPHY := 106.0
-const SMALLEST := 56.0
-const BIGGEST := 180.0
+## How tall what's under a cup's name can be. The game's cups fill the
+## screen's height within this.
+const SMALLEST := 100.0
+const BIGGEST := 240.0
 
 ## The page last open in each mode, until the game quits.
 static var _last_page := {}
@@ -79,8 +82,8 @@ var _mirrored: Button
 var _trophies := {}
 ## Each card's trophy picture.
 var _pictures: Array[TextureRect] = []
-## Each card's course layouts, lower when there are three rows.
-var _outlines: Array[Control] = []
+## Each cup card's part under its name, with the trophy and the layouts.
+var _bodies: Array[Control] = []
 ## Your cups or courses shown while they're checked on another thread, as
 ## card -> [KeptChecks, file text, key], till its soon() has the answer.
 var _unchecked := {}
@@ -177,7 +180,7 @@ func _show_page(which: String) -> void:
 		_grid.remove_child(card)
 		card.queue_free()
 	_pictures.clear()
-	_outlines.clear()
+	_bodies.clear()
 	_trophies.clear()
 	_unchecked.clear()
 	var scroll := _column.get_parent().get_parent() as ScrollContainer
@@ -211,7 +214,7 @@ func _show_page(which: String) -> void:
 	else:
 		var number := 0
 		for cup in GrandPrix.cups_on(page).slice(0, MOST_ON_PAGE):
-			var card := _cup_card(cup.id, cup.name, cup.get("trophy", {}), Color(cup.get("colour", "#a3a2a4")), cup.tracks.map(func(id): return Tracks.path_of(id)))
+			var card := _cup_card(cup.id, cup.name, cup.get("trophy", {}), Color(cup.get("colour", "#a3a2a4")), cup.tracks.map(func(id): return Tracks.path_of(id)), true)
 			number += 1
 			card.number = "%02d" % number
 			card.tapped.connect(_pick.bind(cup.id))
@@ -285,49 +288,37 @@ func _fit() -> void:
 	var room := _width()
 	_column.custom_minimum_size.x = room
 	var count := _grid.get_child_count()
-	var picture := -1.0
 	var across := GAME_ACROSS
 	while across > 2 and (room - GAP * (across - 1)) / across < NARROWEST:
 		across -= 1
 	# Your cups are sized like a full page of the game's, however many there are.
 	var rows := ceili(MOST_ON_PAGE / float(GAME_ACROSS)) if yours else ceili(count / float(across))
-	if not (yours and mode != Game.MODE_GRAND_PRIX):
-		for view in _outlines:
-			view.custom_minimum_size.y = OUTLINES if rows < 3 else OUTLINES_LOW
 	_grid.columns = across
 	var width := (room - GAP * (across - 1)) / across
 	for card in _grid.get_children():
 		card.custom_minimum_size.x = width
-		# A cup's name wraps, so it's only as tall as one line once the card
-		# has its width.
+		# A name wraps, so it's only as tall as one line once it has its width.
 		for child in (card as MenuCard).content.get_children():
 			if child is Label:
 				child.size.x = width - 20.0
-	if count > 0:
-		picture = _picture_height(rows)
-	if picture > 0.0:
-		for rect in _pictures:
-			rect.custom_minimum_size.y = picture
+	for body in _bodies:
+		var head := body.get_parent().get_node("Head") as Control
+		var label := head.get_child(0) as Label
+		var used := 0.0
+		for other in head.get_children():
+			if other != label:
+				used += other.custom_minimum_size.x
+		label.size.x = width - MenuCard.LEFT - MenuCard.EDGE - used
+		body.custom_minimum_size.y = _body_height(rows, head.get_combined_minimum_size().y)
 
 
-## How tall the trophies can be for this many rows of cards to fill the height
-## under the title, or -1 before the page has a size. Past SMALLEST the page
-## scrolls instead.
-func _picture_height(rows: int) -> float:
+## How tall the part of a card under its name is for this many rows of cards to
+## fill the height under the title. Past SMALLEST the page scrolls instead.
+func _body_height(rows: int, head: float) -> float:
 	var scroll := _column.get_parent().get_parent() as Control
-	var high := scroll.size.y
-	if high <= 0.0 or rows < 1 or _pictures.is_empty():
-		return -1.0
-	# What's on a card besides its trophy, with the
-	# card's margins of 10.
-	var content := _pictures[0].get_parent() as Control
-	var shown := content.get_children().filter(func(c): return not c is MarginContainer)
-	var rest := 20.0 + content.get_theme_constant("separation") * (shown.size() - 1)
-	for child in content.get_children():
-		if child != _pictures[0] and not child is MarginContainer:
-			rest += child.get_combined_minimum_size().y
-	var each := (high - GAP * (rows - 1)) / rows
-	return clampf(floorf(each - rest), SMALLEST, BIGGEST)
+	var each := (scroll.size.y - GAP * (rows - 1)) / maxi(rows, 1)
+	# The card's margins are 10 at the top and bottom.
+	return clampf(floorf(each - 20.0 - head - CARD_GAP), SMALLEST, BIGGEST)
 
 
 ## Your best place in a cup at any level, for its trophy, or 0. With `two`
@@ -368,30 +359,66 @@ func _pick(id: String) -> void:
 		Game.show_course_grid(mode, alone, id)
 
 
-func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, paths: Array) -> MenuCard:
+func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, paths: Array, numbered := false) -> MenuCard:
 	var card := MenuCard.new(colour)
 	card.set_meta("cup", id)
 	card.set_meta("trophy_spec", spec)
 	card.set_meta("trophy_colour", colour)
-	var names: Array[String] = []
-	for level in Difficulty.LEVELS:
-		names.append(Difficulty.name_of(level))
-	card.medal_names = names
-	var trophy := card.picture(null, TROPHY)
+	card.content.add_theme_constant_override("separation", CARD_GAP)
+	# The name, which stops short of the number.
+	var head := HBoxContainer.new()
+	head.name = "Head"
+	head.custom_minimum_size.y = HEAD
+	head.add_theme_constant_override("separation", 0)
+	head.mouse_filter = MOUSE_FILTER_IGNORE
+	card.content.add_child(head)
+	var label := card.line(cup_name)
+	label.reparent(head, false)
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	label.size_flags_vertical = SIZE_SHRINK_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.max_lines_visible = 2
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if numbered:
+		var space := Control.new()
+		space.custom_minimum_size.x = NUMBER_WIDTH
+		space.mouse_filter = MOUSE_FILTER_IGNORE
+		head.add_child(space)
+	# The trophy over its medals on the left, the layouts on the right.
+	var body := HBoxContainer.new()
+	body.name = "Body"
+	body.add_theme_constant_override("separation", 12)
+	body.mouse_filter = MOUSE_FILTER_IGNORE
+	card.content.add_child(body)
+	_bodies.append(body)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 2)
+	left.size_flags_horizontal = SIZE_EXPAND_FILL
+	left.mouse_filter = MOUSE_FILTER_IGNORE
+	body.add_child(left)
+	var trophy := card.picture(null, 0.0)
+	trophy.reparent(left, false)
+	trophy.size_flags_vertical = SIZE_EXPAND_FILL
 	_pictures.append(trophy)
 	card.set_meta("trophy", trophy)
+	var medals := Medals.new()
+	left.add_child(medals)
+	card.set_meta("medals", medals)
 	_paint_card(card)
-	card.line(cup_name)
-	var layouts := HBoxContainer.new()
-	layouts.add_theme_constant_override("separation", 4)
+	var layouts := GridContainer.new()
+	# Two to a row for up to four, and a cup of yours with more has more to a row.
+	layouts.columns = maxi(2, ceili(paths.size() / 2.0))
+	layouts.add_theme_constant_override("h_separation", 6)
+	layouts.add_theme_constant_override("v_separation", 0)
+	layouts.size_flags_horizontal = SIZE_EXPAND_FILL
+	layouts.size_flags_stretch_ratio = 1.5
 	layouts.mouse_filter = MOUSE_FILTER_IGNORE
-	card.content.add_child(layouts)
+	body.add_child(layouts)
 	for path in paths:
 		var view := CourseOutlineView.new(path, colour.lightened(0.3))
-		view.thickness = 1.6
-		view.custom_minimum_size = Vector2(0.0, OUTLINES)
-		_outlines.append(view)
+		view.thickness = ROAD
 		view.size_flags_horizontal = SIZE_EXPAND_FILL
+		view.size_flags_vertical = SIZE_EXPAND_FILL
 		layouts.add_child(view)
 	_grid.add_child(card)
 	return card
@@ -434,8 +461,7 @@ func _drop(card: MenuCard) -> void:
 	if card.get_parent() != _grid:
 		return
 	var focused := card.has_focus()
-	for view in card.find_children("*", "CourseOutlineView", true, false):
-		_outlines.erase(view)
+	_bodies.erase(card.content.get_node_or_null("Body"))
 	if card.has_meta("trophy"):
 		_pictures.erase(card.get_meta("trophy"))
 	_grid.remove_child(card)
@@ -464,9 +490,9 @@ func _your_courses() -> void:
 			return false
 		var card := CourseGrid.course_card(path, MenuStyle.ACCENT, mode, alone, Game.show_tracks.bind(mode, alone), checked)
 		made.append(card)
-		var view: Control = card.content.get_child(0)
+		var view: CourseOutlineView = card.content.get_child(0)
+		view.thickness = ROAD
 		view.custom_minimum_size.y = OUTLINES
-		_outlines.append(view)
 		_grid.add_child(card)
 		if problem == null:
 			_unchecked[card] = [CourseDesign.checks(), text, key]
@@ -647,7 +673,7 @@ func _paint_card(card: MenuCard) -> void:
 	var two := _for_two()
 	var layout := Records.layout_key(Game.reversed(), Game.mirrored())
 	var medals := medals_for(id, two, layout)
-	card.medals = medals
+	(card.get_meta("medals") as Medals).colours = medals
 	var won: PackedStringArray = []
 	for i in medals.size():
 		if medals[i].a > 0.0:
@@ -680,6 +706,55 @@ func go_back() -> void:
 			Game.show_multiplayer()
 	else:
 		Game.show_single_player()
+
+
+## A small trophy for each difficulty, easiest first, with its letter under it.
+## One you've won is solid in its medal's colour and the rest are outlines.
+class Medals extends Control:
+	const HIGH := 42.0
+	const TROPHY := 24.0
+	## Each trophy's room, narrower on a narrow card, which makes them smaller.
+	const PITCH := 34.0
+	const BETWEEN := 2.0
+	var colours: Array[Color] = []:
+		set(value):
+			colours = value
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(0.0, HIGH)
+
+	## The first letter of each difficulty, or two where one before has it too.
+	static func letters() -> Array[String]:
+		var out: Array[String] = []
+		for level in Difficulty.LEVELS:
+			var word := Difficulty.name_of(level)
+			out.append(word.left(2) if word.left(1) in out else word.left(1))
+		return out
+
+	func _draw() -> void:
+		var words := letters()
+		var font := UiKit.font("heading")
+		var pitch := minf(PITCH, size.x / maxi(colours.size(), 1))
+		var left := (size.x - pitch * colours.size()) * 0.5
+		for i in colours.size():
+			var won := colours[i].a > 0.0
+			var middle := left + pitch * (i + 0.5)
+			_trophy(Vector2(middle, 12.0), minf(TROPHY, pitch - BETWEEN), colours[i], won)
+			draw_string(font, Vector2(middle - pitch * 0.5, HIGH - 3.0), words[i], HORIZONTAL_ALIGNMENT_CENTER, pitch, UiKit.SMALL, UiKit.WHITE if won else UiKit.MUTED)
+
+	func _trophy(at: Vector2, high: float, colour: Color, won: bool) -> void:
+		if won:
+			UiKit.draw_icon(self, "trophy", at, high, colour)
+			return
+		var k := high / 24.0
+		var cup := PackedVector2Array([Vector2(-7, -9), Vector2(7, -9), Vector2(5, -1), Vector2(0, 3), Vector2(-5, -1), Vector2(-7, -9)])
+		draw_polyline(Transform2D(0.0, Vector2(k, k), 0.0, at) * cup, UiKit.FADED, 1.5, true)
+		draw_arc(at + Vector2(-7, -5) * k, 3.5 * k, PI * 0.5, PI * 1.5, 8, UiKit.FADED, 1.5, true)
+		draw_arc(at + Vector2(7, -5) * k, 3.5 * k, -PI * 0.5, PI * 0.5, 8, UiKit.FADED, 1.5, true)
+		draw_line(at + Vector2(0, 3) * k, at + Vector2(0, 9) * k, UiKit.FADED, 1.5, true)
+		draw_line(at + Vector2(-5, 10) * k, at + Vector2(5, 10) * k, UiKit.FADED, 1.5, true)
 
 
 ## A triangle pointing to the page before or after, on the title's ribbon.

@@ -153,6 +153,7 @@ func _most_on_a_page() -> void:
 			check(grid._grid.columns == 4, "%s: 4 across (%d)" % [label, grid._grid.columns])
 			check(last.get_global_rect().end.y <= grid.size.y + 1.0, "%s: all three rows on screen (%d of %d)" % [label, last.get_global_rect().end.y, grid.size.y])
 			check(trophy >= 70.0, "%s: trophies %d tall" % [label, trophy])
+			_card_fits(grid, label)
 			grid.free()
 	get_tree().root.size = Vector2i(1280, 720)
 	GrandPrix._cups = was
@@ -181,6 +182,27 @@ func _most_on_a_page() -> void:
 	check(absf(turned - first) < 1.0 and absf(back - first) < 1.0, "turning the page keeps the trophies %d tall (%d, then %d)" % [first, turned, back])
 	grid.free()
 	CupGrid._last_page.erase(Game.MODE_PRACTICE)
+
+
+## Each cup's words, medals and layouts sit inside its card, with the layouts
+## big enough to tell apart.
+func _card_fits(grid: CupGrid, label: String) -> void:
+	var outside := []
+	var smallest := Vector2(INF, INF)
+	for card: MenuCard in grid._grid.get_children():
+		var inside := card.get_global_rect().grow(-4.0)
+		var words: Label = card.content.get_node("Head").get_child(0)
+		if not inside.encloses(words.get_global_rect()) or words.get_visible_line_count() < words.get_line_count():
+			outside.append(words.text)
+		var medals: CupGrid.Medals = card.get_meta("medals")
+		if not inside.encloses(medals.get_global_rect()) or medals.colours.size() != Difficulty.LEVELS.size() or medals.size.x < 80.0:
+			outside.append("%s's medals" % words.text)
+		for view: Control in card.find_children("*", "CourseOutlineView", true, false):
+			smallest = smallest.min(view.size)
+			if not inside.encloses(view.get_global_rect()):
+				outside.append("%s's layouts" % words.text)
+	check(outside.is_empty(), "%s: everything's inside its card (%s)" % [label, ", ".join(outside)])
+	check(smallest.x >= 64.0 and smallest.y >= 56.0, "%s: course layouts are at least 64 by 56 (%s)" % [label, smallest])
 
 
 func _turning() -> void:

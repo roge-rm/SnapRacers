@@ -80,7 +80,7 @@ func _pips() -> void:
 	check(both[0].is_equal_approx(UiKit.MEDALS[3]) and both[1].a == 0.0, "reverse mirrored Easy is bronze, Normal empty")
 	check(CupGrid.best_place("baseplate") == 1 and CupGrid.best_place("baseplate", false, "reverse") == 1, "the trophy follows the picked layout")
 	check(CupGrid.medals_for("baseplate", true, "mirrored")[2].is_equal_approx(UiKit.MEDALS[1]) and CupGrid.medals_for("baseplate", true)[2].a == 0.0, "cups for two keep their own mirrored medals")
-	check(is_equal_approx(MenuCard.PILL.y, 20.0) and is_equal_approx(MenuCard.PILL.x, 46.0), "pills are only as wide as the three letters")
+	check(CupGrid.Medals.letters() == (["E", "N", "H", "Ex"] as Array[String]), "each difficulty's trophy has its own letters (%s)" % [CupGrid.Medals.letters()])
 	Records.use_file(Records.FILE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(RECORDS))
 

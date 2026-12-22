@@ -15,15 +15,17 @@ extends Control
 ## a big tag in their own colour saying whose turn it is. Their names are on
 ## the Multiplayer menu.
 
-## Cards are the size of the driver picker's, as many to a row.
-const COLUMNS := DriverGrid.COLUMNS
-const CARD := DriverGrid.CARD
+## How tall the stock karts' cards are, and yours, which are lower so a whole
+## row of stock ones shows under them. They're as wide as the driver cards.
+const STOCK_HIGH := 204.0
+const YOURS_HIGH := 162.0
 ## How much of a kart's picture to show, from its middle, so the kart fills
 ## more of the card.
 const ZOOM := 0.8
-## How wide a card's name and weight can be, to stay clear of its slanted
-## right edge at the bottom.
-const WORDS := CARD.x - 44.0
+## The narrowest a stat can be before they go on two lines, and before its
+## label is smaller.
+const STAT := 76.0
+const STAT_BIG := 104.0
 ## The bars in the stats panel, as [label, what they measure].
 const BARS := [["Speed", "speed"], ["Pull", "pull"], ["Grip", "grip"], ["Control", "control"], ["Off-road", "offroad"]]
 ## Each player's colour, for their tag when two are picking.
@@ -55,6 +57,7 @@ var _ranges := {}
 var _bars := {}
 var _stats_grid: GridContainer
 var _top: HBoxContainer
+var _column: VBoxContainer
 ## The card at the top with who's driving, which opens the driver cards.
 var driver_card: DriverCard
 ## The New kart card.
@@ -89,7 +92,8 @@ func focus_key() -> String:
 func _ready() -> void:
 	# With two, the PLAYER tag under it says whose turn it is.
 	var title := "Pick a kart" if player == 0 else "Pick your kart"
-	var column := MenuStyle.page(self, title, go_back, DriverGrid.width())
+	var column := MenuStyle.page(self, title, go_back)
+	_column = column
 	_driver = CharacterDesign.for_key(Game.driver_choice(player == 2))
 	_look = "@" + DriverPortraits.key_of(_driver)
 	_pictures = Game.kart_pictures()
@@ -114,10 +118,9 @@ func _ready() -> void:
 	driver_card.show_driver(_driver)
 	_top.add_child(_stats_panel())
 	_race = MenuStyle.button("Race" if player == 0 else "Next", func() -> void: _go.call())
-	_race.custom_minimum_size.x = 220.0
+	_race.custom_minimum_size.x = 220.0 if player == 0 else 170.0
 	_race.theme_type_variation = "MainButton"
 	_top.add_child(_race)
-	_top.resized.connect(_fit_stats)
 	# Up from Race goes to Back above it.
 	var header: HBoxContainer = outer.get_child(0)
 	var back: Control = header.get_child(header.get_child_count() - 1)
@@ -135,7 +138,7 @@ func _ready() -> void:
 		_masses[key] = _stock[key][2]
 	_ranges = _ranges_of(_measures.values())
 	var sections := VBoxContainer.new()
-	sections.add_theme_constant_override("separation", 12)
+	sections.add_theme_constant_override("separation", 8)
 	column.add_child(sections)
 	sections.add_child(MenuStyle.heading("Your karts"))
 	yours = _grid()
@@ -149,6 +152,11 @@ func _ready() -> void:
 	sections.add_child(stock)
 	for entry in stock_entries:
 		stock.add_child(_card(entry[0], entry[1]))
+	# The margins grow to clear a camera hole, which changes the room.
+	var margin := MenuStyle.page_margin(column)
+	margin.resized.connect(_fit)
+	margin.theme_changed.connect(_fit)
+	_fit()
 	MenuStyle.back_at_bottom(column, go_back)
 	var last := Game.player_two_kart() if player == 2 else Game.kart_choice()
 	if last in same_as_garage:
@@ -364,45 +372,57 @@ func _stats_panel() -> PanelContainer:
 	panel.size_flags_vertical = SIZE_SHRINK_CENTER
 	panel.mouse_filter = MOUSE_FILTER_IGNORE
 	_stats_grid = GridContainer.new()
-	_stats_grid.columns = 2
-	_stats_grid.add_theme_constant_override("h_separation", 24)
-	_stats_grid.add_theme_constant_override("v_separation", 2)
+	_stats_grid.add_theme_constant_override("h_separation", 16)
+	_stats_grid.add_theme_constant_override("v_separation", 0)
 	_stats_grid.size_flags_vertical = SIZE_SHRINK_CENTER
 	panel.add_child(_stats_grid)
 	for bar in BARS:
-		var row := HBoxContainer.new()
-		row.size_flags_horizontal = SIZE_EXPAND_FILL
-		_stats_grid.add_child(row)
+		var stat := VBoxContainer.new()
+		stat.size_flags_horizontal = SIZE_EXPAND_FILL
+		stat.add_theme_constant_override("separation", 2)
+		_stats_grid.add_child(stat)
 		var label := Label.new()
+		label.name = "Name"
 		label.text = bar[0]
-		label.custom_minimum_size.x = 72.0
-		label.theme_type_variation = "SmallLabel"
-		row.add_child(label)
+		label.add_theme_color_override("font_color", UiKit.WHITE)
+		stat.add_child(label)
 		var meter := StatBar.new(0.5)
-		meter.custom_minimum_size.x = 40.0
-		meter.size_flags_horizontal = SIZE_EXPAND_FILL
-		meter.size_flags_vertical = SIZE_SHRINK_CENTER
-		row.add_child(meter)
+		stat.add_child(meter)
 		_bars[bar[1]] = meter
 	return panel
 
 
-## One column of bars when the panel's squeezed, like two players' tag and
-## name beside it with the camera hole, else two.
-func _fit_stats() -> void:
-	var room := _top.size.x
+## Fits the cards and the stats to the room between the page's margins.
+func _fit() -> void:
+	var room := MenuStyle.page_room(_column)
+	_column.custom_minimum_size.x = DriverGrid.width(room)
+	DriverGrid.fit_section(yours, room, YOURS_HIGH)
+	DriverGrid.fit_section(stock, room, STOCK_HIGH)
+	_fit_stats(room)
+
+
+## The stats go side by side with their labels over their bars, smaller when
+## the panel's squeezed and on two lines when that's not enough, like two
+## players' tag beside it with the camera hole.
+func _fit_stats(room: float) -> void:
+	var panel := _stats_grid.get_parent() as PanelContainer
 	for child in _top.get_children():
-		if child is Control and child.visible and child != _stats_grid.get_parent():
+		if child is Control and child.visible and child != panel:
 			room -= child.get_combined_minimum_size().x
 	room -= _top.get_theme_constant("separation") * (_top.get_child_count() - 1)
-	var columns := 2 if room >= 330.0 else 1
-	if _stats_grid.columns != columns:
-		_stats_grid.columns = columns
+	room -= panel.get_theme_stylebox("panel").get_minimum_size().x
+	var gap := _stats_grid.get_theme_constant("h_separation")
+	var each := (room - gap * (BARS.size() - 1)) / BARS.size()
+	var one_line := each >= STAT
+	_stats_grid.columns = BARS.size() if one_line else 3
+	for stat in _stats_grid.get_children():
+		stat.get_node("Name").theme_type_variation = "" if each >= STAT_BIG else "NoteLabel"
+	for meter: StatBar in _bars.values():
+		meter.custom_minimum_size.y = 18.0 if one_line else 10.0
 
 
 func _grid() -> GridContainer:
 	var grid := GridContainer.new()
-	grid.columns = COLUMNS
 	grid.add_theme_constant_override("h_separation", DriverGrid.GAP)
 	grid.add_theme_constant_override("v_separation", DriverGrid.GAP)
 	return grid
@@ -411,19 +431,19 @@ func _grid() -> GridContainer:
 ## A card like a driver card: the kart's picture, its name and its weight.
 ## Your own karts that can't be driven say why and can't be picked.
 func _card(key: String, design: KartDesign) -> ScrollButton:
-	var card := _base_card(design.name)
+	var card := DriverGrid.base_card(design.name)
 	card.set_meta("kart", key)
 	var own := key == Game.OWN_KART or key.begins_with(KartDesign.SAVED_KEY)
 	var problems: Array[String] = design.problems() if own else ([] as Array[String])
-	var line := Label.new()
-	line.name = "Weight"
-	line.text = "%d kg" % roundi(_masses[key] if _masses.has(key) else KartStats.compute(design).mass) if problems.is_empty() else problems[0]
-	line.theme_type_variation = "SmallLabel" if problems.is_empty() else "DangerLabel"
-	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	line.custom_minimum_size.x = WORDS
-	line.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	line.mouse_filter = MOUSE_FILTER_IGNORE
-	card.get_node("Box/Words/Lines").add_child(line)
+	var line: Label
+	if problems.is_empty():
+		line = DriverGrid.weight_label("%d kg" % roundi(_masses[key] if _masses.has(key) else KartStats.compute(design).mass))
+	else:
+		line = DriverGrid.weight_label(problems[0])
+		line.theme_type_variation = "DangerLabel"
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	card.get_node("Box").add_child(line)
 	card.disabled = not problems.is_empty()
 	card.tapped.connect(_choose.bind(key))
 	card.focus_entered.connect(show_stats.bind(key))
@@ -435,69 +455,10 @@ func _card(key: String, design: KartDesign) -> ScrollButton:
 
 
 func _new_card() -> ScrollButton:
-	var card := _base_card("New kart")
+	var card := DriverGrid.base_card("New kart")
 	card.set_meta("new_kart", true)
-	var plus := Label.new()
-	plus.text = "+"
-	plus.theme_type_variation = "HeadingLabel"
-	plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	plus.add_theme_font_size_override("font_size", 96)
-	plus.mouse_filter = MOUSE_FILTER_IGNORE
-	plus.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	card.get_node("Box/Picture").add_child(plus)
+	DriverGrid.add_plus(card)
 	card.tapped.connect(new_kart)
-	return card
-
-
-## Same size and layout as DriverGrid's cards.
-func _base_card(title: String) -> ScrollButton:
-	var card := ScrollButton.new()
-	card.theme_type_variation = "CardButton"
-	card.custom_minimum_size = CARD
-	card.focus_mode = FOCUS_ALL
-	var box := VBoxContainer.new()
-	box.name = "Box"
-	box.mouse_filter = MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 2)
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = 10.0
-	box.offset_right = -10.0
-	box.offset_top = 10.0
-	box.offset_bottom = -10.0
-	card.add_child(box)
-	var picture := TextureRect.new()
-	picture.name = "Picture"
-	# It gives up some height for a name on two or three lines.
-	picture.custom_minimum_size = Vector2(0, 140)
-	picture.size_flags_vertical = SIZE_EXPAND_FILL
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.mouse_filter = MOUSE_FILTER_IGNORE
-	box.add_child(picture)
-	# The words keep the driver cards' inset.
-	var words := MarginContainer.new()
-	words.name = "Words"
-	words.add_theme_constant_override("margin_left", 6)
-	words.mouse_filter = MOUSE_FILTER_IGNORE
-	box.add_child(words)
-	var lines := VBoxContainer.new()
-	lines.name = "Lines"
-	lines.add_theme_constant_override("separation", 2)
-	lines.mouse_filter = MOUSE_FILTER_IGNORE
-	words.add_child(lines)
-	var name_label := Label.new()
-	name_label.name = "Name"
-	name_label.text = title
-	name_label.theme_type_variation = "LeadLabel"
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.custom_minimum_size = Vector2(WORDS, 0)
-	name_label.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	# A long name stops at two lines, with dots.
-	name_label.max_lines_visible = 2
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.mouse_filter = MOUSE_FILTER_IGNORE
-	lines.add_child(name_label)
 	return card
 
 
@@ -614,11 +575,10 @@ class StatBar:
 
 	func _init(value: float) -> void:
 		amount = value
-		custom_minimum_size = Vector2(0, 10)
+		custom_minimum_size = Vector2(0, 18)
 		mouse_filter = MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var middle := size.y * 0.5
-		var bar := Rect2(0, middle - 5, size.x, 10)
+		var bar := Rect2(Vector2.ZERO, size)
 		UiKit.draw_slant(self, bar, UiKit.EDGE)
 		UiKit.draw_slant(self, Rect2(bar.position, Vector2(bar.size.x * amount, bar.size.y)), UiKit.BLUE)

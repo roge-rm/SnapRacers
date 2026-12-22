@@ -1,8 +1,9 @@
 extends Node
 
-## The kart picker: its two sections, cards the size of the driver cards with
-## their words inside the slant, the stats panel, everything fitting with and
-## without a camera hole, the New kart round trip, racing a saved kart and
+## The kart picker: its two sections, 7 cards to a row or as many as fit, with
+## their words inside them and a whole row of stock ones on screen, the same on
+## the driver picker, the stats panel, everything fitting with and without a
+## camera hole, the New kart round trip, racing a saved kart and
 ## falling back when it's gone.
 ##
 ##   XDG_DATA_HOME=SCRATCH tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --fixed-fps 60 --path . res://tests/kart_picker_layout_test.tscn
@@ -48,6 +49,8 @@ func _ready() -> void:
 		DirAccess.remove_absolute(path)
 	await _sections()
 	await _layout()
+	get_tree().root.size = Vector2i(1280, 720)
+	await frames(2)
 	var saved := await _new_kart()
 	await _saved_kart_races(saved)
 	await _deleted_falls_back(saved)
@@ -70,7 +73,8 @@ func _sections() -> void:
 	var name: Label = yours[0].find_child("Name", true, false)
 	check(name.text == Game.design.name, "the garage kart goes by its own name (%s)" % name.text)
 	check(picker.stock.get_child_count() == Game.stock_keys().size(), "every stock kart in its own section")
-	check(picker.yours.columns == DriverGrid.COLUMNS and picker.stock.columns == DriverGrid.COLUMNS, "as many to a row as the driver cards")
+	var room := MenuStyle.page_room(picker._column)
+	check(picker.yours.columns == DriverGrid.across(room) and picker.stock.columns == DriverGrid.across(room), "as many to a row as the driver cards")
 	var weight: Label = picker._cards[Game.DEFAULT_STOCK].find_child("Weight", true, false)
 	check(weight != null and weight.text.ends_with(" kg"), "each card says its weight (%s)" % (weight.text if weight else ""))
 	picker._cards["scrambler"].tapped.emit()
@@ -96,52 +100,84 @@ func _sections() -> void:
 func _layout() -> void:
 	print("-- Layout")
 	var stock := Game.stock_keys()
-	for entry in [["Red Rocket", 0], ["A kart with a very long name indeed", 4]]:
+	for entry in [["Red Rocket", 0], ["A kart with a very long name yes", 4]]:
 		var kart := Game.stock_kart(stock[entry[1]])
 		kart.name = entry[0]
 		kart.save()
-	for holes in [[], [Rect2(0, 320, 70, 80)]]:
-		SafeArea.pretend.assign(holes)
-		for setup in [[true, 0], [true, 1], [false, 2]]:
-			Game._swap(KartPicker.new(Game.show_menu, Game.show_menu, setup[0], setup[1]))
-			await frames(4)
-			var picker := screen() as KartPicker
-			var what := "player %d, %d holes" % [setup[1], holes.size()]
-			var wide := get_viewport().get_visible_rect().size.x
-			var back: Control = picker.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back")[0]
-			check(back.get_global_rect().end.x <= wide + 0.5 and picker._race.get_global_rect().end.x <= wide + 0.5, "Back and %s fit, %s" % [picker._race.text, what])
-			var panel: Control = picker._stats_grid.get_parent()
-			var inside := panel.get_global_rect().grow(1.0)
-			var fits := true
-			for bar in picker._bars.values():
-				fits = fits and inside.encloses(bar.get_global_rect()) and bar.size.x >= 30.0
-			check(fits and panel.get_global_rect().end.x <= picker._race.get_global_rect().position.x, "the stats bars fit in their panel, %s" % what)
-			check(picker._cards[Game.OWN_KART].size == DriverGrid.CARD, "cards are the driver cards' size, %s" % what)
-			if setup[1] == 0 and holes.is_empty():
-				check(picker.yours.get_child_count() == 4, "saved karts sit between the garage kart and New kart")
-				await _words_fit(picker)
+	for size in [Vector2i(1600, 720), Vector2i(1280, 720)]:
+		get_tree().root.size = size
+		await frames(2)
+		for holes in [[], [Rect2(0, 320, 70, 80)]]:
+			SafeArea.pretend.assign(holes)
+			for setup in [[true, 0], [true, 1], [false, 2]]:
+				await _kart_layout(size, holes.size(), setup)
+			for player in 3:
+				await _driver_layout(size, holes.size(), player)
+	SafeArea.pretend.assign([])
 
 
-## Every card's words stay inside its slanted edges.
-func _words_fit(picker: KartPicker) -> void:
+func _kart_layout(size: Vector2i, holes: int, setup: Array) -> void:
+	Game.set_kart_choice(Game.OWN_KART)
+	Game.set_setting("race", "player_two", Game.OWN_KART)
+	Game._swap(KartPicker.new(Game.show_menu, Game.show_menu, setup[0], setup[1]))
+	await frames(6)
+	var picker := screen() as KartPicker
+	var what := "player %d, %d holes at %s" % [setup[1], holes, size]
+	var wide := get_viewport().get_visible_rect().size.x
+	var back: Control = picker.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back")[0]
+	check(back.get_global_rect().end.x <= wide + 0.5 and picker._race.get_global_rect().end.x <= wide + 0.5, "Back and %s fit, %s" % [picker._race.text, what])
+	var panel: Control = picker._stats_grid.get_parent()
+	var inside := panel.get_global_rect()
 	var fits := true
+	for bar in picker._bars.values():
+		var label: Label = bar.get_parent().get_node("Name")
+		fits = fits and inside.encloses(bar.get_global_rect()) and bar.size.x >= 60.0 and bar.size.y >= 10.0
+		fits = fits and inside.encloses(label.get_global_rect()) and label.get_theme_font_size("font_size") >= 18
+	check(fits and inside.end.x <= picker._race.get_global_rect().position.x, "the stats fit in their panel, %s" % what)
+	check(panel.size.y <= DriverCard.SIZE.y + 0.5, "which is no taller than the driver's card, %s (%d)" % [what, panel.size.y])
+	check(picker.yours.get_child_count() == 4, "saved karts sit between the garage kart and New kart")
+	_cards_fit(picker._cards.values() + [picker.new_card], what)
+	_rows_show(picker, picker.yours, picker.stock, what, size.x)
+
+
+func _driver_layout(size: Vector2i, holes: int, player: int) -> void:
+	Game._swap(DriverPicker.new(func(_k): pass, Game.show_menu, CharacterDesign.OWN_KEY, "stock:nova" if player == 2 else "", player))
+	await frames(6)
+	var picker := screen() as DriverPicker
+	var what := "driver picker, player %d, %d holes at %s" % [player, holes, size]
+	_cards_fit(picker.grid.find_children("*", "ScrollButton", true, false), what)
+	_rows_show(picker, picker.grid._yours, picker.grid._stock, what, size.x)
+
+
+## A whole row of stock cards is on screen, with the top of the next.
+func _rows_show(picker: Control, yours: GridContainer, stock: GridContainer, what: String, wide: int) -> void:
+	var scroll: ScrollContainer = picker.find_children("*", "ScrollContainer", true, false)[0]
+	var seen := scroll.get_global_rect().grow(0.5)
+	var across := stock.columns
+	if wide == 1600:
+		check(across == 7 and yours.columns == 7, "7 cards to a row, %s (%d)" % [what, across])
+	else:
+		check(across >= 5, "%d cards to a row, %s" % [across, what])
+	var row := stock.get_children().slice(0, across)
+	check(row.all(func(c): return seen.encloses(c.get_global_rect())), "a whole row of stock cards shows, %s (to %d of %d)" % [what, row[0].get_global_rect().end.y, seen.end.y])
+	var next: Rect2 = (stock.get_child(across) as Control).get_global_rect()
+	check(next.position.y <= seen.end.y - 16.0, "and the top of the next, %s (%d)" % [what, seen.end.y - next.position.y])
+
+
+## Every card's name and weight are whole and inside the card, under a picture
+## with a fair size left.
+func _cards_fit(cards: Array, what: String) -> void:
 	var worst := ""
-	for card: Button in picker._cards.values() + [picker.new_card]:
-		var shape := card.get_theme_stylebox("normal") as SlantBox
-		var tilt := shape.tilt_for(card.size.y)
-		for label: Label in card.find_children("*", "Label", true, false):
-			if label.text == "+":
-				continue
-			var rect: Rect2 = label.get_global_rect()
-			var local: Vector2 = rect.position - card.get_global_position()
-			var bottom: float = local.y + rect.size.y
-			var right: float = card.size.x - bottom * tilt - shape.edge_width
-			var text_width: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-			var end: float = local.x + minf(rect.size.x, text_width)
-			if end > right or bottom > card.size.y - 4.0 or local.x < 0.0:
-				fits = false
-				worst += " %s (end %d of %d, bottom %d of %d, left %d)" % [label.text, end, right, bottom, card.size.y, local.x]
-	check(fits, "names and weights stay inside the slanted cards %s" % worst)
+	for card: Button in cards:
+		var inside := card.get_global_rect().grow(-4.0)
+		var picture: Control = card.get_node("Box/Picture")
+		if picture.size.y < 60.0:
+			worst += " %s (picture %d tall)" % [card.get_node("Box/Name").text, picture.size.y]
+		for label: Label in card.get_node("Box").find_children("*", "Label", false, false):
+			var rect := label.get_global_rect()
+			if not inside.encloses(rect) or label.get_visible_line_count() < label.get_line_count() or label.size.y < label.get_minimum_size().y:
+				worst += " %s (%s in %s, %d of %d lines)" % [label.text, rect, inside, label.get_visible_line_count(), label.get_line_count()]
+	check(worst == "", "names and weights are whole and inside their cards, %s%s" % [what, worst])
 
 
 ## New kart opens the garage with an empty kart, and leaving it with parts

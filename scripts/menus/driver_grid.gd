@@ -10,11 +10,21 @@ extends VBoxContainer
 signal picked(key: String)
 signal new_driver
 
-## A card's size, for the picture, the name on up to two lines and the
-## weight under it.
-const CARD := Vector2(190, 300)
-const COLUMNS := 5
-const GAP := 24
+## How wide a card can be, and the most to a row. As many go across as fit,
+## and they share the width.
+const NARROWEST := 184.0
+const WIDEST := 204.0
+const MOST_ACROSS := 7
+const GAP := 12
+## How far in from a card's sides its picture and words are.
+const INSET := 12.0
+## Room beside the cards for the scroll bar.
+const BAR := 16.0
+## How tall a card is, for the picture, the name on up to two lines and the
+## weight under it. Your own are lower, so a whole row of stock ones shows
+## under them.
+const STOCK_HIGH := 260.0
+const YOURS_HIGH := 210.0
 
 ## The pick key each card is for, as key -> card.
 var cards := {}
@@ -43,12 +53,59 @@ func _init(current: String, taken_by_p1 := "", for_player := 0, can_make := true
 	_taken_by_p1 = taken_by_p1
 	_player = for_player
 	_can_make = can_make
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", 8)
 
 
-## How wide the grid is, for the page or popup around it.
-static func width() -> float:
-	return CARD.x * COLUMNS + GAP * (COLUMNS - 1)
+## How many cards go across in this much room.
+static func across(room: float) -> int:
+	return clampi(floori((room - BAR + GAP) / (NARROWEST + GAP)), 1, MOST_ACROSS)
+
+
+## How wide each card is in this much room.
+static func card_width(room: float) -> float:
+	var count := across(room)
+	return clampf(floorf((room - BAR - GAP * (count - 1)) / count), NARROWEST, WIDEST)
+
+
+## How wide a row of cards is in this much room, for the page or popup around it.
+static func width(room: float) -> float:
+	var count := across(room)
+	return card_width(room) * count + GAP * (count - 1)
+
+
+## Sizes a section's cards for this much room.
+static func fit_section(grid: GridContainer, room: float, high: float) -> void:
+	grid.columns = across(room)
+	for card: Control in grid.get_children():
+		card.custom_minimum_size = Vector2(card_width(room), high)
+		for label: Label in card.get_node("Box").find_children("*", "Label", false, false):
+			if label.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				_fit_words(label, card_width(room) - INSET * 2.0)
+
+
+## Makes the letters of a long name, or of what's wrong with a kart, smaller
+## till it's on two lines, or three of the smallest.
+static func _fit_words(label: Label, wide: float) -> void:
+	label.remove_theme_font_size_override("font_size")
+	var font := label.get_theme_font("font")
+	var biggest := label.get_theme_font_size("font_size")
+	for points in [biggest, UiKit.NOTE, UiKit.SMALL]:
+		label.add_theme_font_size_override("font_size", points)
+		label.max_lines_visible = 3 if points == UiKit.SMALL else 2
+		var words := TextParagraph.new()
+		words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		words.width = wide
+		words.add_string(label.text, font, points)
+		if words.get_line_count() <= label.max_lines_visible:
+			return
+
+
+## Fits the cards to this much room, each `lower` shorter where there's less
+## height. The page or popup calls it, and again when its room changes.
+func fit(room: float, lower := 0.0) -> void:
+	custom_minimum_size.x = width(room)
+	fit_section(_yours, room, YOURS_HIGH - lower)
+	fit_section(_stock, room, STOCK_HIGH - lower)
 
 
 func _ready() -> void:
@@ -95,7 +152,6 @@ func marked_card() -> Control:
 
 func _section() -> GridContainer:
 	var grid := GridContainer.new()
-	grid.columns = COLUMNS
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
 	add_child(grid)
@@ -113,11 +169,7 @@ func _add(key: String, design: CharacterDesign, section: GridContainer) -> void:
 			_waiting[look] = []
 		_waiting[look].append(card)
 		_portraits.take(design)
-	var weight := Label.new()
-	weight.text = design.weight_class()
-	weight.theme_type_variation = "SmallLabel"
-	weight.mouse_filter = MOUSE_FILTER_IGNORE
-	card.get_node("Box").add_child(weight)
+	card.get_node("Box").add_child(weight_label(design.weight_class()))
 	if key == _taken_by_p1 and _player == 2:
 		card.add_child(_p1_tag())
 	card.tapped.connect(func() -> void:
@@ -130,38 +182,33 @@ func _add(key: String, design: CharacterDesign, section: GridContainer) -> void:
 func _new_card() -> ScrollButton:
 	var card := _card("New driver")
 	card.set_meta("driver", "new")
-	var plus := Label.new()
-	plus.text = "+"
-	plus.theme_type_variation = "HeadingLabel"
-	plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	plus.add_theme_font_size_override("font_size", 96)
-	plus.mouse_filter = MOUSE_FILTER_IGNORE
-	plus.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	card.get_node("Box/Picture").add_child(plus)
+	add_plus(card)
 	card.tapped.connect(func() -> void: new_driver.emit())
 	return card
 
 
-## A card with room for a picture and a name under it.
 func _card(title: String) -> ScrollButton:
+	return base_card(title)
+
+
+## A card with a picture and a name under it, for a driver or a kart. The
+## picture gives up height to a name on two lines.
+static func base_card(title: String) -> ScrollButton:
 	var card := ScrollButton.new()
 	card.theme_type_variation = "CardButton"
-	card.custom_minimum_size = CARD
 	card.focus_mode = FOCUS_ALL
 	var box := VBoxContainer.new()
 	box.name = "Box"
 	box.mouse_filter = MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 2)
+	box.add_theme_constant_override("separation", 0)
 	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = 16.0
-	box.offset_right = -12.0
-	box.offset_top = 10.0
-	box.offset_bottom = -10.0
+	box.offset_left = INSET
+	box.offset_right = -INSET
+	box.offset_top = 8.0
+	box.offset_bottom = -8.0
 	card.add_child(box)
 	var picture := TextureRect.new()
 	picture.name = "Picture"
-	picture.custom_minimum_size = Vector2(0, 200)
 	picture.size_flags_vertical = SIZE_EXPAND_FILL
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -170,12 +217,36 @@ func _card(title: String) -> ScrollButton:
 	var name_label := Label.new()
 	name_label.name = "Name"
 	name_label.text = title
-	name_label.theme_type_variation = "LeadLabel"
+	name_label.theme_type_variation = "CardTitleLabel"
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.custom_minimum_size = Vector2(CARD.x - 28.0, 0)
+	name_label.max_lines_visible = 2
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = MOUSE_FILTER_IGNORE
 	box.add_child(name_label)
 	return card
+
+
+## The line under a card's name.
+static func weight_label(text: String) -> Label:
+	var label := Label.new()
+	label.name = "Weight"
+	label.text = text
+	label.theme_type_variation = "NoteLabel"
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	return label
+
+
+## The big plus on the card that makes a new one.
+static func add_plus(card: Control) -> void:
+	var plus := Label.new()
+	plus.text = "+"
+	plus.theme_type_variation = "HeadingLabel"
+	plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	plus.add_theme_font_size_override("font_size", 80)
+	plus.mouse_filter = MOUSE_FILTER_IGNORE
+	plus.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	card.get_node("Box/Picture").add_child(plus)
 
 
 ## A tag in player 1's colour on the card player 1 picked.
@@ -183,7 +254,11 @@ func _p1_tag() -> PanelContainer:
 	var tag := PanelContainer.new()
 	tag.add_theme_stylebox_override("panel", UiKit.pad(UiKit.slant(Game.tag_colour(0)), 12, 2, UiKit.LEAN, 32.0))
 	tag.mouse_filter = MOUSE_FILTER_IGNORE
-	tag.position = Vector2(CARD.x - 70.0, 8.0)
+	tag.set_anchors_preset(PRESET_TOP_RIGHT)
+	tag.grow_horizontal = GROW_DIRECTION_BEGIN
+	tag.offset_left = -8.0
+	tag.offset_right = -8.0
+	tag.offset_top = 8.0
 	var label := Label.new()
 	label.text = "P1"
 	label.theme_type_variation = "TagLabel"

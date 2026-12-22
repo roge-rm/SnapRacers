@@ -8,6 +8,9 @@ extends Control
 ## saying whose turn it is, and the driver player 1 took marked P1 on player
 ## 2's cards.
 
+## How much shorter the cards are with a player's tag above them.
+const TAG_LOWER := 22.0
+
 var player := 0
 var _go: Callable
 var _back: Callable
@@ -36,7 +39,7 @@ func focus_key() -> String:
 
 func _ready() -> void:
 	var title := "Pick a driver" if player == 0 else "Player %d, pick your driver" % player
-	var column := MenuStyle.page(self, title, go_back, DriverGrid.width())
+	var column := MenuStyle.page(self, title, go_back)
 	if player > 0:
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 20)
@@ -50,6 +53,14 @@ func _ready() -> void:
 		if _new.is_valid():
 			_new.call())
 	column.add_child(grid)
+	# The margins grow to clear a camera hole, which changes the room.
+	var margin := MenuStyle.page_margin(column)
+	var fit := func() -> void:
+		column.custom_minimum_size.x = DriverGrid.width(MenuStyle.page_room(column))
+		grid.fit(MenuStyle.page_room(column), TAG_LOWER if player > 0 else 0.0)
+	margin.resized.connect(fit)
+	margin.theme_changed.connect(fit)
+	fit.call()
 	MenuStyle.back_at_bottom(column, go_back)
 
 
