@@ -121,6 +121,7 @@ func _ready() -> void:
 
 	_delete_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_delete_dialog)
+	PadFocus.start_on_cancel(_delete_dialog)
 	_delete_dialog.theme = MenuStyle.theme()
 	_delete_dialog.title = "Delete %s?" % cup.name
 	_delete_dialog.dialog_text = "The courses in it stay where they are."
@@ -144,6 +145,7 @@ func _show_trophies() -> void:
 	_tiles.clear()
 	var by_name := Button.new()
 	by_name.text = "From its name"
+	by_name.autowrap_mode = TextServer.AUTOWRAP_WORD
 	by_name.set_meta("trophy", "")
 	by_name.custom_minimum_size = TILE
 	by_name.pressed.connect(_pick_trophy.bind(""))

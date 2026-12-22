@@ -90,6 +90,8 @@ func _ready() -> void:
 	check(menu._status.text != "", "corrupt files show their read error")
 	menu._open_delete()
 	check(menu._delete_dialog.dialog_text.contains("broken"), "delete confirmation names the saved item")
+	await frames()
+	check(menu._delete_dialog.gui_get_focus_owner() == menu._delete_dialog.get_cancel_button(), "and starts on Cancel")
 	menu._delete_dialog.hide()
 	check(FileAccess.file_exists("user://courses/broken.json"), "cancelling deletion leaves the file")
 	menu._open_delete()

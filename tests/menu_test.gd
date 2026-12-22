@@ -78,7 +78,7 @@ func _ready() -> void:
 		slider.value = saved_volume
 		group += 1
 	var back := screen().find_children("*", "Button", true, false).filter(func(b): return b.text == "Back" and not b is ScrollButton)
-	check(back.size() == 2, "settings has a Back button at the top and the bottom")
+	check(back.size() == 1, "settings has one Back button (%d)" % back.size())
 	# Steering with buttons instead of the stick, picked in Settings.
 	var saved_steering := Game.steering(0)
 	var buttons_pill := screen().find_children("*", "Button", true, false).filter(func(b): return b.text == "Buttons")

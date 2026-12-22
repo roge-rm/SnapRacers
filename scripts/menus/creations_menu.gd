@@ -237,6 +237,7 @@ func _make_dialogs() -> void:
 	_delete_dialog.ok_button_text = "Delete"
 	_delete_dialog.theme = MenuStyle.theme()
 	PadFocus.close_on_b(_delete_dialog)
+	PadFocus.start_on_cancel(_delete_dialog)
 	_delete_dialog.dialog_hide_on_ok = false
 	_delete_dialog.confirmed.connect(_delete)
 	_delete_dialog.visibility_changed.connect(func() -> void:
@@ -290,7 +291,6 @@ func _open_delete() -> void:
 		return
 	_delete_dialog.dialog_text = 'Delete "%s"?' % entry.name
 	_delete_dialog.popup_centered()
-	PadFocus.focus_first(_delete_dialog)
 
 
 func _delete() -> void:

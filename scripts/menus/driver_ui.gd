@@ -295,6 +295,7 @@ func _build_dialogs() -> void:
 
 	_new_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_new_dialog)
+	PadFocus.start_on_cancel(_new_dialog)
 	_new_dialog.theme = MenuStyle.theme()
 	_new_dialog.title = "Start a new driver?"
 	_new_dialog.dialog_text = "This goes back to the starting driver. Undo brings yours back."

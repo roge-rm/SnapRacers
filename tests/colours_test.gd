@@ -95,7 +95,11 @@ func _bad_colours() -> void:
 	var driver := CharacterDesign.from_dict({"head": {"style": "smile", "color": "nope"}, "torso": {"style": "racing_suit", "color": 7}})
 	check(driver.color_of("head") == Color("#f2cd37") and driver.color_of("torso") == Color("#f2cd37"), "a bad driver colour falls back to stock yellow")
 	check(Sharing.read(Sharing.code_for(Sharing.envelope_for(Sharing.KART, _kart("nope")))).has("why"), "a share code with a bad colour is turned away")
-	check(not CharacterDesign.well_formed({"torso": {"style": "racing_suit", "color": "nope"}}), "and so is a driver online")
+	# A colour could be from a later version, so a driver online isn't turned away for one it doesn't know.
+	var unknown := {"torso": {"style": "racing_suit", "color": "nope"}}
+	check(CharacterDesign.well_formed(unknown) and CharacterDesign.from_dict(unknown).to_dict().torso == {"style": "racing_suit", "color": "#f2cd37"}, "a driver online with a colour it doesn't know is let in with stock yellow")
+	for bad in [7, null, ["#ffffff"], "f".repeat(33)]:
+		check(not CharacterDesign.well_formed({"torso": {"style": "racing_suit", "color": bad}}), "and one with a colour of %s is turned away" % [bad])
 	check(Paints.read("#ff000080") != null and Paints.read("#ff000080").a < 1.0, "a colour with see-through still reads")
 
 

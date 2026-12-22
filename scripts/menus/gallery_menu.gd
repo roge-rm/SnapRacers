@@ -164,18 +164,23 @@ func _ready() -> void:
 	column.add_child(_info)
 	_preview_name = Label.new()
 	_preview_name.theme_type_variation = "AccentLabel"
+	_preview_name.size_flags_vertical = SIZE_SHRINK_BEGIN
 	_info.add_child(_preview_name)
 	_preview_text = Label.new()
 	_preview_text.size_flags_horizontal = SIZE_EXPAND_FILL
+	_preview_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_preview_text.max_lines_visible = 2
 	_preview_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_info.add_child(_preview_text)
-	_retry = MenuStyle.button("Try again", _load_index)
-	column.add_child(_retry)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.theme_type_variation = "DangerLabel"
 	_status.visible = false
 	column.add_child(_status)
+	_retry = MenuStyle.button("Try again", _load_index)
+	_retry.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_retry.visible = false
+	column.add_child(_retry)
 	_load_index()
 
 
@@ -217,7 +222,7 @@ func _load_index() -> void:
 	if _retry.has_focus():
 		_refocus = true
 		_tabs[KINDS.find(kind)].grab_focus()
-	_retry.visible = false
+	_show_failed(false)
 	_say("")
 	_loading = true
 	_show_list()
@@ -255,7 +260,7 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 		_refocus = false
 		_show_list()
 		_say(failed)
-		_retry.visible = true
+		_show_failed(true)
 		_retry.grab_focus()
 		return
 	_loaded = true
@@ -266,7 +271,6 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 			_posts.append(clean)
 	_posts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.posted) > str(b.posted))
 	_posts = _posts.slice(0, MOST_POSTS)
-	_retry.visible = false
 	_show_list()
 	if _refocus:
 		_refocus = false
@@ -276,6 +280,13 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 				_rows[0].grab_focus()
 			else:
 				_tabs[KINDS.find(kind)].grab_focus()
+
+
+## What went wrong and Try again take the empty list's place.
+func _show_failed(on: bool) -> void:
+	_grid.visible = not on
+	_retry.visible = on
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
 
 
 ## The post with only its good things, or {} when it has none.
@@ -335,7 +346,11 @@ func _clear_list(note: String) -> void:
 	_post_bar.visible = false
 	_info.visible = false
 	if note != "":
-		_grid.show_empty(note)
+		_show_note(note)
+
+
+func _show_note(note: String) -> void:
+	_grid.show_empty(note).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 ## Shows the post cards of this kind that match the search, or the open
@@ -361,7 +376,7 @@ func _show_list() -> void:
 		_show_post(_post())
 		return
 	if found.is_empty():
-		_grid.show_empty("Nothing found." if words != "" else "Nothing here yet.")
+		_show_note("Nothing found." if words != "" else "Nothing here yet.")
 		return
 	var entries: Array[Dictionary] = []
 	for post in found:
@@ -614,8 +629,9 @@ func _show_post(post: Dictionary) -> void:
 		download.custom_minimum_size.y = 40.0
 		download.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		download.add_theme_font_size_override("font_size", 16)
+		download.add_theme_stylebox_override("focus", UiKit.focus_ring(0.0, 3.0))
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			download.add_theme_stylebox_override(state, UiKit.pad(UiKit.pill(state, UiKit.LEAN, 40.0), 8, 4, UiKit.LEAN, 40.0))
+			download.add_theme_stylebox_override(state, UiKit.pad(UiKit.pill(state, 0.0, 40.0), 8, 4, 0.0, 40.0))
 		cards[i].content.add_child(download)
 		# Down from a card goes to its Download, which is inside it.
 		cards[i].focus_neighbor_bottom = cards[i].get_path_to(download)
@@ -721,7 +737,8 @@ static func _newer(a: String, b: String) -> bool:
 	return false
 
 
-## The picked thing's name, its about line and what's known about its file.
+## The picked thing's name, what's known about its file and its about line,
+## which goes last as a long one is cut short.
 func _set_preview(item: Dictionary) -> void:
 	if item.is_empty():
 		_preview_name.text = ""
@@ -729,8 +746,6 @@ func _set_preview(item: Dictionary) -> void:
 		return
 	_preview_name.text = str(item.name)
 	var lines: Array[String] = []
-	if str(item.get("about", "")) != "":
-		lines.append(str(item.about))
 	var found: Dictionary = _cache.get(item.file, {})
 	if _newer(str(item.game), GalleryCheck.game_version()):
 		lines.append("Needs SnapRacers %s" % item.game)
@@ -747,6 +762,8 @@ func _set_preview(item: Dictionary) -> void:
 				lines.append("%d parts" % (data.get("parts", []) as Array).size())
 	else:
 		lines.append("Loading...")
+	if str(item.get("about", "")) != "":
+		lines.append(str(item.about))
 	_preview_text.text = "  ".join(lines)
 
 

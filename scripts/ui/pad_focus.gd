@@ -217,6 +217,14 @@ static func close_on_b(window: Window) -> void:
 				window.canceled.emit())
 
 
+## A dialog that deletes or clears something opens with Cancel picked out, so
+## a quick A or Enter doesn't go ahead with it.
+static func start_on_cancel(dialog: ConfirmationDialog) -> void:
+	dialog.visibility_changed.connect(func() -> void:
+		if dialog.visible:
+			dialog.get_cancel_button().grab_focus())
+
+
 ## Whether this is a controller or key press that moves around a menu.
 func _navigating(event: InputEvent) -> bool:
 	if event is InputEventJoypadButton:

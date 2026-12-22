@@ -115,9 +115,14 @@ func _run() -> void:
 	check(round_trip.landmarks[0].angle == 345 and round_trip.landmarks[0].scale == 1.5, "and survives saving and loading")
 	var shared := Sharing.validate_course(editor.course.to_dict())
 	check(not shared.has("why") and shared.data.landmarks[0].angle == 345, "and sharing accepts it (%s)" % shared.get("why", ""))
-	var bad := editor.course.to_dict()
-	bad.landmarks[0].angle = 20
-	check(Sharing.validate_course(bad).has("why"), "but not an angle off the 15 degree steps")
+	# Built-in courses have angles between the editor's 15 degree steps.
+	var between := editor.course.to_dict()
+	between.landmarks[0].angle = 20
+	var kept := Sharing.validate_course(between)
+	check(not kept.has("why") and kept.data.landmarks[0].angle == 20, "and an angle between the 15 degree steps, kept as it is (%s)" % kept.get("why", ""))
+	for bad in [-15, 360, 22.5, "45"]:
+		between.landmarks[0].angle = bad
+		check(Sharing.validate_course(between).has("why"), "but not an angle of %s" % [bad])
 	check(is_equal_approx(Props.room_of(round_trip.landmarks[0]), Props.ROOM.house * 1.5), "its room grows with its size")
 	check(Props.angle_of({"facing": 3}) == 270, "an old landmark's quarter turns count as degrees")
 

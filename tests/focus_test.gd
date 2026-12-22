@@ -98,6 +98,31 @@ func _typing() -> void:
 	check(keyboard() == null and not garage.ui._name_dialog.visible and garage.design.name == "Q", "and Start is done, which renames it (%s)" % garage.design.name)
 
 
+## Dialogs that delete or clear something open on Cancel, every time, so A
+## leaves things as they were.
+func _safe_dialogs() -> void:
+	var openers := {
+		"deleting a cup": [Game.show_cup_builder, func(at): return at._delete_dialog],
+		"a new kart": [Game.show_garage, func(at): return at.ui._new_dialog],
+		"a new driver": [Game.show_driver, func(at): return at.ui._new_dialog],
+		"a new course": [Game.show_track_editor, func(at): return at.ui._new_dialog],
+	}
+	for what in openers:
+		openers[what][0].call()
+		await frames(4)
+		var dialog: ConfirmationDialog = openers[what][1].call(screen())
+		var went := [false]
+		dialog.confirmed.connect(func() -> void: went[0] = true)
+		for time in 2:
+			dialog.popup_centered()
+			await frames(3)
+			check(dialog.gui_get_focus_owner() == dialog.get_cancel_button(), "%s starts on Cancel" % what)
+			await pad(JOY_BUTTON_A)
+			check(not dialog.visible and not went[0], "and A calls it off")
+	Game.show_menu()
+	await frames(3)
+
+
 ## First visit picks out the top left item, not Back, and coming back to a
 ## screen picks out what was picked out when leaving.
 func _memory() -> void:
@@ -178,6 +203,18 @@ func _ready() -> void:
 	check(settings._pages[1].visible, "RB goes to the next tab")
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	check(settings._pages[0].visible, "and LB back again")
+	var backs := settings.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back" and b.is_visible_in_tree())
+	check(backs.size() == 1, "settings has one Back (%d)" % backs.size())
+	backs[0].grab_focus()
+	await pad(JOY_BUTTON_A)
+	check(screen() is MainMenu, "A on it goes back")
+	Game.show_settings()
+	await frames(3)
+	await pad(JOY_BUTTON_B)
+	check(screen() is MainMenu, "and so does B")
+	await _safe_dialogs()
+	Game.show_settings()
+	await frames(3)
 	for down in [true, false]:
 		var touch := InputEventScreenTouch.new()
 		touch.position = Vector2(5, 5)
