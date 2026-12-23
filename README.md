@@ -71,7 +71,7 @@ Use the x86_64 AppImage. In Desktop Mode, download it, right-click it and turn o
 
 Grand Prix has 24 cups of four races, with points and trophies, on two pages: Classic cups and World cups. Turn the page with the arrows by the title, a swipe or LB and RB. A third page has your own cups. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses.
 
-Single race is one race against the AI, time trial keeps your best times and practice lets you drive on your own for as long as you like.
+Single race is one race against the AI, time trial keeps your best times and practice lets you drive on your own for as long as you like. In a time trial a see-through kart drives your best lap, which you can turn off under Ghost in Race options.
 
 There are four AI levels, from Easy drivers who wait for you and make mistakes to Expert drivers who drive on the limit. They use all 15 power-ups, choosing when to boost, attack, repair or protect themselves, and wait for an active boost or protection to finish before using another of the same kind. Higher levels react sooner and judge moving targets and threats further ahead.
 
@@ -82,6 +82,8 @@ Two players can race one course or a whole Grand Prix from the Multiplayer menu.
 There are seven camera views: close chase, far chase, first person, hood, bumper, overhead and TV cameras beside the track. Hold look back to see behind you. First person, hood and bumper have a small rear-view mirror at the top when one person plays on the device, including online races and test drives. Hold the change-view button for half a second to turn it off or on, or tap to change view. The mirror setting is kept for next time. After the finish the AI keeps driving your kart. The camera circles it for a moment, then follows behind. Results slide in after two seconds, beside the kart on a wide screen or below it on a smaller one.
 
 To slide, hold the gas and brake together while steering. On a touch screen you can slide your thumb from GO down onto the brake and back up. Keep the gas on and steer into the bend to hold the slide, then straighten up to grip again. Smoke comes off the drive wheels, and sparks show the turbo charging in blue, then orange, then purple. Hold it for at least half a second and straighten up with the gas still on for a turbo. A longer slide gives a longer turbo, up to one and a half seconds, but loses more speed.
+
+Turn on Automatic GO in Settings or the race menu and the kart drives forward by itself, so you only steer and brake.
 
 Grass and sand slow you down, and a slide ends as soon as a wheel leaves the road. Sand slows you more than grass. If you get stuck or lose parts, reset puts you upright and repairs the kart. You slow down briefly and go through other karts for one second.
 
@@ -114,7 +116,7 @@ Drag a part from the drawer onto the kart. It snaps on where its studs, clips, p
 
 Select an installed wheel to set its suspension to Soft, Medium or Hard. Medium is the default. Press S or LB/RB to change it. With Mirror on, the opposite wheel changes too. The setting stays with the wheel when you move, copy or save it, and you can undo it.
 
-Undo and redo changes, save as many karts as you like or start from a stock kart. The card in the corner shows speed, pull, cornering, control, off-road grip, weight and drag. The wind button shows where the drag comes from.
+Undo and redo changes, save as many karts as you like or start from a stock kart. The card in the corner shows speed, pull, cornering, control, off-road grip, weight and drag, and how a part would change them while you hold it. The wind button shows where the drag comes from.
 
 Test drive takes your kart onto a short course with jumps, a raised bridge and drop, a chicane and a loop. Falling off or wandering too far puts you back on the road. A reset near the loop puts you further back for another run at it.
 
@@ -286,7 +288,7 @@ Touch, controllers and keys work in the menus, races, garage, driver screen and 
 
 On a phone or tablet the touch controls are capped by the screen's physical size. Pick Small, Medium or Large and slide the controls up or down in Settings or the race menu.
 
-Menus open on their first item, and go back to the last one you picked. Power-ups start on LB and RB, and on L4 and R4 on a Steam Deck. Pick the Xbox or Switch button layout in Settings. A Switch controller uses the names printed on its buttons. Press A on a name box to open the screen keyboard, X to delete, Y for a space and Start to finish.
+Menus open on their first item, and go back to the last one you picked. Power-ups start on LB and RB, and on L4 and R4 on a Steam Deck. Pick the Xbox or Switch button layout in Settings. On a computer the controller rumbles with hits, landings and slides, and Controller rumble in Settings turns it off. A Switch controller uses the names printed on its buttons. Press A on a name box to open the screen keyboard, X to delete, Y for a space and Start to finish.
 
 ## Online
 

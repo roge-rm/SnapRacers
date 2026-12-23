@@ -32,7 +32,8 @@ func _ready() -> void:
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.visible = false
 	add_child(_prompt)
-	if not owners_only:
+	# Godot only shakes controllers on computers.
+	if not owners_only and OS.has_feature("pc"):
 		var shake := HBoxContainer.new()
 		add_child(shake)
 		var shake_name := MenuStyle.heading("Controller rumble")
