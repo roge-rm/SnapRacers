@@ -91,6 +91,21 @@ func _checks(holder: Node) -> void:
 	Graphics.level = "ultra"
 	check(Graphics.shadows() > 1.0 and not Graphics.cheap_shadows() and Graphics.far() > 180.0 and Graphics.value("msaa") == 4, "Ultra reaches further than High and never draws shadows the cheap way")
 	check(Graphics.LEVELS.back() == "ultra" and Graphics.NAMES["ultra"] == "Ultra", "Ultra comes last in the levels")
+	var was_phone := Graphics.phone
+	var view := SubViewport.new()
+	holder.add_child(view)
+	# Level, on a phone, the 3D view's scale and whether the sky reflects.
+	for row in [["high", true, 0.85, false], ["ultra", true, 1.0, true], ["medium", true, 0.85, false], ["low", true, 0.6, false], ["high", false, 1.0, true], ["medium", false, 0.85, true]]:
+		Graphics.level = row[0]
+		Graphics.phone = row[1]
+		Graphics.apply_to(view)
+		var built := TrackBuilder.new(TrackPath.load_file("res://data/tracks/peach_pit.json"))
+		holder.add_child(built)
+		var reflects: bool = built.lights.environment.reflected_light_source != Environment.REFLECTION_SOURCE_DISABLED
+		check(is_equal_approx(view.scaling_3d_scale, row[2]) and reflects == row[3], "%s on a %s draws at %.2f, reflections %s" % [row[0], "phone" if row[1] else "computer", view.scaling_3d_scale, "on" if reflects else "off"])
+		built.free()
+	view.free()
+	Graphics.phone = was_phone
 	Graphics.level = "high"
 	var lit := SkyAndSun.add_to(holder)
 	check(lit.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "High uses four shadow splits so close things stay sharp")

@@ -208,6 +208,8 @@ func _build() -> void:
 		# Indoors you see the dark of the hall behind everything, not the sky.
 		var indoor: bool = _theme.get("indoor", false)
 		lights = SkyAndSun.add_to(self, 80.0, Color(_theme.get("backdrop", "#00000000")), _theme.get("sky", []), Color(_theme.lights) if indoor else Color.TRANSPARENT, conditions, _theme.get("aurora", false), _theme.get("space_sky", false))
+		if not Graphics.reflections():
+			lights.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		if Graphics.cheap_shadows():
 			SkyAndSun.cheapen(lights.sun)
 		add_child(WeatherEffects.new(conditions, lights))

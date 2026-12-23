@@ -304,7 +304,7 @@ In a browser you can join a server but not host or find games. Web players need 
 
 ## Graphics and sound
 
-Change the graphics in Settings under Display. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
+Change the graphics in Settings under Display. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. On phones and tablets, High also draws at a slightly lower resolution and leaves out sky reflections, and Ultra has the full effects. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
 
 The menus play the menu tune once, then shuffle through the 24 race tunes, fading between them and playing each one before any repeat. A race plays its cup's tune first, then shuffles the same way. Moving between menus and editors keeps the current tune playing. The music was made in Acidulous.
 
