@@ -159,6 +159,20 @@ func all_paint() -> PaintedAreas:
 	return all
 
 
+## Puts the squares of old lakes that kept them back in the painted ground,
+## so the brush and eraser work on them. Left alone if they don't all fit.
+func take_old_squares() -> void:
+	if not waters.bodies.any(func(body: Dictionary) -> bool: return body.has("cells")):
+		return
+	var all := all_paint()
+	if all.count() > PaintedAreas.MOST_SQUARES:
+		return
+	paint = all
+	paint.keep_water = true
+	waters.bodies = waters.bodies.filter(func(body: Dictionary) -> bool: return not body.has("cells"))
+	waters.settled = false
+
+
 func duplicate_design() -> CourseDesign:
 	return from_dict(to_dict())
 

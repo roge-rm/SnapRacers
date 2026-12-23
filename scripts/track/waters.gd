@@ -319,11 +319,11 @@ func flip_all(flip: Callable) -> void:
 
 # Old painted water and lava.
 
-## A course file's lakes and rivers, with any painted water and lava taken
-## out of `paint` and made into lakes (see from_paint()).
+## A course file's lakes and rivers, with an old course's painted water and
+## lava taken out of `paint` and made into lakes (see from_paint()).
 static func read_course(data: Dictionary, paint: PaintedAreas, map: GroundMap) -> Waters:
 	var waters := from_dict(data.get("water"), TrackPath.growth(data))
-	if paint.has_deep():
+	if paint.has_deep() and not paint.keep_water:
 		var ground := func(x: float, z: float) -> float: return map.height_at(x, z) if map != null else 0.0
 		var keep := PackedByteArray()
 		if map != null:

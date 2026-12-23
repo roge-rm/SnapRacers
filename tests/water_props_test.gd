@@ -42,6 +42,8 @@ func _ready() -> void:
 	Game.settings.set_value("race", "time", "day")
 	var data := course_data()
 	await _editor(data)
+	await _painted_boats()
+	await _ships()
 	_mirrored(data)
 	await _race(data)
 	Game.settings.clear()
@@ -116,6 +118,104 @@ func _editor(data: Dictionary) -> void:
 	editor._holding = {}
 	editor.queue_free()
 	await get_tree().process_frame
+
+
+## A straight on a land theme with a pool painted beside it.
+static func _pool_course(type: String, wide: int, deep: int, theme := "orchard", hills := 0.0) -> Dictionary:
+	var paint := PaintedAreas.new()
+	paint.keep_water = true
+	for z in deep:
+		for x in wide:
+			paint.set_square(Vector2i(4 + x, z - 16), type)
+	return {"name": "Pool test", "grid": TrackPiece.TILE, "theme": theme, "hills": hills, "start": [0, 0, 0, 0], "pieces": [{"type": "straight", "length": 10}], "paint": paint.to_dict()}
+
+
+func _open(data: Dictionary) -> TrackEditor:
+	var editor := TrackEditor.new(EDITOR_COURSE)
+	host.add_child(editor)
+	await get_tree().process_frame
+	editor.course = CourseDesign.from_dict(data)
+	editor._refresh()
+	return editor
+
+
+## Boats on painted water, flat and on hills: at its surface in the editor
+## before and after the full build and in the race, and not on lava or land.
+func _painted_boats() -> void:
+	for hills in [0.0, 16.0]:
+		var what: String = "on hills" if hills > 0.0 else "on the flat"
+		var data := _pool_course("water", 12, 12, "orchard", hills)
+		var editor: TrackEditor = await _open(data)
+		var at := [80.0, -80.0]
+		var ferry := {"prop": "ferry", "at": at, "facing": 0, "angle": 0}
+		check(editor._clear_of_road(ferry), "%s: a ferry goes on painted water" % what)
+		var quick := editor._mark_height(ferry)
+		editor.course.landmarks.append(ferry)
+		editor._build_full()
+		var built := editor._mark_height(ferry)
+		var race := TrackBuilder.new(TrackPath.from_dict(editor.course.to_dict()))
+		race.sky = false
+		host.add_child(race)
+		var top := race.water.paint_top(at[0], at[1])
+		var raced := Props.afloat_height(race.track.landmarks[0], race.track.waters, race.water)
+		check(is_equal_approx(built, top) and is_equal_approx(raced, top) and absf(quick - top) < 0.5, "%s: at the painted surface in the editor and the race (%.2f, %.2f, %.2f, surface %.2f)" % [what, quick, built, raced, top])
+		check(is_finite(race.water.level_at(Vector3(at[0], top, at[1]))), "%s: which is deep water there" % what)
+		race.free()
+		var turned := TrackPath.from_dict(editor.course.to_dict())
+		turned.apply_layout(true, false)
+		check(is_finite(Props.afloat_height(turned.landmarks[0], turned.waters, Scenery.float_water(turned))), "%s: and it floats with the course mirrored" % what)
+		var edge := {"prop": "container_ship", "at": [128.0, -80.0], "facing": 1, "angle": 90}
+		_refused(editor, edge, "Needs more water", "%s: a ship half on the bank" % what)
+		_refused(editor, {"prop": "ferry", "at": [200.0, -80.0], "facing": 0, "angle": 0}, "Boats go on water", "%s: a ferry on land" % what)
+		_refused(editor, {"prop": "ferry", "at": [0.0, -80.0], "facing": 0, "angle": 0}, "Boats go on water", "%s: a ferry on the road" % what)
+		editor.queue_free()
+		await get_tree().process_frame
+	var hot: TrackEditor = await _open(_pool_course("lava", 12, 12))
+	_refused(hot, {"prop": "buoy", "at": [80.0, -80.0], "facing": 0, "angle": 0}, "Boats go on water", "a buoy on painted lava")
+	hot.queue_free()
+	await get_tree().process_frame
+
+
+func _refused(editor: TrackEditor, mark: Dictionary, why: String, what: String) -> void:
+	var before := editor.course.landmarks.size()
+	editor._holding = mark.duplicate()
+	editor._holding.index = -1
+	editor.drop_landmark()
+	check(editor.course.landmarks.size() == before and editor.ui._status.text == why, "%s is refused: %s" % [what, editor.ui._status.text])
+	editor._holding = {}
+
+
+## Every boat at every size on a big enough lake from the Lake tool, on a
+## land theme and on one with a sea along one side, and in that sea.
+func _ships() -> void:
+	for theme in ["orchard", "gran_canaria"]:
+		var data := _pool_course("mud", 1, 1, theme)
+		data.erase("paint")
+		var map := GroundMap.blank(Vector2(-200.0, -448.0), 65, 75)
+		for i in map.heights.size():
+			var spot := map.origin + Vector2(i % map.cols, i / map.cols) * map.cell
+			if absf(spot.x - 60.0) < 36.0 and absf(spot.y + 160.0) < 80.0:
+				map.heights[i] = -4.0
+		data.ground = map.to_dict()
+		data.water = [{"kind": "lake", "type": "water", "at": [60.0, -160.0], "level": -1.0}]
+		var editor: TrackEditor = await _open(data)
+		var stuck := []
+		for prop: String in Props.AFLOAT:
+			for size: float in Props.SCALES:
+				if not editor._clear_of_road({"prop": prop, "at": [60.0, -160.0], "facing": 0, "angle": 0, "scale": size}):
+					stuck.append("%s x%s" % [prop, size])
+		check(stuck.is_empty(), "%s: every boat goes on a big lake at every size %s" % [theme, stuck])
+		if theme == "gran_canaria":
+			var side := Scenery.sea_side(editor.track)
+			var sea: Rect2 = side[0]
+			var out: Vector2 = side[1]
+			var spot := sea.get_center() - out * (Scenery.SEA_OUT * 0.5 - 70.0)
+			var ship := {"prop": "container_ship", "at": [spot.x, spot.y], "facing": 0, "angle": 0}
+			var quick := editor._mark_height(ship)
+			editor._build_full()
+			check(editor._clear_of_road(ship) and absf(editor._mark_height(ship) - (editor._full.water.sea_level + Props.AFLOAT.container_ship[0])) < 0.01 and absf(quick - editor._mark_height(ship)) < 0.5, "a container ship goes in the sea along one side (%.2f, %.2f)" % [quick, editor._mark_height(ship)])
+		editor.queue_free()
+		await get_tree().process_frame
 
 
 ## On the mirrored layout the island is at the island's mirrored spot, and

@@ -115,6 +115,7 @@ func _initialize() -> void:
 		lowest = minf(lowest, mapped.ground_height(p.x, p.y))
 	check(under and level <= lowest + 0.001, "an island on a ground map is under the sea at the shore (%.1f m)" % level)
 	terrain.free()
+	await _lowered_road()
 	print("%d failed" % failures if failures > 0 else "All island checks passed.")
 	quit(1 if failures > 0 else 0)
 
@@ -418,3 +419,63 @@ func _close_patches() -> void:
 					overlaps += 1
 	check(overlaps == 0, "painted land close together never overlaps after the wobble (%d overlaps)" % overlaps)
 	check(joined > 0, "and some of it is pushed together and joined (%d of 24)" % joined)
+
+
+## Road lowered with the Ground tab's brush, by the shore or inland, stays
+## over an island's sea, and the terrain and the water agree on its level. With
+## no hills or a level map the sea stays at 0.
+func _lowered_road() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of("breakwater_blast")))
+	var flat := TrackPath.from_dict(data)
+	var shores := Scenery.island_shores(flat)
+	check(Scenery.island_level(flat, shores) == 0.0, "a flat island's sea is at 0")
+	data.ground = GroundBrush.bake(flat).to_dict()
+	var level_map := TrackPath.from_dict(data)
+	check(Scenery.island_level(level_map, Scenery.island_shores(level_map)) == 0.0, "and with a level map")
+	var ks := [0, 0]
+	var gaps := [INF, 0.0]
+	for k in range(0, flat.points.size(), 4):
+		if flat.points[k].y - flat.grounds[k] > 0.3:
+			continue
+		var gap := INF
+		for p in shores[0]:
+			gap = minf(gap, p.distance_to(Vector2(flat.points[k].x, flat.points[k].z)))
+		if gap < gaps[0]:
+			gaps[0] = gap
+			ks[0] = k
+		if gap > gaps[1]:
+			gaps[1] = gap
+			ks[1] = k
+	for n in 2:
+		var what: String = ["by the shore", "inland"][n]
+		var map := GroundBrush.bake(flat)
+		for j in 60:
+			var at := flat.point_at(flat.distances[ks[n]] + (j - 30) * 1.5)
+			GroundBrush.work(map, "lower", Vector2(at.x, at.z), 5, 0.06)
+		data.ground = map.to_dict()
+		var track := TrackPath.from_dict(data)
+		var builder := TrackBuilder.new(track)
+		builder.sky = false
+		builder.scenery = "sea"
+		root.add_child(builder)
+		await process_frame
+		var level := Scenery.island_level(track, Scenery.island_shores(track))
+		var low := INF
+		var covered := 0
+		var wet := 0
+		for k in track.points.size():
+			if track.points[k].y - track.grounds[k] > TrackBuilder.RAISED:
+				continue
+			low = minf(low, track.points[k].y)
+			for across in [-6.0, 0.0, 6.0]:
+				var spot: Vector3 = track.points[k] + track.rights[k] * across
+				covered += int(builder.ground_at(spot.x, spot.z) > spot.y + 0.02)
+				wet += int(is_finite(builder.water.level_at(spot + Vector3.UP * 0.3)))
+		check(low < -3.0 and low - level > 0.99, "road lowered %s stays over the sea (road %.2f, sea %.2f)" % [what, low, level])
+		check(covered == 0 and wet == 0, "with no ground or water over it (%d, %d)" % [covered, wet])
+		var shore := Scenery.island_shore(track)
+		var under := true
+		for i in range(0, shore.size(), 3):
+			under = under and builder.ground_at(shore[i].x, shore[i].y) < level + 0.05
+		check(under and is_equal_approx(builder.water.island_level, level + 0.05), "and the shore and the deep water go by the same level %s" % what)
+		builder.free()

@@ -824,9 +824,6 @@ var _last_paint := "mud"
 ## A tile for each type of ground, the eraser, the brush size and Done.
 func _add_paint_tiles() -> void:
 	for type: String in PaintedAreas.TYPES:
-		# Water and lava are lakes and rivers on the Ground tab.
-		if type in Waters.TYPES:
-			continue
 		var tile := _tile("")
 		_name_tile(tile, PaintedAreas.TYPES[type].name)
 		var swatch := ColorRect.new()

@@ -94,6 +94,8 @@ const ISLAND_BEACH := 10.0
 const ISLAND_WET := 6.0
 const ISLAND_FILL := 50.0
 const ISLAND_RAMP := 24.0
+## How far under the lowest road on the ground the sea keeps.
+const ISLAND_STEP := 1.0
 ## Painted grass, sand, mud, gravel and ash count as land on an island, so
 ## painting them out at sea makes islands of their own (see island_shores()).
 ## Their coast is COAST past the squares, the beach and a little ground, with
@@ -874,6 +876,9 @@ func _ready() -> void:
 		_hall = _hall_floor()
 	if theme.get("sea", false):
 		_plan_sea()
+		_sea_level = _side_sea_level()
+		water.sea = _sea
+		water.sea_level = _sea_level + 0.05
 	if theme.get("island", false):
 		_shores = island_shores(track)
 		if not _shores.is_empty():
@@ -1180,8 +1185,8 @@ func _grounded_prop(prop: String, at: Vector3) -> Vector3:
 ## `island` is for fillers put in a split's island, which stand on its deck
 ## when it's raised, like props put down by hand.
 func _add(prop: String, at: Vector3, facing := -1, mark := {}, island := false) -> void:
-	# A boat put down by hand on a lake or river floats on it.
-	var afloat := Props.afloat_height(mark, track.waters) if not mark.is_empty() else NAN
+	# A boat put down by hand on water floats on it.
+	var afloat := Props.afloat_height(mark, track.waters, water) if not mark.is_empty() else NAN
 	# One put in a raised split's island stands on its deck.
 	var deck := track.island_deck(Vector2(at.x, at.z)) if island or not mark.is_empty() else NAN
 	if not is_nan(deck):
@@ -1562,21 +1567,26 @@ static func sea_level(path: TrackPath, side: Array) -> float:
 	return level
 
 
-## The sea and its beach, a pier out into it, waves breaking on the sand,
-## and boats out on the water.
-func _build_sea() -> void:
+## How high the sea along one side is drawn. On a hilly course that's as high
+## as the ground gets near the shore, so no hill pokes up through it.
+func _side_sea_level() -> float:
 	var level := 0.0
-	# On a hilly course the sea sits as high as the ground gets near the
-	# shore, so no hill pokes up through it.
 	var shore_mid := _sea.get_center() - _out * _sea.size.dot(_out.abs()) * 0.5
 	var along := Vector2(_out.y, _out.x).abs()
 	for k in range(-20, 21):
 		for d in [0.0, 20.0, 40.0]:
 			var spot: Vector2 = shore_mid + along * k * 20.0 + _out * d
 			level = maxf(level, ground.call(spot.x, spot.y))
+	return level
+
+
+## The sea and its beach, a pier out into it, waves breaking on the sand,
+## and boats out on the water.
+func _build_sea() -> void:
+	var level := _sea_level
+	var shore_mid := _sea.get_center() - _out * _sea.size.dot(_out.abs()) * 0.5
+	var along := Vector2(_out.y, _out.x).abs()
 	var centre := _sea.get_center()
-	water.sea = _sea
-	water.sea_level = level + 0.05
 	var sea_size := Vector3(_sea.size.x, 0.2, _sea.size.y)
 	_kit.box(Vector3(centre.x, level - 0.05, centre.y), sea_size, Color("#1e6fb5"), SceneryKit.WATER, false)
 	# The beach, a band of sand along the shore on the land side.
@@ -1855,7 +1865,8 @@ static func grass_patches(material: ShaderMaterial, path: TrackPath) -> void:
 
 
 ## How high the sea is round an island: as low as the hills get along its
-## shores, so it never floods the land.
+## shores, so it never floods the land, and ISLAND_STEP under the lowest road
+## on the ground, or less where that road rises and falls less than that.
 static func island_level(path: TrackPath, shores: Array[PackedVector2Array]) -> float:
 	if not path.has_relief() or shores.is_empty() or shores[0].is_empty():
 		return 0.0
@@ -1863,7 +1874,14 @@ static func island_level(path: TrackPath, shores: Array[PackedVector2Array]) -> 
 	for shore in shores:
 		for p in shore:
 			level = minf(level, path.ground_height(p.x, p.y))
-	return level
+	var low := INF
+	var high := -INF
+	for k in path.points.size():
+		var y := path.points[k].y
+		if path.solids[k] and y - path.grounds[k] < TrackBuilder.RAISED:
+			low = minf(low, y)
+			high = maxf(high, path.grounds[k])
+	return minf(level, low - minf(high - low, ISLAND_STEP)) if low < INF else level
 
 
 ## Whether a point is inside a polygon, counting edges crossed going along
@@ -2249,6 +2267,26 @@ static func paint_of(path: TrackPath) -> PaintedAreas:
 		if land[(square.y - lo.y) * cols + square.x - lo.x] == 1:
 			kept.squares[square] = all.squares[square]
 	return kept
+
+
+## The painted water and the sea along one side of a course that isn't built,
+## for putting boats on. Heights are the course's ground's, which the built
+## terrain can differ from a little.
+static func float_water(path: TrackPath) -> DeepWater:
+	var out := DeepWater.new()
+	var look := theme_named(path.theme)
+	if look.get("void", false) or path.points.is_empty():
+		return out
+	if look.get("sea", false):
+		var side := sea_side(path)
+		out.sea = side[0]
+		out.sea_level = maxf(sea_level(path, side) - 0.02, 0.0) + 0.05
+	out.paint = paint_of(path)
+	if out.paint.has_deep():
+		var levels := out.paint.surface_levels(path.ground_height)
+		for square: Vector2i in levels:
+			out.paint_tops[square] = levels[square] + PAINT_LIFT
+	return out
 
 
 ## One mesh for the middle of each painted type and one for its edge band, cut

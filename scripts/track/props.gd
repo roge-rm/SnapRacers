@@ -92,7 +92,7 @@ const ROOM := {
 	"scoreboard": 3.4, "podium": 3.6, "start_lights": 14.0, "camera_tower": 1.8,
 	"jet_skis": 2.6, "ferry": 17.0, "pedalo": 1.6, "buoy": 1.0, "duck_family": 1.8,
 }
-## Props that float on a lake or river: placed by hand they only go where
+## Props that float on lakes, rivers, painted water and the sea: placed by hand they only go where
 ## water covers them and sit at its surface. Each is [how far its spot sits
 ## above the surface (under it if less than 0), half its length along the way
 ## it faces, half its width], in metres at size 1.
@@ -197,19 +197,47 @@ static func afloat_spots(mark: Dictionary) -> PackedVector2Array:
 
 
 ## Where a placed afloat landmark's spot goes up and down: its lift over the
-## water's surface at its middle, or NAN unless water (not lava) of the lakes
-## and rivers is under all its afloat_spots().
-static func afloat_height(mark: Dictionary, waters: Waters) -> float:
-	if not AFLOAT.has(mark.get("prop", "")) or waters == null or not waters.settled:
+## water's surface at its middle, or NAN unless water (not lava) is under all
+## its afloat_spots(). `waters` has the lakes and rivers and `water` the
+## painted water and the sea.
+static func afloat_height(mark: Dictionary, waters: Waters, water: DeepWater = null) -> float:
+	if not AFLOAT.has(mark.get("prop", "")):
 		return NAN
 	var middle := NAN
 	for spot in afloat_spots(mark):
-		var top := waters.surface_at(spot.x, spot.y)
-		if is_nan(top) or waters.kind != "water":
+		var top := _float_top(spot, waters, water)
+		if is_nan(top):
 			return NAN
 		if is_nan(middle):
 			middle = top
 	return middle + float(AFLOAT[mark.prop][0]) * float(mark.get("scale", 1.0))
+
+
+## Whether water's under some of an afloat landmark's afloat_spots().
+static func partly_afloat(mark: Dictionary, waters: Waters, water: DeepWater = null) -> bool:
+	for spot in afloat_spots(mark):
+		if not is_nan(_float_top(spot, waters, water)):
+			return true
+	return false
+
+
+## The surface of the water a boat floats on at `spot`, NAN if there's none.
+static func _float_top(spot: Vector2, waters: Waters, water: DeepWater) -> float:
+	if waters != null and waters.settled:
+		var top := waters.surface_at(spot.x, spot.y)
+		if not is_nan(top):
+			return top if waters.kind == "water" else NAN
+	return water.float_top(spot.x, spot.y) if water != null else NAN
+
+
+## How far `at` is from an afloat landmark's sides, as turned and sized, 0
+## inside it.
+static func afloat_gap(mark: Dictionary, at: Vector2) -> float:
+	var size: Array = AFLOAT[mark.prop]
+	var grown := float(mark.get("scale", 1.0))
+	var off := at - Vector2(float(mark.at[0]), float(mark.at[1]))
+	var local := Basis(Vector3.UP, deg_to_rad(angle_of(mark))).inverse() * Vector3(off.x, 0.0, off.y)
+	return Vector2(maxf(absf(local.x) - float(size[2]) * grown, 0.0), maxf(absf(local.z) - float(size[1]) * grown, 0.0)).length()
 
 
 ## Builds a placed landmark: turned by its angle and scaled by its size

@@ -159,9 +159,46 @@ func _initialize() -> void:
 	saved_course.paint = filling
 	check(not Sharing.validate_saved(Sharing.COURSE, saved_course.to_dict()).has("why"), "a full painting saves and loads")
 
+	_check_kept_water()
 	_check_mirrored_paint()
 	print("All painted area checks passed." if failures == 0 else "%d painted area checks failed." % failures)
 	quit(1 if failures > 0 else 0)
+
+
+## Water and lava painted with the brush stay squares through saving, sharing,
+## more painting and erasing, with a ground map or without. The same squares
+## in an old file, with no "keep_water", are still read as lakes.
+func _check_kept_water() -> void:
+	for mapped in [false, true]:
+		var what: String = "with a map" if mapped else "with no map"
+		var course := {"grid": TrackPiece.TILE, "start": [0, 0, 0, 0], "pieces": [{"type": "straight", "length": 3}]}
+		if mapped:
+			var map := GroundMap.blank(Vector2(-256.0, -256.0), 65, 65)
+			for i in map.heights.size():
+				map.heights[i] = (i % 65) * 0.2
+			course.ground = map.to_dict()
+		var design := CourseDesign.from_dict(course)
+		design.paint.paint_at(100.0, 100.0, "water", 3)
+		design.paint.paint_at(100.0, -100.0, "lava", 3)
+		var squares := design.paint.squares.duplicate()
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(design.to_dict()))
+		var back := CourseDesign.from_dict(saved)
+		var track := TrackPath.from_dict(saved)
+		check(back.paint.squares == squares and back.waters.is_empty() and track.paint.squares == squares and track.waters.is_empty(), "%s: painted water and lava stay painted when saved" % what)
+		check(back.ground == null or back.ground.heights == design.duplicate_design().ground.heights, "%s: and nothing's dug into the ground" % what)
+		back.paint.paint_at(124.0, 100.0, "water", 3)
+		back.paint.erase_at(100.0, -100.0, 3)
+		var again := back.duplicate_design().duplicate_design()
+		check(again.paint.count() == 18 and not again.paint.squares.values().has("lava") and again.waters.is_empty(), "%s: more can be painted and erased after (%d squares)" % [what, again.paint.count()])
+		var shared := Sharing.read(Sharing.code_for(saved))
+		check(shared.get("kind") == Sharing.COURSE and CourseDesign.from_dict(shared.data).paint.squares == squares, "%s: and it stays painted through a share code" % what)
+		var old := saved.duplicate(true)
+		old.paint.erase("keep_water")
+		var read := CourseDesign.from_dict(old)
+		check(read.paint.is_empty() and read.waters.bodies.size() == 2 and read.waters.bodies[0].has("pool" if mapped else "cells"), "%s: an old course's painted water is still read as lakes" % what)
+		if not mapped:
+			read.take_old_squares()
+			check(read.paint.squares == squares and read.waters.is_empty(), "and the brush can take those squares back")
 
 
 func _check_mirrored_paint() -> void:

@@ -8,7 +8,9 @@ extends RefCounted
 ## they're fine for every wheel every physics step.
 ##
 ## A course file keeps it as "paint": { "cell": 8.0, "runs": [[z, x0, count,
-## type], ...] }, a row of squares of one type per run.
+## type], ...] }, a row of squares of one type per run. "keep_water": true is
+## there when its water and lava stay painted squares. Without it they're from
+## an old course and are read as lakes (see Waters.read_course()).
 
 const CELL := 8.0
 ## How wide the blur is, in metres. A single square reaches 1 at its middle,
@@ -52,6 +54,8 @@ const TYPES := {
 
 ## The type in each square, by Vector2i(x, z).
 var squares := {}
+## Whether painted water and lava stay as squares when the course is read.
+var keep_water := false
 ## The authored grid's placement in the race. A reflection is its own inverse.
 var grid_to_world := Transform2D.IDENTITY
 
@@ -67,6 +71,7 @@ func count() -> int:
 func duplicate_areas() -> PaintedAreas:
 	var copy := PaintedAreas.new()
 	copy.squares = squares.duplicate()
+	copy.keep_water = keep_water
 	copy.grid_to_world = grid_to_world
 	return copy
 
@@ -133,6 +138,8 @@ func paint_at(x: float, z: float, type: String, brush := 1, track: TrackPath = n
 				continue
 			if set_square(square, type):
 				changed += 1
+	if changed > 0 and type in Waters.TYPES:
+		keep_water = true
 	return changed
 
 
@@ -177,7 +184,10 @@ func to_dict() -> Dictionary:
 		else:
 			run = [square.y, square.x, 1, type]
 			runs.append(run)
-	return {"cell": CELL, "runs": runs}
+	var out := {"cell": CELL, "runs": runs}
+	if keep_water and runs.any(func(entry: Array) -> bool: return entry[3] in Waters.TYPES):
+		out.keep_water = true
+	return out
 
 
 ## Reads a "paint" entry, for a course whose tiles were `grow` times smaller
@@ -187,6 +197,7 @@ static func from_dict(data: Variant, grow := 1.0) -> PaintedAreas:
 	var areas := PaintedAreas.new()
 	if not data is Dictionary or not data.get("runs") is Array:
 		return areas
+	areas.keep_water = data.get("keep_water") is bool and data.keep_water
 	var cell := CELL
 	if data.get("cell") is float or data.get("cell") is int:
 		cell = float(data.cell)

@@ -335,13 +335,13 @@ func _controller(editor: TrackEditor) -> void:
 
 ## Painting ground: a stroke is one undo step, the eraser and a stroke that
 ## starts on the same type erase, and the road keeps slime away. Water and
-## lava have no tiles here: they're lakes and rivers on the Ground tab.
+## lava stay painted through undo and loading.
 func _paint(editor: TrackEditor) -> void:
 	var kept := editor.course.to_dict()
 	editor.ui._show_category(TrackEditorUI.CATEGORIES.size() + 1)
 	check(editor.ui.painting(), "the Paint tab opens")
 	var tiles := editor.ui._tiles.get_children()
-	check(tiles.size() == PaintedAreas.TYPES.size() - Waters.TYPES.size() + 3, "with a tile for each type but water and lava, the eraser, the brush and Done (%d)" % tiles.size())
+	check(tiles.size() == PaintedAreas.TYPES.size() + 3, "with a tile for each type, the eraser, the brush and Done (%d)" % tiles.size())
 	var far := editor.track.points[0] + Vector3(600.0, 0.0, 600.0)
 	editor.ui.paint_type = "mud"
 	editor.ui.paint_brush = 3
@@ -382,6 +382,7 @@ func _paint(editor: TrackEditor) -> void:
 	editor.paint_begin(far)
 	editor.paint_end()
 	check(editor.course.paint.count() < count, "the eraser erases")
+	await _paint_water(editor, far + Vector3(0.0, 0.0, 200.0))
 	# Near the road.
 	editor.ui.paint_type = "slime"
 	editor.ui.paint_brush = 1
@@ -434,6 +435,52 @@ func _paint(editor: TrackEditor) -> void:
 	editor.course = CourseDesign.from_dict(kept)
 	editor._undo.clear()
 	editor._refresh()
+
+
+## Water and lava from their tiles, on a course with no map.
+func _paint_water(editor: TrackEditor, at: Vector3) -> void:
+	var before := editor.course.paint.squares.duplicate()
+	for type in ["water", "lava"]:
+		var tile: ScrollButton = editor.ui._tiles.get_children().filter(func(t: Node) -> bool: return t.get_meta("palette_id", "") == type)[0]
+		tile.tapped.emit()
+		check(editor.ui.paint_type == type, "the %s tile picks %s" % [type, type])
+		editor.ui.toggle_eraser()
+		editor.ui.toggle_eraser()
+		check(editor.ui.paint_type == type, "and it comes back after the eraser")
+		await frames(1)
+	editor.ui.paint_brush = 3
+	var square := PaintedAreas.square_at(at.x, at.z)
+	editor.ui.paint_type = "water"
+	editor.paint_begin(at)
+	editor.paint_end()
+	var spot := square + Vector2i(10, 0)
+	editor.ui.paint_type = "lava"
+	editor.paint_begin(at + Vector3(80.0, 0.0, 0.0))
+	editor.paint_end()
+	check(editor.course.paint.square_type(square) == "water" and editor.track.paint.square_type(spot) == "lava" and editor.course.waters.is_empty(), "water and lava paint squares")
+	editor.undo()
+	check(editor.course.paint.square_type(square) == "water" and editor.course.paint.square_type(spot) == "", "undo takes the lava back and leaves the water painted")
+	editor.redo()
+	check(editor.course.paint.square_type(spot) == "lava" and editor.course.waters.is_empty(), "and redo puts it back")
+	# An old course's painted water, once loaded, erases like any other.
+	var old := editor.course.to_dict()
+	old.paint.erase("keep_water")
+	var newer := editor.course
+	editor.course = CourseDesign.from_dict(old)
+	editor._refresh()
+	check(editor.course.waters.bodies.size() == 2, "an old course's painted water loads as lakes")
+	editor.ui.paint_type = ""
+	editor.paint_begin(at)
+	editor.paint_end()
+	check(editor.course.all_paint().square_type(square) == "" and editor.track.all_paint().square_type(spot) == "lava", "and the eraser works on it")
+	editor.undo()
+	check(editor.course.all_paint().square_type(square) == "water", "which undo takes back")
+	editor.course = newer
+	editor.ui.paint_type = ""
+	for x in [0.0, 80.0]:
+		editor.paint_begin(at + Vector3(x, 0.0, 0.0))
+		editor.paint_end()
+	check(editor.course.paint.squares == before, "the eraser clears both")
 
 
 ## Lakes and rivers on the Ground tab: Lake puts one down and drag moves its

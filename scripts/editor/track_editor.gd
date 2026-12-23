@@ -948,7 +948,7 @@ func drop_landmark() -> void:
 	if _holding.is_empty():
 		return
 	if not _clear_of_road(_holding):
-		ui.toast("Boats go on water" if Props.AFLOAT.has(_holding.prop) and not _afloat_ok(_holding) else "That's too close to the road")
+		ui.toast(_refusal(_holding))
 		Sounds.play("fx/nope")
 		return
 	_remember()
@@ -964,6 +964,13 @@ func drop_landmark() -> void:
 	_show_ghost()
 	ui.show_landmark_in_hand(false)
 	_refresh()
+
+
+## Why a landmark can't go where it is.
+func _refusal(mark: Dictionary) -> String:
+	if not Props.AFLOAT.has(mark.prop) or _afloat_ok(mark):
+		return "That's too close to the road"
+	return "Needs more water" if Props.partly_afloat(mark, track.waters, _float_water()) else "Boats go on water"
 
 
 func remove_landmark() -> void:
@@ -997,8 +1004,14 @@ func _clear_of_road(mark: Dictionary) -> bool:
 		if Props.solid_near(mark, track.points, course.width * 0.5 + TrackPath.KERB + TrackBuilder.WALL_THICKNESS + LANDMARK_GAP):
 			return false
 	else:
+		var boat: bool = Props.AFLOAT.has(mark.prop)
+		var wide := room - own
 		for k in track.points.size():
 			var p := track.points[k]
+			# A boat's long and narrow, so it's measured from its sides.
+			if boat:
+				own = at.distance_to(Vector2(p.x, p.z)) - Props.afloat_gap(mark, Vector2(p.x, p.z))
+				room = own + wide
 			if track.has_splits and track.split_sample(k):
 				if not _clear_of_split(at, own, k):
 					return false
@@ -1023,16 +1036,31 @@ func _clear_of_split(at: Vector2, own: float, k: int) -> bool:
 	return track.lane_gap(k, at) >= own + gap
 
 
-## Whether water of the lakes and rivers is under all of a boat.
+## Whether water is under all of a boat.
 func _afloat_ok(mark: Dictionary) -> bool:
 	return not is_nan(_afloat_height(mark))
 
 
 func _afloat_height(mark: Dictionary) -> float:
-	if track == null or not track.waters.has_real():
+	if track == null:
 		return NAN
 	track.waters.ensure(track)
-	return Props.afloat_height(mark, track.waters)
+	return Props.afloat_height(mark, track.waters, _float_water())
+
+
+## The painted water and sea boats can go on: the full build's, or worked out
+## from the course until that's made.
+func _float_water() -> DeepWater:
+	if _full != null and _full.track == track:
+		return _full.water
+	if _water_of != track:
+		_water_of = track
+		_water_now = Scenery.float_water(track)
+	return _water_now
+
+
+var _water_of: TrackPath
+var _water_now: DeepWater
 
 
 ## How high a landmark stands: a boat on the water's surface, anything else
@@ -1304,6 +1332,9 @@ func _build_full() -> void:
 	_paint_view.visible = false
 	_relief_view.visible = false
 	_apply_highlight()
+	# Boats sit on the water as built.
+	if course.landmarks.any(func(mark: Dictionary) -> bool: return Props.AFLOAT.has(mark.prop)):
+		_rebuild_landmarks()
 
 
 # The camera.
@@ -1572,8 +1603,9 @@ func _fill_squares(view: MultiMeshInstance3D, squares: Array) -> void:
 func _show_squares(on: bool) -> void:
 	var squares := []
 	if on:
-		for square: Vector2i in course.paint.squares:
-			var colour: Color = PaintedAreas.TYPES[course.paint.squares[square]].colour
+		var paint := course.all_paint()
+		for square: Vector2i in paint.squares:
+			var colour: Color = PaintedAreas.TYPES[paint.squares[square]].colour
 			squares.append([square, Color(colour, 0.9)])
 	_fill_squares(_paint_view, squares)
 	_paint_view.visible = on and not squares.is_empty()
@@ -1648,9 +1680,10 @@ func paint_begin(at: Vector3) -> void:
 	_stroke = true
 	_stroke_changed = false
 	_brush_at = at
+	_stroke_undo = _snapshot()
+	course.take_old_squares()
 	var type := _brush_type()
 	_stroke_erases = type == "" or course.paint.square_type(PaintedAreas.square_at(at.x, at.z)) == type
-	_stroke_undo = _snapshot()
 	_stroke_last = at
 	paint_to(at)
 

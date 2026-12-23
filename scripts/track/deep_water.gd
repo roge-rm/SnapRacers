@@ -112,6 +112,16 @@ func level_at(at: Vector3) -> float:
 	return NAN
 
 
+## How high the painted water or the sea along one side is at (x, z), for
+## boats, or NAN where there's neither.
+func float_top(x: float, z: float) -> float:
+	if paint != null and paint.level_at(x, z) >= PaintedAreas.DEEP:
+		return paint_top(x, z) if paint.kind_at(x, z) == "water" else NAN
+	if sea.size != Vector2.ZERO and sea.has_point(Vector2(x, z)):
+		return sea_level
+	return NAN
+
+
 ## What kind of deep water is at `at`, as level_at() leaves in `kind`.
 func kind_at(at: Vector3) -> String:
 	level_at(at)
