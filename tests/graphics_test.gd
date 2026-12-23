@@ -103,6 +103,7 @@ func _checks(holder: Node) -> void:
 		holder.add_child(built)
 		var reflects: bool = built.lights.environment.reflected_light_source != Environment.REFLECTION_SOURCE_DISABLED
 		check(is_equal_approx(view.scaling_3d_scale, row[2]) and reflects == row[3], "%s on a %s draws at %.2f, reflections %s" % [row[0], "phone" if row[1] else "computer", view.scaling_3d_scale, "on" if reflects else "off"])
+		check(view.scaling_3d_scale >= 1.0 or view.msaa_3d == Viewport.MSAA_DISABLED, "and never smooths edges on a smaller 3D view (%s, %s)" % [row[0], row[1]])
 		built.free()
 	view.free()
 	Graphics.phone = was_phone

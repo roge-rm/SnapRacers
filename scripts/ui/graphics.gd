@@ -2,9 +2,10 @@ class_name Graphics
 extends RefCounted
 
 ## How much the game draws, for slower phones. High is everything on
-## computers. On phones and tablets it draws the 3D view a little smaller and
-## leaves out the sky's reflections. Ultra adds to it for fast devices: full
-## resolution, reflections and sun shadows on phones too, shadows reaching half
+## computers. On phones and tablets it draws the 3D view a little smaller,
+## without smoothed edges or the sky's reflections. Ultra adds to it for fast
+## devices: full resolution, smoothed edges, reflections and sun shadows on
+## phones too, shadows reaching half
 ## as far again and softer, a bigger shadow map on computers, 4x edge
 ## smoothing and scenery and crowd faded out further off. Medium and
 ## Low draw the 3D view at a lower resolution (the menus and the race's
@@ -47,7 +48,7 @@ static func apply_to(view: Viewport) -> void:
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = scale()
 	var msaa := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}
-	view.msaa_3d = msaa[value("msaa")]
+	view.msaa_3d = msaa[smoothing()]
 	RenderingServer.directional_soft_shadow_filter_set_quality(value("filter"))
 	RenderingServer.positional_soft_shadow_filter_set_quality(value("filter"))
 	RenderingServer.directional_shadow_atlas_set_size(atlas_size(), true)
@@ -57,6 +58,13 @@ static func apply_to(view: Viewport) -> void:
 ## How much of the full resolution the 3D view is drawn at.
 static func scale() -> float:
 	return minf(value("scale"), PHONE_SCALE) if phone and level != "ultra" else value("scale")
+
+
+## How many samples smooth the 3D view's edges, or 0. Never with a smaller 3D
+## view: the two together leak about 20 MB a second in Adreno's OpenGL driver,
+## till the phone runs out of memory.
+static func smoothing() -> int:
+	return value("msaa") if scale() >= 1.0 else 0
 
 
 ## Whether the sky reflects in wet road, water and shiny parts. It costs a
