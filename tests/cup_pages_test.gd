@@ -381,6 +381,12 @@ func _not_ready() -> void:
 		await frames(1)
 	await frames(1)
 	check(shown.call() == [ids[0]], "the unfinished one goes once it's checked")
+	var ready_card: Control = (screen() as CupGrid)._grid.get_children().filter(func(c): return c.get_meta("cup", "") == ids[0])[0]
+	var views := ready_card.find_children("*", "CourseOutlineView", true, false)
+	from = Time.get_ticks_msec()
+	while views.any(func(v): return v._outline.is_empty()) and Time.get_ticks_msec() - from < 30000:
+		await frames(1)
+	check(views.size() == 2 and not views.any(func(v): return v._outline.is_empty()), "a course that's only in the cup has its outline too")
 	Game.show_menu()
 	await frames(2)
 	Game.show_your_cups()

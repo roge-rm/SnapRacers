@@ -359,7 +359,8 @@ func _pick(id: String) -> void:
 		Game.show_course_grid(mode, alone, id)
 
 
-func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, paths: Array, numbered := false) -> MenuCard:
+## `courses` has a path for each of the game's courses and the data of any other.
+func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, courses: Array, numbered := false) -> MenuCard:
 	var card := MenuCard.new(colour)
 	card.set_meta("cup", id)
 	card.set_meta("trophy_spec", spec)
@@ -407,15 +408,16 @@ func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, pa
 	_paint_card(card)
 	var layouts := GridContainer.new()
 	# Two to a row for up to four, and a cup of yours with more has more to a row.
-	layouts.columns = maxi(2, ceili(paths.size() / 2.0))
+	layouts.columns = maxi(2, ceili(courses.size() / 2.0))
 	layouts.add_theme_constant_override("h_separation", 6)
 	layouts.add_theme_constant_override("v_separation", 0)
 	layouts.size_flags_horizontal = SIZE_EXPAND_FILL
 	layouts.size_flags_stretch_ratio = 1.5
 	layouts.mouse_filter = MOUSE_FILTER_IGNORE
 	body.add_child(layouts)
-	for path in paths:
-		var view := CourseOutlineView.new(path, colour.lightened(0.3))
+	for course in courses:
+		var tint := colour.lightened(0.3)
+		var view := CourseOutlineView.of_data(course, tint) if course is Dictionary else CourseOutlineView.new(course, tint)
 		view.thickness = ROAD
 		view.size_flags_horizontal = SIZE_EXPAND_FILL
 		view.size_flags_vertical = SIZE_EXPAND_FILL
@@ -427,8 +429,9 @@ func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, pa
 ## `text` is the cup's file and `key` its CupDesign.problem_key().
 func _your_cup(mine: CupDesign, path: String, text: String, key: String) -> MenuCard:
 	var id := CupDesign.id_of(path)
-	var paths := mine.races.map(func(r): return str(r.from))
-	var card := _cup_card(id, mine.name, mine.trophy_spec(), mine.trophy_colour(), paths)
+	# Yours are drawn from the copy in the cup, as their files can be gone.
+	var courses := mine.races.map(func(r): return r.from if r.from.begins_with(Tracks.FOLDER) and FileAccess.file_exists(r.from) else r.course)
+	var card := _cup_card(id, mine.name, mine.trophy_spec(), mine.trophy_colour(), courses)
 	card.tapped.connect(func() -> void:
 		# One still being checked is waited for.
 		if CupDesign.problem_now(text, key) != "":
