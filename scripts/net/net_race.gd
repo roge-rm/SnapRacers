@@ -118,10 +118,22 @@ func send_knocked(kart: Kart, traps: Array, shots: Array) -> void:
 	session.kart_event.rpc(_slot_of_kart(kart), "knocked", [traps, shots])
 
 
-## Whether these are [key, place, velocity] with no broken numbers, and each
-## place is of type `place_type`.
-static func _good_moves(moves: Variant, place_type: int) -> bool:
-	return moves is Array and moves.all(func(m): return m is Array and m.size() == 3 and m[0] is int and typeof(m[1]) == place_type and m[1].is_finite() and m[2] is Vector3 and m[2].is_finite())
+## Whether these are [key, place, velocity] with places of type `place_type`,
+## no broken numbers and nothing faster than `fastest` m/s.
+static func _good_moves(moves: Variant, place_type: int, fastest: float) -> bool:
+	if not moves is Array:
+		return false
+	for move: Variant in moves:
+		if not move is Array or move.size() != 3 or not move[0] is int or typeof(move[1]) != place_type or not move[2] is Vector3:
+			return false
+		if not move[1].is_finite() or not move[2].is_finite() or move[2].length() > fastest + 0.1:
+			return false
+		# Patches are never stretched or squashed.
+		if move[1] is Transform3D and not move[1].basis.is_conformal():
+			return false
+		if move[1] is Transform3D and absf(move[1].basis.determinant() - 1.0) > 0.1:
+			return false
+	return true
 
 
 ## The host says go, and the countdown starts.
@@ -269,7 +281,7 @@ func got_event(sender: int, slot: int, kind: String, data: Variant) -> void:
 			if data is Array and data.size() == 5 and int(data[0]) >= 0 and int(data[0]) < crossings.size():
 				crossings[int(data[0])].break_arm(int(data[1]), Vector3(data[2], data[3], data[4]))
 		"knocked":
-			if data is Array and data.size() == 2 and _good_moves(data[0], TYPE_TRANSFORM3D) and _good_moves(data[1], TYPE_VECTOR3):
+			if data is Array and data.size() == 2 and _good_moves(data[0], TYPE_TRANSFORM3D, BrickTrap.SHOCK_SPEED) and _good_moves(data[1], TYPE_VECTOR3, Vector2(BrickShot.KNOCK_SPEED, BrickShot.KNOCK_HOP).length()):
 				race.take_knocked(kart, data[0], data[1])
 		"gadget":
 			var noise: String = Kart.GADGET_SOUNDS.get(str(data), "")
