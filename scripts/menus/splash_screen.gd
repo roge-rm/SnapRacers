@@ -137,6 +137,10 @@ func _warm_race(weather: String, time: String) -> Node:
 		# to warm them with fog, then without it once the fog clears.
 		for sun in race.find_children("*", "DirectionalLight3D", true, false):
 			(sun as DirectionalLight3D).shadow_enabled = Graphics.shadows() > 0.0
+	# The arrows for when you face backwards.
+	var arrow := RoadArrows.sample()
+	arrow.position = Vector3(0.0, 0.0, -4.0)
+	kart.add_child(arrow)
 	# A puddle, with its own shaders, just ahead and off to the side, in
 	# both races so it's warmed with fog on and off.
 	var puddle := Puddles.water_sample(1.5)

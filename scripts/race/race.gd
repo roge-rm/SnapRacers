@@ -332,6 +332,8 @@ func _finish_setting_up(people: int) -> void:
 		_add_view(player, self, _views)
 	else:
 		_add_split_views()
+	for human in humans:
+		add_child(RoadArrows.new(self, human))
 	hud = player.hud
 	camera = player.camera
 	if mode == Game.MODE_TIME_TRIAL and net == null and conditions.records_allowed():
