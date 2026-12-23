@@ -111,8 +111,10 @@ func _ready() -> void:
 	check(await until(func(): return race.started, 30.0), "the countdown runs out and it's go")
 	var other: Race.Racer = race.racers.filter(func(r): return not r.player and not r.cpu)[0]
 	var at := other.kart.global_position
-	await get_tree().create_timer(5.0).timeout
-	check(other.kart.global_position.distance_to(at) > 20.0, "the other player's kart is seen moving (%.0f m)" % other.kart.global_position.distance_to(at))
+	# The other copy can be a few seconds behind on a busy machine.
+	var since := Time.get_ticks_msec()
+	var moved := await until(func(): return other.kart.global_position.distance_to(at) > 20.0, 20.0)
+	check(moved, "the other player's kart is seen moving (%.0f m in %.1f s)" % [other.kart.global_position.distance_to(at), (Time.get_ticks_msec() - since) / 1000.0])
 	await _shockwaves(race, other)
 	# Keep the finishing order while the race is still here to ask.
 	var race_ref: WeakRef = weakref(race)

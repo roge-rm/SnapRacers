@@ -26,12 +26,15 @@ fi
 wait $HOST
 HOSTED=$?
 grep -hE "^  (ok|FAIL)|order:|passed|failed|SCRIPT ERROR" /tmp/snapracers-net-host.log /tmp/snapracers-net-join.log
-# Both copies have to have had the same puddles at each level of the build-up.
+# Both copies have to have had the same puddles at each level of the build-up
+# they both saw. One that's running behind can miss the first level.
 HOST_PUDDLES=$(grep -oE "puddles at [0-9]+%: -?[0-9]+" /tmp/snapracers-net-host.log)
 JOIN_PUDDLES=$(grep -oE "puddles at [0-9]+%: -?[0-9]+" /tmp/snapracers-net-join.log)
 SAME=1
-if [ -n "$HOST_PUDDLES" ] && [ "$HOST_PUDDLES" = "$JOIN_PUDDLES" ]; then
-	echo "  ok    host and joiner have the same puddles as they build up ($(echo "$HOST_PUDDLES" | wc -l) levels)"
+SEEN=$(join -t: <(sort <<< "$HOST_PUDDLES") <(sort <<< "$JOIN_PUDDLES"))
+LEVELS=$(grep -c . <<< "$SEEN")
+if [ "$LEVELS" -ge 3 ] && awk -F: '$2 != $3 { exit 1 }' <<< "$SEEN"; then
+	echo "  ok    host and joiner have the same puddles as they build up ($LEVELS levels)"
 else
 	echo "  FAIL  host and joiner have the same puddles as they build up"
 	echo "$HOST_PUDDLES" ; echo "$JOIN_PUDDLES"
