@@ -135,6 +135,8 @@ var started := false
 
 ## The power-up boxes along the track, or null in a time trial.
 var boxes: PowerupField
+## Your best lap's ghost in a time trial that counts for records, or null.
+var ghost_run: GhostRun
 ## Decides when what karts drop goes (see DropKeeper).
 var dropped: DropKeeper
 ## Player 1's.
@@ -332,6 +334,9 @@ func _finish_setting_up(people: int) -> void:
 		_add_split_views()
 	hud = player.hud
 	camera = player.camera
+	if mode == Game.MODE_TIME_TRIAL and net == null and conditions.records_allowed():
+		ghost_run = GhostRun.new(self, Game.time_trial_ghost())
+		add_child(ghost_run)
 	# A debug switch for testing on a device. If there's a file called
 	# autopilot in the app's data folder, the AI drives your kart.
 	if (OS.is_debug_build() and FileAccess.file_exists("user://autopilot")) or FileAccess.file_exists("user://perflog"):
@@ -984,6 +989,8 @@ func _player_finished(racer: Racer) -> void:
 	if mode == Game.MODE_TIME_TRIAL:
 		var best_lap: float = racer.progress.lap_times.min() if not racer.progress.lap_times.is_empty() else 0.0
 		new_records = Records.add_time(track_id, racer.progress.finish_time, best_lap, conditions, Records.layout_key(track.reversed, track.mirrored))
+		if new_records[1] and ghost_run != null:
+			ghost_run.save()
 	if racer.hud != null:
 		racer.hud.show_results()
 	if racer.camera != null:

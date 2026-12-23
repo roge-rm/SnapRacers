@@ -543,9 +543,10 @@ func _make_conditions_row() -> HBoxContainer:
 	return row
 
 
-## Opens the weather, time, items and, for two on one phone, difficulty.
+## Opens the weather, time, items and, for two on one phone, difficulty, or
+## for a time trial the ghost.
 func open_options() -> RaceOptionsWindow:
-	var window := RaceOptionsWindow.open(self, with_difficulty())
+	var window := RaceOptionsWindow.open(self, with_difficulty(), false, mode == Game.MODE_TIME_TRIAL)
 	window.finished.connect(func() -> void:
 		if is_instance_valid(_options) and _options.is_visible_in_tree():
 			_options.grab_focus())

@@ -2,7 +2,7 @@ class_name RaceOptionsWindow
 extends PopupPanel
 
 ## The weather, time of day, items and, for two on one phone, the AI's
-## difficulty for races, each a row that cycles its choice, then Done.
+## difficulty for races, or the ghost for time trials, each a row that cycles its choice, then Done.
 ## Some items has Change beside it to pick the power-ups (see ItemsWindow).
 ## Every choice is saved as it's made. Online it shows the lobby's settings
 ## instead, which only the host can change.
@@ -20,17 +20,20 @@ static var _lobby_picked: Array[String] = []
 var with_difficulty := false
 ## Whether it's the online lobby's settings (see NetSession).
 var online := false
+var with_ghost := false
 var _weather: Button
 var _time: Button
 var _items: Button
 var _change: Button
 var _difficulty: Button
+var _ghost: Button
 var _done: Button
 var _column: VBoxContainer
 
 
-func _init(difficulty := false, for_lobby := false) -> void:
+func _init(difficulty := false, for_lobby := false, ghost := false) -> void:
 	with_difficulty = difficulty
+	with_ghost = ghost
 	online = for_lobby
 
 
@@ -59,6 +62,8 @@ func _ready() -> void:
 		_difficulty = _row(column, "Difficulty", func() -> void:
 			var at := Difficulty.LEVELS.find(Game.difficulty())
 			Game.set_difficulty(Difficulty.LEVELS[(at + 1) % Difficulty.LEVELS.size()]))
+	if with_ghost:
+		_ghost = _row(column, "Ghost", func() -> void: Game.set_time_trial_ghost(not Game.time_trial_ghost()))
 	_done = MenuStyle.button("Done", hide)
 	column.add_child(_done)
 	popup_hide.connect(func() -> void:
@@ -121,6 +126,8 @@ func _hold_widths() -> void:
 	}
 	if _difficulty != null:
 		names[_difficulty] = Difficulty.LEVELS.map(Difficulty.name_of)
+	if _ghost != null:
+		names[_ghost] = ["On", "Off"]
 	var gap := float(UiKit.GAP_S)
 	var widest := 0.0
 	for button: Button in names:
@@ -193,12 +200,14 @@ func _show() -> void:
 	_change.visible = _items_pick() == Powerups.SOME_ITEMS
 	if _difficulty != null:
 		_difficulty.text = Difficulty.name_of(Game.difficulty())
+	if _ghost != null:
+		_ghost.text = "On" if Game.time_trial_ghost() else "Off"
 
 
 ## Opens it over `parent`, with the focus on Weather. With `for_lobby` it's
 ## the online lobby's settings.
-static func open(parent: Node, difficulty := false, for_lobby := false) -> RaceOptionsWindow:
-	var window := RaceOptionsWindow.new(difficulty, for_lobby)
+static func open(parent: Node, difficulty := false, for_lobby := false, ghost := false) -> RaceOptionsWindow:
+	var window := RaceOptionsWindow.new(difficulty, for_lobby, ghost)
 	parent.add_child(window)
 	window.popup_centered(Vector2i(1, 1))
 	window.reset_size()

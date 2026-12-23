@@ -1103,6 +1103,15 @@ func set_mirrored(on: bool) -> void:
 	set_setting("race", "mirrored", on)
 
 
+## Whether time trials show your best lap's ghost.
+func time_trial_ghost() -> bool:
+	return bool(settings.get_value("race", "ghost", true))
+
+
+func set_time_trial_ghost(on: bool) -> void:
+	set_setting("race", "ghost", on)
+
+
 ## How much the game draws, "low", "medium", "high" or "ultra" (see Graphics).
 func graphics() -> String:
 	var level: String = settings.get_value("display", "graphics", Graphics.DEFAULT)
