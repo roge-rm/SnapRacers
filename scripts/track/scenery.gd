@@ -127,6 +127,8 @@ const PAINT_LAMP_GAP := 16.0
 const PAINT_LAMP_HEIGHT := 3.0
 ## How far apart the bales along a hay bale ramp stand, in metres.
 const BALE_EVERY := 2.8
+## Road this far above the ground passes over what's under a jump, in metres.
+const JUMP_CLEAR := 3.0
 ## The colour of the glow round each type that burns.
 const GLOW_LIGHT := {"lava": Color("#ff7a2e"), "slime": Color("#9cf060")}
 const PAINT_STEP := 2.0
@@ -3083,6 +3085,9 @@ func _under_jumps() -> void:
 		var basis := Basis.looking_at(flat_forward, Vector3.UP)
 		var size := Vector3(track.width + 6.0, 0.08, 1.2)
 		var at := _grounded(p) + Vector3.UP * 0.04
+		_placed.append([at, 3.0])
+		if _covers_road(at, basis.x, size.x * 0.5 + 0.5, k):
+			continue
 		if hay:
 			_kit.turned_box(at, size + Vector3(1.0, 0.0, 0.0), basis, Props.HAY.darkened(0.25), SceneryKit.SMOOTH)
 			_kit.turned_box(at + Vector3.UP * 0.02, size, basis, Props.HAY, SceneryKit.BRICK)
@@ -3092,11 +3097,32 @@ func _under_jumps() -> void:
 		else:
 			_kit.turned_box(at, size + Vector3(1.0, 0.0, 0.0), basis, Props.BLACK if lava else Props.TAN, SceneryKit.SMOOTH)
 			_kit.turned_box(at + Vector3.UP * 0.02, size, basis, Props.LAVA if lava else Props.WATER, SceneryKit.GLOW if lava else SceneryKit.WATER)
-		_placed.append([at, 3.0])
 	if terrain != null:
 		_lava_pits()
 	if hay:
 		_hay_jump()
+
+
+## Whether something on the ground at `at`, reaching `half` metres each way
+## along `across`, is on another stretch of road than the one at sample `own`.
+## Road high enough to pass over it doesn't count.
+func _covers_road(at: Vector3, across: Vector3, half: float, own: int) -> bool:
+	var reach := half + TrackPath.KERB + 2.0
+	for k in track.points.size():
+		var p := track.points[k]
+		if not track.solids[k] or p.y > at.y + JUMP_CLEAR:
+			continue
+		if Vector2(p.x - at.x, p.z - at.z).length() > reach + track.outer_half(k):
+			continue
+		var along := absf(track.distances[k] - track.distances[own])
+		if minf(along, track.length - along) < TrackPiece.LANDING_END:
+			continue
+		var steps := ceili(half)
+		for n in range(-steps, steps + 1):
+			var spot := at + across * (half * n / steps)
+			if track.lane_gap(k, Vector2(spot.x, spot.z)) < TrackPath.KERB + 1.0:
+				return true
+	return false
 
 
 ## Lava on the floor of each pit under a jump split's gap (see
@@ -3155,6 +3181,8 @@ func _hay_jump() -> void:
 			for side in [-1.0, 1.0]:
 				var spot: Vector3 = track.points[j] + right * side * out
 				var low: float = ground.call(spot.x, spot.z)
+				if _covers_road(Vector3(spot.x, low, spot.z), right, 1.0, j):
+					continue
 				var top: float = maxf(track.points[j].y, low)
 				_kit.turned_cylinder(Vector3(spot.x, low + 0.6, spot.z), 0.6, 1.4, lie, Props.HAY, SceneryKit.BRICK)
 				if top > low + 0.8:

@@ -53,9 +53,50 @@ func _initialize() -> void:
 			Scenery.field_lines(ground, track)
 			check(int(ground.get_shader_parameter("field")) == Scenery.FIELDS[Scenery.THEMES[id].stadium], "%s in %s: its field is drawn on the ground" % [course, id])
 			scenery.free()
+	_jump_over_road()
 	var plain := TrackBuilder.ground_material(Scenery.theme_named("orchard"))
 	Scenery.field_lines(plain, TrackPath.from_dict(JSON.parse_string(FileAccess.get_file_as_string(Tracks.path_of("peach_pit")))))
 	var none = plain.get_shader_parameter("field")
 	check(none == null or float(none) == 0.0, "other themes draw no field")
 	print("%d failed" % failures if failures > 0 else "all passed")
 	quit(1 if failures > 0 else 0)
+
+
+## A raised jump with the course's own road passing under it: its bales and
+## the patch under it stay off that road, and are still there beside it.
+func _jump_over_road() -> void:
+	var pieces := [{"type": "ramp", "length": 4, "rise": 4}, {"type": "jump"}, {"type": "curve", "turn": "right", "size": 1},
+		{"type": "ramp", "length": 2, "rise": -4}, {"type": "curve", "turn": "right", "size": 1}, {"type": "straight", "length": 2},
+		{"type": "curve", "turn": "right", "size": 1}, {"type": "straight", "length": 5}]
+	for id in ["stadium_arena", "orchard", "stadium_ice"]:
+		var track := TrackPath.from_dict({"grid": TrackPiece.TILE, "theme": id, "pieces": pieces})
+		var scenery := Scenery.new(track, id)
+		scenery._hash_track()
+		scenery._under_jumps()
+		var under := 0
+		for k in track.points.size():
+			if track.solids[k] and k > track.points.size() * 0.7 and track.points[k].y < 1.0:
+				under += 1
+		var on_road := 0
+		var things: Array = scenery._kit.boxes + scenery._kit.cylinders
+		for thing in things:
+			var at: Transform3D = thing[0]
+			for across in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+				var spot := at * Vector3(across, 0.0, 0.0)
+				var hit := false
+				for k in track.points.size():
+					if track.solids[k] and k > track.points.size() * 0.7 and track.lane_gap(k, Vector2(spot.x, spot.z)) < 0.5:
+						hit = true
+						break
+				if hit:
+					on_road += 1
+					break
+		print("%s: %d things, %d samples of road under" % [id, things.size(), under])
+		check(under > 0 and on_road == 0, "%s: nothing under a jump is on the road below it (%d)" % [id, on_road])
+		var plain := TrackPath.from_dict({"grid": TrackPiece.TILE, "theme": id, "pieces": pieces.slice(0, 4)})
+		var alone := Scenery.new(plain, id)
+		alone._hash_track()
+		alone._under_jumps()
+		check(alone._kit.boxes.size() + alone._kit.cylinders.size() > things.size(), "%s: and a jump with no road below has them all" % id)
+		scenery.free()
+		alone.free()
