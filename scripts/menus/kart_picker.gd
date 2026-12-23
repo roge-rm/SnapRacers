@@ -15,10 +15,9 @@ extends Control
 ## a big tag in their own colour saying whose turn it is. Their names are on
 ## the Multiplayer menu.
 
-## How tall the stock karts' cards are, and yours, which are lower so a whole
-## row of stock ones shows under them. They're as wide as the driver cards.
-const STOCK_HIGH := 204.0
-const YOURS_HIGH := 162.0
+## How tall a kart's card is with its name on one line, so a row of yours and a
+## row of stock ones fit together. They're as wide as the driver cards.
+const HIGH := 186.0
 ## How much of a kart's picture to show, from its middle, so the kart fills
 ## more of the card.
 const ZOOM := 0.8
@@ -396,8 +395,8 @@ func _stats_panel() -> PanelContainer:
 func _fit() -> void:
 	var room := MenuStyle.page_room(_column)
 	_column.custom_minimum_size.x = DriverGrid.width(room)
-	DriverGrid.fit_section(yours, room, YOURS_HIGH)
-	DriverGrid.fit_section(stock, room, STOCK_HIGH)
+	DriverGrid.fit_section(yours, room, HIGH)
+	DriverGrid.fit_section(stock, room, HIGH)
 	_fit_stats(room)
 
 

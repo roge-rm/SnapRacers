@@ -20,11 +20,12 @@ const GAP := 12
 const INSET := 12.0
 ## Room beside the cards for the scroll bar.
 const BAR := 16.0
-## How tall a card is, for the picture, the name on up to two lines and the
-## weight under it. Your own are lower, so a whole row of stock ones shows
-## under them.
-const STOCK_HIGH := 260.0
-const YOURS_HIGH := 210.0
+## Room above the picture and under the words.
+const EDGE := 8.0
+## How tall a card is with its name on one line. A longer name makes its card
+## taller, so every picture is the same size. A row of your own and a row of
+## stock ones fit on the page together.
+const HIGH := 246.0
 
 ## The pick key each card is for, as key -> card.
 var cards := {}
@@ -73,22 +74,33 @@ static func width(room: float) -> float:
 	return card_width(room) * count + GAP * (count - 1)
 
 
-## Sizes a section's cards for this much room.
+## Sizes a section's cards for this much room, `high` with a name on one line.
 static func fit_section(grid: GridContainer, room: float, high: float) -> void:
 	grid.columns = across(room)
 	for card: Control in grid.get_children():
-		card.custom_minimum_size = Vector2(card_width(room), high)
+		var words := 0.0
 		for label: Label in card.get_node("Box").find_children("*", "Label", false, false):
 			if label.autowrap_mode != TextServer.AUTOWRAP_OFF:
-				_fit_words(label, card_width(room) - INSET * 2.0)
+				words += _fit_words(label, card_width(room) - INSET * 2.0)
+			else:
+				words += label.get_combined_minimum_size().y
+		var picture: Control = card.get_node("Box/Picture")
+		picture.custom_minimum_size.y = high - EDGE * 2.0 - _line(card, "CardTitleLabel") - _line(card, "NoteLabel")
+		card.custom_minimum_size = Vector2(card_width(room), maxf(high, picture.custom_minimum_size.y + words + EDGE * 2.0))
+
+
+## How tall one line of this kind of label is.
+static func _line(on: Control, kind: String) -> float:
+	return on.get_theme_font("font", kind).get_height(on.get_theme_font_size("font_size", kind))
 
 
 ## Makes the letters of a long name, or of what's wrong with a kart, smaller
-## till it's on two lines, or three of the smallest.
-static func _fit_words(label: Label, wide: float) -> void:
+## till it's on two lines, or three of the smallest. Returns how tall they are.
+static func _fit_words(label: Label, wide: float) -> float:
 	label.remove_theme_font_size_override("font_size")
 	var font := label.get_theme_font("font")
 	var biggest := label.get_theme_font_size("font_size")
+	var tall := 0.0
 	for points in [biggest, UiKit.NOTE, UiKit.SMALL]:
 		label.add_theme_font_size_override("font_size", points)
 		label.max_lines_visible = 3 if points == UiKit.SMALL else 2
@@ -96,16 +108,19 @@ static func _fit_words(label: Label, wide: float) -> void:
 		words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 		words.width = wide
 		words.add_string(label.text, font, points)
+		var lines := mini(words.get_line_count(), label.max_lines_visible)
+		tall = lines * font.get_height(points) + (lines - 1) * label.get_theme_constant("line_spacing")
 		if words.get_line_count() <= label.max_lines_visible:
-			return
+			break
+	return tall
 
 
 ## Fits the cards to this much room, each `lower` shorter where there's less
 ## height. The page or popup calls it, and again when its room changes.
 func fit(room: float, lower := 0.0) -> void:
 	custom_minimum_size.x = width(room)
-	fit_section(_yours, room, YOURS_HIGH - lower)
-	fit_section(_stock, room, STOCK_HIGH - lower)
+	fit_section(_yours, room, HIGH - lower)
+	fit_section(_stock, room, HIGH - lower)
 
 
 func _ready() -> void:
@@ -191,8 +206,8 @@ func _card(title: String) -> ScrollButton:
 	return base_card(title)
 
 
-## A card with a picture and a name under it, for a driver or a kart. The
-## picture gives up height to a name on two lines.
+## A card with a picture and a name under it, for a driver or a kart.
+## fit_section() sets the picture's height.
 static func base_card(title: String) -> ScrollButton:
 	var card := ScrollButton.new()
 	card.theme_type_variation = "CardButton"
@@ -204,12 +219,11 @@ static func base_card(title: String) -> ScrollButton:
 	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	box.offset_left = INSET
 	box.offset_right = -INSET
-	box.offset_top = 8.0
-	box.offset_bottom = -8.0
+	box.offset_top = EDGE
+	box.offset_bottom = -EDGE
 	card.add_child(box)
 	var picture := TextureRect.new()
 	picture.name = "Picture"
-	picture.size_flags_vertical = SIZE_EXPAND_FILL
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = MOUSE_FILTER_IGNORE

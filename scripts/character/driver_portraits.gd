@@ -13,13 +13,16 @@ signal ready_for(key: String, picture: Texture2D)
 
 ## Three wide by four high, about the shape of a standing figure.
 const SIZE := Vector2i(240, 320)
-const FILL := 0.92
+const FILL := 0.97
+## How many metres tall each picture is, so every driver's at the same scale.
+## The tallest hats just fit.
+const TALL := 1.37
 ## In front of them (they face -Z), a little to their right and above.
 const FROM := Vector3(-0.5, 0.25, -1.0)
 const AT_ONCE := 4
 const SAVED := "user://pictures/drivers"
 ## Goes up when the pictures are taken differently, so the saved ones go.
-const LOOK := 1
+const LOOK := 2
 ## How many are saved, about 30 KB each, and kept in memory, 300 KB each.
 const KEEP_SAVED := 300
 const KEEP_HERE := 120
@@ -121,7 +124,7 @@ func _process(_delta: float) -> void:
 			studio.key = ""
 		if studio.key == "" and not _queue.is_empty():
 			var job: Array = _queue.pop_front()
-			studio.take(job[0], CharacterRig.new(job[1], false), FROM, FILL)
+			studio.take(job[0], CharacterRig.new(job[1], false), FROM, FILL, TALL)
 		busy = busy or studio.key != ""
 	if not busy:
 		set_process(false)

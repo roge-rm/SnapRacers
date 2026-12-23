@@ -9,7 +9,7 @@ extends Control
 ## 2's cards.
 
 ## How much shorter the cards are with a player's tag above them.
-const TAG_LOWER := 22.0
+const TAG_LOWER := 30.0
 
 var player := 0
 var _go: Callable

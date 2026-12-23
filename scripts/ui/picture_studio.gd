@@ -49,13 +49,14 @@ func _init(picture_size: Vector2i, shine := false) -> void:
 
 
 ## Puts this in front of the camera to have its picture taken, from `from`.
-func take(name_of: String, thing: Node3D, from := Vector3(1.0, 0.9, -1.3), fill := 0.88) -> void:
+## `least` is for things to be shown at one scale (see frame()).
+func take(name_of: String, thing: Node3D, from := Vector3(1.0, 0.9, -1.3), fill := 0.88, least := 0.0) -> void:
 	key = name_of
 	_frames = 0
 	for child in _stand.get_children():
 		child.queue_free()
 	_stand.add_child(thing)
-	frame(_camera, thing, from, fill, float(size.x) / float(size.y))
+	frame(_camera, thing, from, fill, float(size.x) / float(size.y), least)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -75,8 +76,10 @@ func taken() -> Image:
 
 
 ## Points the camera at a thing from `from`, close enough that it fills the
-## picture.
-static func frame(camera: Camera3D, thing: Node3D, from: Vector3, fill: float, aspect: float) -> void:
+## picture. With `least` the picture's at least that many metres tall, with
+## the thing's bottom at the bottom of it, so things of different heights are
+## at the same scale.
+static func frame(camera: Camera3D, thing: Node3D, from: Vector3, fill: float, aspect: float, least := 0.0) -> void:
 	var corners: Array[Vector3] = []
 	for node in thing.find_children("*", "VisualInstance3D", true, false):
 		var shown := node as VisualInstance3D
@@ -102,4 +105,6 @@ static func frame(camera: Camera3D, thing: Node3D, from: Vector3, fill: float, a
 	var centre := (low + high) * 0.5
 	camera.position += camera.basis.x * centre.x + camera.basis.y * centre.y
 	var span := high - low
-	camera.size = maxf(maxf(span.y, span.x / aspect) / fill, 0.02)
+	camera.size = maxf(maxf(span.y, span.x / aspect) / fill, maxf(least, 0.02))
+	if least > 0.0:
+		camera.position += camera.basis.y * (camera.size * fill - span.y) * 0.5
