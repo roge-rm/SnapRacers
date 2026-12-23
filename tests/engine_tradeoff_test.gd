@@ -120,7 +120,7 @@ func _ready() -> void:
 	check(one.top_speed() > 25.0 and one.pull() > 0.7, "one micro still powers a driveable kart")
 	check(two.mass > one.mass and two.top_speed() > one.top_speed() and two.pull() > one.pull(), "a second micro still adds performance and weight")
 	var net := NetSession.new()
-	check(NetSession.VERSION == 36 and net._check({"version": 35}).contains("different version") and net._check({"version": 36, "players": []}) == "Nobody to race.", "online peers cannot mix mirrored paint behaviour")
+	check(NetSession.VERSION == 37 and net._check({"version": 36}).contains("different version") and net._check({"version": 37, "players": []}) == "Nobody to race.", "online peers cannot mix curb and launch behaviour")
 	net.free()
 	var floor := ground()
 	var one_launch: Dictionary = await launch(single)
