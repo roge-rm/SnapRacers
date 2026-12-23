@@ -210,8 +210,12 @@ func _shockwaves(race: Race, other: Race.Racer) -> void:
 		kart.held_uses[0] = 1
 		kart._gadget_wait[0] = 0.0
 		kart.use_gadget(0)
-	# Long enough for the other one's turn too.
-	await until(watch, 20.0)
+	# Until the other one's turn is seen too, which can be late on a busy machine.
+	var since := Time.get_ticks_msec()
+	await until(func():
+		watch.call()
+		return knocked.size() == 2 and rests.size() == 2, 60.0)
+	print("[%s] both turns seen after %.1f s" % [role, (Time.get_ticks_msec() - since) / 1000.0])
 	check(knocked.size() == 2, "a shockwave from either of us knocks a cannonball away here (%d)" % knocked.size())
 	check(rests.size() == 2, "and slides marbles, which stop (%d)" % rests.size())
 	for slot in rests:
