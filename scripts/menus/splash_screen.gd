@@ -146,6 +146,12 @@ func _warm_race(weather: String, time: String) -> Node:
 	var puddle := Puddles.water_sample(1.5)
 	puddle.position = Vector3(2.5, -0.3, -5.0)
 	kart.add_child(puddle)
+	# The ground with more than grass on it. The orchard's is plain.
+	var mud := MeshInstance3D.new()
+	mud.mesh = PlaneMesh.new()
+	mud.material_override = TrackBuilder.baseplate(Color.BROWN, "mud")
+	mud.position = Vector3(1.0, 0.0, -5.0)
+	kart.add_child(mud)
 	# A far-off filler's fading brick, beside it.
 	var filler := WorldDamage.far_sample()
 	filler.position = Vector3(-2.5, 0.0, -5.0)

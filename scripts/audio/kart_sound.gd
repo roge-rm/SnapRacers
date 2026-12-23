@@ -39,6 +39,12 @@ const DRIFT_LEVEL := -6.0
 const DRIFT_IN := 0.15
 const DRIFT_OUT := 0.3
 const WHOOSH_LEVEL := -13.0
+## A loop can't be heard past HEARD metres (see _loop()). A kart further than
+## that and FAR_SPARE from every camera only keeps its sound up to date every
+## FAR_EVERY seconds.
+const HEARD := 80.0
+const FAR_SPARE := 12.0
+const FAR_EVERY := 0.1
 const DRIFT_SURFACE := {
 	"dirt": "dirt", "gravel": "dirt", "ash": "dirt", "mud": "dirt", "grass": "dirt", "shallows": "water",
 	"snow": "snow", "ice": "snow",
@@ -82,6 +88,7 @@ var _boosts_seen := 0
 var _top_speed := 20.0
 var _knock := 0.0
 var _knock_wait := 0.0
+var _waited := 0.0
 
 
 func _init(owner_kart: Kart) -> void:
@@ -148,6 +155,11 @@ func knocked(amount: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_waited += delta
+	if _waited < FAR_EVERY and _knock <= 0.0 and not wind and _far_off():
+		return
+	delta = _waited
+	_waited = 0.0
 	var controls := kart.controls
 	var throttle := controls.throttle if controls != null else 0.0
 	var hushed := Sounds.hushed
@@ -183,6 +195,17 @@ func _process(delta: float) -> void:
 		var loud := clampf(_knock / CRASH, 0.3, 1.0)
 		Sounds.play_at("fx/crash" if _knock > CRASH else "fx/bump", self, linear_to_db(loud), randf_range(0.9, 1.1))
 	_knock = 0.0
+
+
+## Whether it's too far from every race camera to be heard.
+func _far_off() -> bool:
+	var cameras := get_tree().get_nodes_in_group("race_cameras")
+	var here := kart.global_position
+	var reach := HEARD + FAR_SPARE
+	for camera: Node3D in cameras:
+		if camera.global_position.distance_squared_to(here) < reach * reach:
+			return false
+	return not cameras.is_empty()
 
 
 ## How hard another device's kart seems to be on the throttle, from how
@@ -343,7 +366,7 @@ func _loop(stream: AudioStream, level: float, bus: String) -> AudioStreamPlayer3
 	player.bus = bus
 	player.volume_db = level
 	player.unit_size = 6.0
-	player.max_distance = 80.0
+	player.max_distance = HEARD
 	add_child(player)
 	return player
 

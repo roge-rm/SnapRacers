@@ -61,7 +61,7 @@ static func shadows() -> float:
 ## camera (see SkyAndSun.cheapen() and TrackBuilder). Splits and the whole
 ## course casting cost a phone about 20 fps.
 static func cheap_shadows() -> bool:
-	return OS.has_feature("mobile") and shadows() >= 1.0 and not value("reach")
+	return OS.has_feature("mobile") and shadows() > 0.0 and not value("reach")
 
 
 ## How far off, in metres, far-off scenery and the crowd have faded out. They

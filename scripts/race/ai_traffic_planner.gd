@@ -157,11 +157,13 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 	var forward := track.forward_at(ai.offset)
 	var here := (kart.global_position - track.point_at(ai.offset)).dot(right) - ai.line_at(ai.offset)
 	var speed := maxf(kart.linear_velocity.dot(forward), 0.0)
+	var front := _front(kart)
+	var width := kart.width()
 	var margin := EDGE + (1.0 - minf(kart.stats.control, 1.0)) * 0.6 + (1.0 - kart.weather_grip) * 0.5
 	# The road's edges from its line where it's aiming, or on a split its
 	# own branch's.
 	var mine := ai.line_at(ai._aim_or_here())
-	var lane := ai.lane_at(ai._aim_or_here(), kart.width() * 0.5 + margin)
+	var lane := ai.lane_at(ai._aim_or_here(), width * 0.5 + margin)
 	var low := minf(lane.x - mine, 0.0)
 	var high := maxf(lane.y - mine, 0.0)
 	_lane = Vector2(low, high)
@@ -183,7 +185,7 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 		for body: Dictionary in traffic:
 			if body.kart == contact:
 				var gap: float = body.ahead
-				found = contact_left > 0.0 and gap > -body.back - _front(kart) and gap < _contact_gap + 0.05 and _contact_safe(ai, body, traffic)
+				found = contact_left > 0.0 and gap > -body.back - front and gap < _contact_gap + 0.05 and _contact_safe(ai, body, traffic)
 				_contact_gap = gap
 				break
 		if not found:
@@ -214,21 +216,24 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 		_to_inside(ai, rival, speed)
 		# The kart ahead has shut the side it was going for against the edge
 		# before it got alongside: it goes for the other side.
-		var need: float = (kart.width() + rival.width) * 0.5 + ai.traffic_clearance + 0.25
+		var need: float = (width + rival.width) * 0.5 + ai.traffic_clearance + 0.25
 		var spot: float = rival.across + pass_side * need
 		var other: float = rival.across - pass_side * need
-		if rival.ahead > _front(kart) + rival.back and (spot < low - 0.3 or spot > high + 0.3) and other > low - 0.3 and other < high + 0.3:
+		if rival.ahead > front + rival.back and (spot < low - 0.3 or spot > high + 0.3) and other > low - 0.3 and other < high + 0.3:
 			pass_side = -pass_side
 			_stall = 0.0
 	var choices: Array[float] = [preferred, clampf(here, low, high)]
 	if is_finite(target):
 		choices.append(clampf(target, low, high))
+	var furthest := minf(reach, speed * horizon + 15.0)
 	for body: Dictionary in traffic:
-		if body.ahead < -body.back - _front(kart) or body.ahead > minf(reach, speed * horizon + 15.0):
+		var ahead: float = body.ahead
+		if ahead < -body.back - front or ahead > furthest:
 			continue
-		var need: float = (kart.width() + body.width) * 0.5 + ai.traffic_clearance + 0.25
-		choices.append(clampf(body.across - need, low, high))
-		choices.append(clampf(body.across + need, low, high))
+		var need: float = (width + body.width) * 0.5 + ai.traffic_clearance + 0.25
+		var middle: float = body.across
+		choices.append(clampf(middle - need, low, high))
+		choices.append(clampf(middle + need, low, high))
 		# Three lines around the nearest relevant kart are enough on each side.
 		if choices.size() >= 9:
 			break
@@ -242,7 +247,7 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 	# Right behind it to slipstream, or a little to the side it plans to
 	# pass on, to look past and be ready to go.
 	if not rival.is_empty():
-		var peek: float = (kart.width() + rival.width) * PEEK
+		var peek: float = (width + rival.width) * PEEK
 		choices.append(clampf(rival.across, low, high))
 		choices.append(clampf(rival.across - peek, low, high))
 		choices.append(clampf(rival.across + peek, low, high))
@@ -257,6 +262,7 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 		if fresh:
 			lines.append(across)
 	var holding := _holding_back(ai, rival, speed)
+	var drafting := holding and _slipstreaming(ai, rival, speed)
 	var sweep := _sweep(ai, speed, horizon, traffic)
 	var best := -INF
 	var chosen := here
@@ -274,7 +280,7 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 		if result.contact != null:
 			score -= 0.05
 		if not rival.is_empty():
-			score += _racecraft(ai, across, rival, speed, horizon, holding)
+			score += _racecraft(ai, across, rival, speed, horizon, holding, drafting)
 		# Over a trap it pops a tire or slides, worse than any wait.
 		if is_finite(band.x) and across > band.x + 0.05 and across < band.y - 0.05:
 			score -= TRAP_COST
@@ -306,7 +312,7 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 	back_up = speed < 1.0 and absf(target - here) > 0.25 and _boxed_in(ai, traffic, here)
 	# Once it's started a pass on one side, close enough to make it, it
 	# sticks to it. Going round a slow or spun kart isn't counted as a pass.
-	if not rival.is_empty() and pass_side == 0 and rival.ahead < _front(kart) + rival.back + COMMIT_GAP and _worth_going(ai, rival, chosen, speed):
+	if not rival.is_empty() and pass_side == 0 and rival.ahead < front + rival.back + COMMIT_GAP and _worth_going(ai, rival, chosen, speed):
 		pass_side = _side_of(ai, chosen, rival)
 		_best_gap = rival.ahead
 		_stall = 0.0
@@ -324,8 +330,8 @@ func plan(ai: AIDriver, preferred: float, delta: float, wall_line := NAN) -> flo
 	# driver still needs recovery, and one whose line goes round the kart
 	# isn't waiting for it.
 	queueing = speed_limit < 1.0 and traffic.any(func(body: Dictionary) -> bool:
-		var half: float = (kart.width() + body.width) * 0.5 + ai.traffic_clearance
-		return (ai._tries == 0 or body.kart != ai._recover_from) and body.ahead > 0.0 and body.ahead < _front(kart) + body.back + ai.traffic_clearance + 1.5 and absf(body.across - here) < half and absf(body.across - target) < half and body.speed >= -0.5 and body.speed < 0.6 and body.heading > 0.9)
+		var half: float = (width + body.width) * 0.5 + ai.traffic_clearance
+		return (ai._tries == 0 or body.kart != ai._recover_from) and body.ahead > 0.0 and body.ahead < front + body.back + ai.traffic_clearance + 1.5 and absf(body.across - here) < half and absf(body.across - target) < half and body.speed >= -0.5 and body.speed < 0.6 and body.heading > 0.9)
 	return target
 
 
@@ -401,9 +407,10 @@ static func line_slope(ai: AIDriver, at: float) -> float:
 
 static func braking(ai: AIDriver) -> float:
 	var kart := ai.kart
-	var traction := kart.stats.cornering() * KartStats.gravity() * kart.weather_grip
+	var level := kart.stats.cornering() * KartStats.gravity() * kart.weather_grip
+	var traction := level
 	for wheel in kart.wheels:
-		traction = minf(traction, kart.stats.cornering() * KartStats.gravity() * kart.weather_grip * lerpf(1.0, Kart.HYDRO_GRIP, wheel.planing) * lerpf(1.0, Kart.WATER_GRIP, wheel.water) * lerpf(1.0, Kart.DRIFT_GRIP, wheel.snow))
+		traction = minf(traction, level * lerpf(1.0, Kart.HYDRO_GRIP, wheel.planing) * lerpf(1.0, Kart.WATER_GRIP, wheel.water) * lerpf(1.0, Kart.DRIFT_GRIP, wheel.snow))
 	return maxf(minf(Kart.BRAKE_FORCE / maxf(kart.mass, 1.0), traction) * (0.65 + 0.2 * minf(kart.stats.control, 1.0)), 0.4)
 
 
@@ -560,7 +567,7 @@ func _sweep(ai: AIDriver, speed: float, horizon: float, traffic: Array[Dictionar
 	var reaction := ai.traffic_reaction + (1.0 - minf(kart.stats.control, 1.0)) * 0.3
 	var side_speed := kart.linear_velocity.dot(ai.track.right_at(ai.offset)) - speed * line_slope(ai, ai.offset)
 	var rate := clampf(speed * 0.14, 1.0, 3.2) * minf(kart.stats.control, 1.0) * sqrt(kart.weather_grip)
-	return {"steps": steps, "dt": dt, "clearance": clearance, "bodies": bodies, "reaction": reaction, "side_speed": side_speed, "rate": rate}
+	return {"front": own_front, "back": own_back, "steps": steps, "dt": dt, "clearance": clearance, "bodies": bodies, "reaction": reaction, "side_speed": side_speed, "rate": rate}
 
 
 ## With `anyway` it judges the line even when the move isn't safe. `sweep`
@@ -569,8 +576,8 @@ func _evaluate(ai: AIDriver, across: float, here: float, speed: float, horizon: 
 	if sweep.is_empty():
 		sweep = _sweep(ai, speed, horizon, traffic)
 	var kart := ai.kart
-	var own_front := _front(kart)
-	var own_back := kart.tail_length()
+	var own_front: float = sweep.front
+	var own_back: float = sweep.back
 	var limit := INF
 	var future := INF
 	var touching: Kart
@@ -595,13 +602,16 @@ func _evaluate(ai: AIDriver, across: float, here: float, speed: float, horizon: 
 		highest = maxf(highest, lateral)
 	for entry: Dictionary in sweep.bodies:
 		var body: Dictionary = entry.body
+		var body_ahead: float = body.ahead
+		var body_across: float = body.across
+		var body_speed: float = body.speed
 		var half: float = entry.half
 		var room_across := half + clearance
 		# Recovery may pull past the kart it collided with, provided the
 		# destination clears its footprint. Every other body is checked.
-		if ai._tries > 0 and ai._stuck > 0.0 and body.kart == ai._recover_from and absf(across - body.across) > room_across and absf(across - body.across) >= absf(here - body.across) and (across - body.across) * (here - body.across) >= 0.0:
+		if ai._tries > 0 and ai._stuck > 0.0 and body.kart == ai._recover_from and absf(across - body_across) > room_across and absf(across - body_across) >= absf(here - body_across) and (across - body_across) * (here - body_across) >= 0.0:
 			continue
-		var contact_ok: bool = absf(across - here) < 0.15 and absf(across - body.across) < half + 0.1 and (body.kart == contact or (_cooldown <= 0.0 and contact == null))
+		var contact_ok: bool = absf(across - here) < 0.15 and absf(across - body_across) < half + 0.1 and (body.kart == contact or (_cooldown <= 0.0 and contact == null))
 		if contact_ok:
 			# The same for every line, so it's worked out once a plan.
 			if not entry.has("contact_safe"):
@@ -637,12 +647,12 @@ func _evaluate(ai: AIDriver, across: float, here: float, speed: float, horizon: 
 				if start <= to and end >= from:
 					path_conflict = true
 			d0 = d1
-		var rear_conflict: bool = path_conflict and (body.ahead <= 0.0 or body.speed > speed + 1.0)
+		var rear_conflict: bool = path_conflict and (body_ahead <= 0.0 or body_speed > speed + 1.0)
 		if contact_ok:
 			touching = body.kart
 			continue
-		var toward: bool = absf(across - body.across) < absf(here - body.across) or (across - body.across) * (here - body.across) < 0.0
-		if path_conflict and absf(body.ahead) < own_front + body.back + clearance and absf(across - here) > 0.25:
+		var toward: bool = absf(across - body_across) < absf(here - body_across) or (across - body_across) * (here - body_across) < 0.0
+		if path_conflict and absf(body_ahead) < own_front + body.back + clearance and absf(across - here) > 0.25:
 			if not anyway and toward:
 				return {"safe": false}
 		if rear_conflict:
@@ -655,28 +665,28 @@ func _evaluate(ai: AIDriver, across: float, here: float, speed: float, horizon: 
 		# kart follows it, and one moving out from behind it only has to be
 		# slow enough to clear it before it gets there.
 		var stays := in_line >= horizon - STAYS_SLACK
-		if body.ahead > 0.0 and (path_conflict or stays):
-			var room: float = maxf(body.ahead - own_front - body.back - clearance - maxf(speed - body.speed, 0.0) * reaction - speed * (FOLLOW_TIME + (SHAKEN_TIME if ai.shaken > 0.0 else 0.0)), 0.0)
-			var following := sqrt(maxf(body.speed, 0.0) ** 2 + 2.0 * decel * room)
+		if body_ahead > 0.0 and (path_conflict or stays):
+			var room: float = maxf(body_ahead - own_front - body.back - clearance - maxf(speed - body_speed, 0.0) * reaction - speed * (FOLLOW_TIME + (SHAKEN_TIME if ai.shaken > 0.0 else 0.0)), 0.0)
+			var following := sqrt(maxf(body_speed, 0.0) ** 2 + 2.0 * decel * room)
 			if not stays:
-				following = maxf(following, maxf(body.speed, 0.0) + room / maxf(in_line, STAYS_SLACK))
+				following = maxf(following, maxf(body_speed, 0.0) + room / maxf(in_line, STAYS_SLACK))
 			# Pulling out from behind a stopped or very slow kart to a line
 			# clear of it, it has to roll forward to steer at all, so it
 			# creeps out while there's room to.
-			var pulling_out: bool = body.slow and not toward and absf(across - here) > 0.25 and absf(across - body.across) >= room_across
-			var nose_gap: float = body.ahead - own_front - body.back
-			if pulling_out and absf(here - body.across) < room_across and nose_gap < PULL_OUT_RADIUS * 3.0:
+			var pulling_out: bool = body.slow and not toward and absf(across - here) > 0.25 and absf(across - body_across) >= room_across
+			var nose_gap: float = body_ahead - own_front - body.back
+			if pulling_out and absf(here - body_across) < room_across and nose_gap < PULL_OUT_RADIUS * 3.0:
 				creeping = true
-			pulling_out = pulling_out and nose_gap > _pull_room(ai, room_across - absf(here - body.across), signf(across - body.across))
+			pulling_out = pulling_out and nose_gap > _pull_room(ai, room_across - absf(here - body_across), signf(across - body_across))
 			if pulling_out:
 				following = maxf(following, PULL_OUT_SPEED)
 			limit = minf(limit, following)
 			# At walking speed stop at a following gap instead of creeping into
 			# an immobile queue, then accidentally using brake to reverse.
-			if not pulling_out and body.speed >= -0.5 and body.heading > 0.0 and body.speed < 0.6 and room < 0.8:
+			if not pulling_out and body_speed >= -0.5 and body.heading > 0.0 and body_speed < 0.6 and room < 0.8:
 				limit = 0.0
-		if body.ahead >= -own_back - body.front and absf(across - entry.end_side) < room_across:
-			future = minf(future, maxf(body.speed, 0.0))
+		if body_ahead >= -own_back - body.front and absf(across - entry.end_side) < room_across:
+			future = minf(future, maxf(body_speed, 0.0))
 	# The wall's chosen end remains a preference, but traffic still checks
 	# the move. Waiting in front of the wall is allowed when that end is busy.
 	if is_finite(wall_line) and absf(across - wall_line) > 0.3:
@@ -799,11 +809,9 @@ static func _side_of(ai: AIDriver, across: float, rival: Dictionary) -> int:
 func _next_bend(ai: AIDriver, speed: float) -> Vector2:
 	var track := ai.track
 	var reach := minf(speed * BEND_TIME + BEND_SEE, 150.0)
-	var ahead := 0.0
-	while ahead <= reach:
-		if track.bend_at(ai.offset + ahead) > 0.02 and not TrackPiece.turns_over(track.piece_type_at(ai.offset + ahead)):
-			return Vector2(ahead, ai._turn_way(ai.offset + ahead + 6.0))
-		ahead += 5.0
+	var ahead := track.next_bend(ai.offset, 5.0, reach, 0.02)
+	if is_finite(ahead):
+		return Vector2(ahead, ai._turn_way(ai.offset + ahead + 6.0))
 	return Vector2(INF, 0.0)
 
 
@@ -907,7 +915,7 @@ func _slipstreaming(ai: AIDriver, rival: Dictionary, speed: float) -> bool:
 
 
 ## What racecraft adds to a line's score with a rival ahead.
-func _racecraft(ai: AIDriver, across: float, rival: Dictionary, speed: float, horizon: float, holding: bool) -> float:
+func _racecraft(ai: AIDriver, across: float, rival: Dictionary, speed: float, horizon: float, holding: bool, drafting: bool) -> float:
 	var way := _side_of(ai, across, rival)
 	var gain: float = maxf(speed + 5.0 - maxf(rival.speed, 0.0), 0.0) * horizon
 	# A slow or spun kart: any side with room, held once picked.
@@ -917,7 +925,7 @@ func _racecraft(ai: AIDriver, across: float, rival: Dictionary, speed: float, ho
 		return -4.0 if pass_side != 0 and way != pass_side else 0.5
 	if way == 0:
 		var add := 0.0
-		if holding and absf(across - rival.across) < 0.2 and _slipstreaming(ai, rival, speed):
+		if drafting and absf(across - rival.across) < 0.2:
 			add += ai.racecraft
 		# Waiting, it sits a little to the side it plans to pass on, to look
 		# past and be ready to go.

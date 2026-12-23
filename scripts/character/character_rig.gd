@@ -142,6 +142,9 @@ var _grip_local: Array[Vector3] = []
 static var _materials := {}
 ## Face materials by face, skin, facial hair and mood.
 static var _faces := {}
+## _face_key() for each mood, kept since it's asked for every frame. A new
+## design gets a new rig.
+var _face_keys := {}
 ## Faces in a mood being painted on another thread, by the same key, and the
 ## pictures of them once they're done.
 static var _painting := {}
@@ -1074,6 +1077,12 @@ func _face_material(mood := "") -> StandardMaterial3D:
 
 
 func _face_key(mood: String) -> String:
+	if not _face_keys.has(mood):
+		_face_keys[mood] = _make_face_key(mood)
+	return _face_keys[mood]
+
+
+func _make_face_key(mood: String) -> String:
 	return "%s %s %s %s %s" % [str(design.face()), design.skin().to_html(), design.style_of("facial_hair"), design.color_of("facial_hair").to_html(), mood]
 
 

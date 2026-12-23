@@ -1858,6 +1858,7 @@ static func grass_patches(material: ShaderMaterial, path: TrackPath) -> void:
 		_patch_area = Color(corner.x, corner.y, 1.0 / (cols * PATCH_CELL), 1.0 / (rows * PATCH_CELL))
 	if _patch_map == null:
 		return
+	TrackBuilder.make_fancy(material)
 	material.set_shader_parameter("patches", 1.0)
 	material.set_shader_parameter("patch_colour", Color(theme.grass))
 	material.set_shader_parameter("patch_map", _patch_map)
@@ -2897,6 +2898,7 @@ static func field_lines(material: ShaderMaterial, path: TrackPath) -> void:
 		return
 	var area := field_area(path)
 	var centre := area.get_center()
+	TrackBuilder.make_fancy(material)
 	material.set_shader_parameter("field", float(FIELDS.get(kind, 0)))
 	material.set_shader_parameter("field_area", Color(centre.x, centre.y, area.size.x * 0.5, area.size.y * 0.5))
 

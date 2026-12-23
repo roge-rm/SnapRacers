@@ -381,6 +381,7 @@ static func grown_landmarks(marks: Array, grow: float) -> Array:
 
 ## Clicks the pieces together and samples the line down the middle.
 func build() -> void:
+	_found_at = NAN
 	_turns_over = -1
 	_split_ks.clear()
 	_corkscrew = -1
@@ -482,6 +483,7 @@ func build() -> void:
 ## does it dozens of times a step for every driver: the sample at or before
 ## each whole metre, and how much the road bends at each sample.
 func _make_lookups() -> void:
+	_found_at = NAN
 	_metre_index.resize(int(length) + 2)
 	var i := 0
 	for m in _metre_index.size():
@@ -536,6 +538,22 @@ func _index_before(offset: float) -> int:
 	return i
 
 
+## Where point_at() and the others last looked: the samples either side and
+## how far it is between them. The AI and the race ask for several of them at
+## the same place in a row.
+var _found_at := NAN
+var _found_i := 0
+var _found_j := 0
+var _found_blend := 0.0
+
+
+func _find(offset: float) -> void:
+	_found_i = _index_before(offset)
+	_found_j = (_found_i + 1) % points.size()
+	_found_blend = _blend(offset, _found_i, _found_j)
+	_found_at = offset
+
+
 ## How far `offset` is from sample i to sample j, from 0 to 1.
 func _blend(offset: float, i: int, j: int) -> float:
 	var span := (distances[j] if j != 0 else length) - distances[i]
@@ -567,31 +585,33 @@ func has_corkscrew() -> bool:
 func piece_type_at(offset: float) -> String:
 	if piece_of.is_empty():
 		return ""
-	return pieces[piece_of[_index_before(offset)]].type
+	if offset != _found_at:
+		_find(offset)
+	return pieces[piece_of[_found_i]].type
 
 
 func point_at(offset: float) -> Vector3:
-	var i := _index_before(offset)
-	var j := (i + 1) % points.size()
-	return points[i].lerp(points[j], _blend(offset, i, j))
+	if offset != _found_at:
+		_find(offset)
+	return points[_found_i].lerp(points[_found_j], _found_blend)
 
 
 func forward_at(offset: float) -> Vector3:
-	var i := _index_before(offset)
-	var j := (i + 1) % points.size()
-	return forwards[i].lerp(forwards[j], _blend(offset, i, j)).normalized()
+	if offset != _found_at:
+		_find(offset)
+	return forwards[_found_i].lerp(forwards[_found_j], _found_blend).normalized()
 
 
 func up_at(offset: float) -> Vector3:
-	var i := _index_before(offset)
-	var j := (i + 1) % points.size()
-	return ups[i].lerp(ups[j], _blend(offset, i, j)).normalized()
+	if offset != _found_at:
+		_find(offset)
+	return ups[_found_i].lerp(ups[_found_j], _found_blend).normalized()
 
 
 func right_at(offset: float) -> Vector3:
-	var i := _index_before(offset)
-	var j := (i + 1) % points.size()
-	return rights[i].lerp(rights[j], _blend(offset, i, j)).normalized()
+	if offset != _found_at:
+		_find(offset)
+	return rights[_found_i].lerp(rights[_found_j], _found_blend).normalized()
 
 
 func solid_at(offset: float) -> bool:
@@ -705,9 +725,9 @@ func curvature_at(offset: float, span := 6.0) -> float:
 ## kart can get around.
 func bend_at(offset: float, span := BEND_SPAN) -> float:
 	if span == BEND_SPAN and not _bends.is_empty():
-		var i := _index_before(offset)
-		var j := (i + 1) % points.size()
-		return lerpf(_bends[i], _bends[j], _blend(offset, i, j))
+		if offset != _found_at:
+			_find(offset)
+		return lerpf(_bends[_found_i], _bends[_found_j], _found_blend)
 	return _bend_between(offset, span)
 
 
@@ -736,6 +756,26 @@ func corner_bends(offset: float, step: float, reach: float, out: PackedFloat64Ar
 		n += 1
 		ahead += step
 	return n
+
+
+## How far ahead the first of the spots every `step` metres from `offset` out
+## to `offset + reach` is that bends more than `least` and isn't on a loop or
+## a corkscrew, or INF.
+func next_bend(offset: float, step: float, reach: float, least: float) -> float:
+	var count := points.size()
+	var ahead := 0.0
+	while ahead <= reach:
+		var d := fposmod(offset + ahead, length)
+		var i := _metre_index[int(d)] if int(d) < _metre_index.size() else 0
+		while i + 1 < count and distances[i + 1] <= d:
+			i += 1
+		if _over[i] == 0:
+			var j := (i + 1) % count
+			var gap := (distances[j] if j != 0 else length) - distances[i]
+			if lerpf(_bends[i], _bends[j], clampf((d - distances[i]) / maxf(gap, 0.0001), 0.0, 1.0)) > least:
+				return ahead
+		ahead += step
+	return INF
 
 
 ## The racing line, worked out the first time it's asked for (see
@@ -776,6 +816,9 @@ func line_bend_at(offset: float, branches := PackedInt32Array()) -> float:
 func line_corner_bends(offset: float, step: float, reach: float, out: PackedFloat64Array, branches := PackedInt32Array()) -> int:
 	var line := racing_line()
 	var count := points.size()
+	# With no splits there's one line all the way round.
+	var one := line.zones.is_empty()
+	var bends := line.side_bends[0]
 	var n := 0
 	var ahead := step
 	while ahead <= reach:
@@ -790,7 +833,11 @@ func line_corner_bends(offset: float, step: float, reach: float, out: PackedFloa
 		else:
 			var j := (i + 1) % count
 			var gap := (distances[j] if j != 0 else length) - distances[i]
-			out[n] = lerpf(line.side_bends[line.side_of(i, branches)][i], line.side_bends[line.side_of(j, branches)][j], clampf((d - distances[i]) / maxf(gap, 0.0001), 0.0, 1.0))
+			var blend := clampf((d - distances[i]) / maxf(gap, 0.0001), 0.0, 1.0)
+			if one:
+				out[n] = lerpf(bends[i], bends[j], blend)
+			else:
+				out[n] = lerpf(line.side_bends[line.side_of(i, branches)][i], line.side_bends[line.side_of(j, branches)][j], blend)
 		n += 1
 		ahead += step
 	return n

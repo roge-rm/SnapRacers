@@ -48,10 +48,29 @@ var mode := "outline":
 		mode = value if MODES.has(value) and not (value == "close" and shared()) else "outline"
 		custom_minimum_size = Vector2.ONE * (HIDDEN_SIZE if mode == "hidden" else across)
 		queue_redraw()
+		_back.queue_redraw()
+		_course.queue_redraw()
 
 ## The course's middle line seen from above, as (x, z), and the box around it.
 var _line := PackedVector2Array()
 var _outline := {}
+## The course itself, under the dots. It's only drawn again when the map
+## changes, and the close up slides and turns it.
+var _course := Node2D.new()
+## The dark square, in a frame of its own so it doesn't turn with the course.
+var _back := Control.new()
+var _drawn_across := 0.0
+
+
+func _init() -> void:
+	_course.show_behind_parent = true
+	_course.draw.connect(_draw_course)
+	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_back.mouse_filter = MOUSE_FILTER_IGNORE
+	_back.show_behind_parent = true
+	_back.draw.connect(_draw_back)
+	add_child(_back)
+	add_child(_course)
 
 
 func _ready() -> void:
@@ -62,11 +81,17 @@ func _ready() -> void:
 		return
 	_outline = CourseOutline.of_track(track)
 	_line = _outline.line
+	_back.queue_redraw()
+	_course.queue_redraw()
 
 
 func _process(_delta: float) -> void:
-	if mode != "hidden":
-		queue_redraw()
+	if mode == "hidden":
+		return
+	_course.transform = _placing()
+	if across != _drawn_across:
+		_course.queue_redraw()
+	queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -92,8 +117,6 @@ func next_mode() -> String:
 
 func _draw() -> void:
 	if mode == "hidden":
-		draw_rect(Rect2(Vector2.ZERO, size), BACKING)
-		draw_rect(Rect2(Vector2.ZERO, size), UiKit.EDGE, false, 1.0)
 		var ring := PackedVector2Array()
 		for k in 9:
 			ring.append(size * 0.5 + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0) * 0.6) * size.x * 0.3)
@@ -101,20 +124,9 @@ func _draw() -> void:
 		return
 	if track == null or _line.size() < 2:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), SHARED_BACKING if shared() else BACKING)
-	if not shared():
-		draw_rect(Rect2(Vector2.ZERO, size), UiKit.EDGE, false, 1.0)
 	var to_map := _whole() if mode != "close" else _close_up()
-	var shown := to_map * _line
 	# A bigger map has thicker lines and dots to go with it.
 	var thick := maxf(1.0, across / SIZE)
-	draw_polyline(shown, EDGE, 7.0 * thick, true)
-	draw_polyline(shown, LINE, 3.5 * thick, true)
-	CourseOutline.draw_splits(self, _outline, to_map, 3.5 * thick, 7.0 * thick, LINE, EDGE)
-	# The start line, across the road.
-	var start := to_map * _line[0]
-	var tick := (to_map * (_line[0] + Vector2(track.start.basis.x.x, track.start.basis.x.z) * 12.0)) - start
-	draw_line(start - tick * thick, start + tick * thick, START, 3.0 * thick, true)
 	var marked: Array = players.map(func(p): return p[0])
 	# Draw opponents first so the brighter human markers stay on top.
 	for kart in karts:
@@ -133,6 +145,42 @@ func _draw() -> void:
 		var at := to_map * Vector2(you.global_position.x, you.global_position.z)
 		draw_circle(at, 8.0, DOT_EDGE)
 		draw_circle(at, 6.0, YOU)
+
+
+## The dark square and its edge.
+func _draw_back() -> void:
+	if mode != "hidden" and (track == null or _line.size() < 2):
+		return
+	_back.draw_rect(Rect2(Vector2.ZERO, _back.size), SHARED_BACKING if shared() and mode != "hidden" else BACKING)
+	if not shared() or mode == "hidden":
+		_back.draw_rect(Rect2(Vector2.ZERO, _back.size), UiKit.EDGE, false, 1.0)
+
+
+## The road and the start line, before _placing() moves them.
+func _draw_course() -> void:
+	_drawn_across = across
+	if mode == "hidden" or track == null or _line.size() < 2:
+		return
+	_course.transform = _placing()
+	var to_map := _course.transform.affine_inverse() * (_whole() if mode != "close" else _close_up())
+	var shown := to_map * _line
+	var thick := maxf(1.0, across / SIZE)
+	_course.draw_polyline(shown, EDGE, 7.0 * thick, true)
+	_course.draw_polyline(shown, LINE, 3.5 * thick, true)
+	CourseOutline.draw_splits(_course, _outline, to_map, 3.5 * thick, 7.0 * thick, LINE, EDGE)
+	# The start line, across the road.
+	var start := to_map * _line[0]
+	var tick := (to_map * (_line[0] + Vector2(track.start.basis.x.x, track.start.basis.x.z) * 12.0)) - start
+	_course.draw_line(start - tick * thick, start + tick * thick, START, 3.0 * thick, true)
+
+
+## How the drawn course is moved and turned to sit on the map. Its size is
+## already drawn in, so the lines keep their width.
+func _placing() -> Transform2D:
+	if mode != "close" or you == null:
+		return Transform2D.IDENTITY
+	var close := _close_up()
+	return Transform2D(close.get_rotation(), close.origin)
 
 
 ## The whole course fitted into the map at its saved orientation.

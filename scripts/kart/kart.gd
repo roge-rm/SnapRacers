@@ -1168,10 +1168,12 @@ func _keep_wheels_apart(state: PhysicsDirectBodyState3D) -> Vector3:
 		var apart: Vector3 = other.global_position - me.origin
 		if apart.length_squared() > WHEELS_NEAR * WHEELS_NEAR:
 			continue
+		var place: Transform3D = other.global_transform
+		var their_wheels: Array[Wheel] = other.wheels
 		for mine in wheels:
 			var at: Vector3 = me * mine.rest
-			for theirs in other.wheels:
-				var gap: Vector3 = other.global_transform * theirs.rest - at
+			for theirs in their_wheels:
+				var gap: Vector3 = place * theirs.rest - at
 				var along := absf(gap.dot(forward))
 				var across := gap.dot(right)
 				var reach: float = (mine.width + theirs.width) * 0.5 + WHEEL_ROOM
@@ -1605,6 +1607,18 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var on_marbles := false
 	var marble_wheels := 0
 	_marble_tires = maxf(_marble_tires - dt, 0.0)
+	# What the ground says about itself, looked up again only when a wheel's on
+	# something else than the one before.
+	var known: Object = null
+	var meta_sticky := false
+	var meta_grip := 1.0
+	var meta_drag := 1.0
+	var meta_off := false
+	var meta_trap := ""
+	var has_trap := false
+	var meta_surface := "asphalt"
+	var meta_wade := 0.0
+	var meta_kerb := false
 	for w in wheels:
 		var anchor := state.transform * (w.rest + Vector3.UP * SUSPENSION_TRAVEL)
 		var reach := SUSPENSION_TRAVEL * 2.0 + w.radius
@@ -1641,8 +1655,19 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 		var normal: Vector3 = hit.normal
 		ground_up += normal
-		var ground_body: Object = hit.get("collider")
-		if ground_body != null and ground_body.get_meta("sticky", false):
+		var ground: Object = hit.get("collider")
+		if ground != null and ground != known:
+			known = ground
+			meta_sticky = ground.get_meta("sticky", false)
+			meta_grip = ground.get_meta("grip", 1.0)
+			meta_drag = ground.get_meta("drag", 1.0)
+			meta_off = bool(ground.get_meta("offroad", false))
+			meta_trap = ground.get_meta("trap", "")
+			has_trap = ground.has_meta("trap")
+			meta_surface = ground.get_meta("surface", "dirt" if meta_off else "asphalt")
+			meta_wade = ground.get_meta("wade", 0.0)
+			meta_kerb = ground.get_meta("kerb", false)
+		if ground != null and meta_sticky:
 			sticky_up += normal
 			sticky_wheels += 1
 		var contact: Vector3 = hit.position
@@ -1674,18 +1699,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		# Grass and dirt grip less and drag more than the road. The ground
 		# says how much through its "grip" and "drag" metadata. Off the road
 		# (the floor, the hills, a cut infield) is tagged, and slipperier.
-		var ground: Object = hit.get("collider")
-		var grip_here: float = ground.get_meta("grip", 1.0) if ground != null else 1.0
-		var drag_here: float = ground.get_meta("drag", 1.0) if ground != null else 1.0
-		var off: bool = ground != null and bool(ground.get_meta("offroad", false))
-		var marbles: bool = ground != null and ground.get_meta("trap", "") == "marbles"
+		var grip_here := meta_grip if ground != null else 1.0
+		var drag_here := meta_drag if ground != null else 1.0
+		var off := ground != null and meta_off
+		var marbles := ground != null and meta_trap == "marbles"
 		# A ghost or a shield drives over a trap as if it isn't there. Spikes
 		# hit fast mostly pop the first wheel that runs over them.
-		if ground != null and ground.get_meta("trap", "") == "spikes" and speed > SPIKE_SPEED and _spike_wait <= 0.0 and ghost_left <= 0.0 and shield_left <= 0.0 and not remote:
+		if ground != null and meta_trap == "spikes" and speed > SPIKE_SPEED and _spike_wait <= 0.0 and ghost_left <= 0.0 and shield_left <= 0.0 and not remote:
 			_spike_wait = SPIKE_EVERY
 			if randf() < spike_pop_chance:
 				popped.append(w.index)
-		if (ghost_left > 0.0 or shield_left > 0.0) and ground != null and ground.has_meta("trap"):
+		if (ghost_left > 0.0 or shield_left > 0.0) and ground != null and has_trap:
 			grip_here = 1.0
 			drag_here = 1.0
 			marbles = false
@@ -1699,17 +1723,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				drive_grass += 1
 		w.off = off
 		w.contact = contact
-		w.surface = ground.get_meta("surface", "dirt" if off else "asphalt") if ground != null else "asphalt"
+		w.surface = meta_surface if ground != null else "asphalt"
 		# Painted grass, mud, gravel, sand or ice off the road has its own grip
 		# and drag. Road always wins, as it isn't tagged offroad.
-		if off and paint != null and not paint.is_empty() and not ground.has_meta("trap"):
+		if off and paint != null and not paint.is_empty() and not has_trap:
 			var painted := paint.kind_at(contact.x, contact.z)
 			var info: Dictionary = PaintedAreas.TYPES.get(painted, {})
 			if info.has("grip"):
 				grip_here = info.grip
 				drag_here = info.drag
 				w.surface = info.offroad
-		w.wade = ground.get_meta("wade", 0.0) if ground != null else 0.0
+		w.wade = meta_wade if ground != null else 0.0
 		# The weather makes any ground slippier, and a puddle more so. A trap
 		# is the same whatever the weather. It never takes a tire below
 		# LEAST_GRIP, unless it was already below that in the dry, like
@@ -1718,7 +1742,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var drift := 0.0
 		var snow := Vector4.ZERO
 		var water := 0.0
-		if ground == null or not ground.has_meta("trap"):
+		if ground == null or not has_trap:
 			water = puddles.factor_at(contact) if puddles != null else 0.0
 			snow = drifts.snow_at(contact) if drifts != null else Vector4.ZERO
 			drift = snow.w
@@ -1741,7 +1765,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		w.planing = move_toward(w.planing, riding, dt / (HYDRO_RISE if riding > w.planing else HYDRO_FALL))
 		grip_here *= lerpf(1.0, HYDRO_GRIP, w.planing)
 		drag_here = ground_drag(drag_here, w.offroad)
-		if ground != null and ground.get_meta("kerb", false):
+		if ground != null and meta_kerb:
 			var ridge := floori(w.kerb_travel / KERB_RIDGE)
 			w.kerb_travel += absf(v_long) * dt
 			if floori(w.kerb_travel / KERB_RIDGE) != ridge:
@@ -1882,7 +1906,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 	# The turbo pushes straight through the middle of the kart like a rocket,
 	# so it doesn't use up the back tires' grip.
-	var on_ground := wheels.any(func(w: Wheel) -> bool: return w.grounded)
+	var on_ground := on_any > 0
 	# With every wheel off the ground and nothing touching, part of gravity is
 	# taken back off so it floats (see air_gravity).
 	if air_gravity < 1.0 and not on_ground and not sticking and state.get_contact_count() == 0:
@@ -2081,8 +2105,9 @@ func looks() -> Node3D:
 func _steady(state: PhysicsDirectBodyState3D, up: Vector3) -> void:
 	if sticking or forward_speed < STEADY_SPEED:
 		return
-	if wheels.any(func(w: Wheel) -> bool: return not w.grounded):
-		return
+	for w in wheels:
+		if not w.grounded:
+			return
 	var turning := state.angular_velocity.dot(up)
 	# How fast the front wheels would turn it if nothing slid. Steering right
 	# turns it clockwise seen from above, which is negative about up.

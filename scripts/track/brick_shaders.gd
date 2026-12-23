@@ -162,7 +162,9 @@ void fragment() {
 		// road below). Rain makes it shinier.
 		rough = mix(0.9, mix(0.8, 0.65, wet), w);
 		spec = mix(0.1, mix(0.14, 0.22, wet), w);
-		col = mix(col, SNOW, snow * 0.06 * smoothstep(0.75, 0.95, blotches(p * 1.3)));
+		if (snow > 0.0) {
+			col = mix(col, SNOW, snow * 0.06 * smoothstep(0.75, 0.95, blotches(p * 1.3)));
+		}
 	} else if (kind < 0.5 || kind > 4.5) {
 		// The road is smooth 2x4 tiles, staggered, each a little different.
 		// Its white edge lines are the same tiles, painted.
@@ -177,7 +179,9 @@ void fragment() {
 		// Drifts).
 		col *= mix(1.0, 0.62, wet);
 		rough = mix(rough, 0.25, wet);
-		col = mix(col, SNOW, snow * 0.06 * smoothstep(0.75, 0.95, blotches(p * 1.3)));
+		if (snow > 0.0) {
+			col = mix(col, SNOW, snow * 0.06 * smoothstep(0.75, 0.95, blotches(p * 1.3)));
+		}
 	} else if (kind < 1.5) {
 		// The curbs are smooth blocks with ridges across them, which catch the
 		// light, and a seam where one block meets the next.
@@ -212,12 +216,14 @@ void fragment() {
 """
 
 ## For the ground. It's a baseplate, studs and all, with faint seams where one
-## baseplate meets the next.
+## baseplate meets the next. What only some courses have is inside #ifdef
+## FANCY, and plain ground is drawn without it (see ground()).
 const BASEPLATE := """
 shader_type spatial;
 // It's picked as sRGB and turned linear below, like the vertex colours. (The
 // phone's renderer doesn't convert a source_color hint.)
 uniform vec4 colour = vec4(0.18, 0.48, 0.2, 1.0);
+#ifdef FANCY
 // 1 for a mud floor, which gets wet patches like a mud road.
 uniform float mud_floor = 0.0;
 // 1 for a jungle floor: darker earthy green with fallen leaves and patches
@@ -235,9 +241,11 @@ uniform vec4 patch_area = vec4(0.0, 0.0, 1.0, 1.0);
 // field_area is its middle's x and z, then half its width and depth.
 uniform float field = 0.0;
 uniform vec4 field_area = vec4(0.0, 0.0, 100.0, 60.0);
+#endif
 varying vec3 world;
 varying float shade;
 """ + COMMON + """
+#ifdef FANCY
 // How much of a line w wide covers a point d from its middle, softened over
 // aa so it doesn't shimmer.
 float line(float d, float w, float aa) {
@@ -366,6 +374,8 @@ vec3 field_look(vec2 p, vec3 col, inout float rough, inout float spec) {
 	}
 	return mix(col, white, m * 0.92);
 }
+#endif
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Slopes shaded as if lit from the north-west, so hills read from above:
@@ -377,20 +387,26 @@ void vertex() {
 
 void fragment() {
 	vec3 col = pow(colour.rgb, vec3(2.2));
+#ifdef FANCY
 	if (litter > 0.5) {
 		vec2 p = world.xz;
 		vec3 earth = pow(vec3(0.34, 0.25, 0.15), vec3(2.2));
 		col = mix(col * 0.78, earth, 0.18);
 		// Bare dirt in soft patches a few metres across.
 		float dirt = smoothstep(0.56, 0.72, blotches(p * 0.11) * 0.7 + blotches(p * 0.45 + 5.1) * 0.3);
-		col = mix(col, earth * (0.85 + 0.3 * blotches(p * 1.7)), dirt * 0.85);
+		if (dirt > 0.0) {
+			col = mix(col, earth * (0.85 + 0.3 * blotches(p * 1.7)), dirt * 0.85);
+		}
 		// Fallen leaves in browns, ochre and olive, fading to their average
 		// far off so they don't shimmer.
 		float fade = clamp(1.0 - length(fwidth(p)) * 6.0, 0.0, 1.0);
-		float leaves = smoothstep(0.64, 0.74, blotches(p * 4.5 + 1.3)) * fade;
-		float tone = blotches(p * 1.3 + 9.7);
-		vec3 leaf = mix(pow(vec3(0.46, 0.24, 0.1), vec3(2.2)), pow(vec3(0.36, 0.32, 0.14), vec3(2.2)), tone);
-		col = mix(col, leaf, leaves * 0.75 + 0.06 * (1.0 - fade));
+		float leaves = fade > 0.0 ? smoothstep(0.64, 0.74, blotches(p * 4.5 + 1.3)) * fade : 0.0;
+		float cover = leaves * 0.75 + 0.06 * (1.0 - fade);
+		if (cover > 0.0) {
+			float tone = blotches(p * 1.3 + 9.7);
+			vec3 leaf = mix(pow(vec3(0.46, 0.24, 0.1), vec3(2.2)), pow(vec3(0.36, 0.32, 0.14), vec3(2.2)), tone);
+			col = mix(col, leaf, cover);
+		}
 	}
 	if (patches > 0.5) {
 		vec2 p = world.xz;
@@ -399,19 +415,25 @@ void fragment() {
 		// Further in, a lower bar, so more of the ground is grass.
 		float bar = mix(1.05, 0.5, inland);
 		float grass = smoothstep(bar, bar + 0.04, n);
-		vec3 green = pow(patch_colour.rgb, vec3(2.2)) * (0.92 + 0.16 * blotches(p * 0.6 + 4.1));
-		col = mix(col, green, grass);
+		if (grass > 0.0) {
+			vec3 green = pow(patch_colour.rgb, vec3(2.2)) * (0.92 + 0.16 * blotches(p * 0.6 + 4.1));
+			col = mix(col, green, grass);
+		}
 	}
+#endif
 	float rough = 0.9;
 	float spec = 0.2;
+#ifdef FANCY
 	if (field > 0.5) {
 		col = field_look(world.xz, col, rough, spec);
 	}
+#endif
 	col *= shade;
 	col = studs(world.xz, col);
 	float s = max(seam(world.x, 8.0, 0.025), seam(world.z, 8.0, 0.025));
 	col *= 1.0 - 0.3 * s;
 	col *= mix(1.0, 0.85, wet);
+#ifdef FANCY
 	if (mud_floor > 0.5) {
 		float w;
 		col = mud(world.xz, col, w);
@@ -419,13 +441,23 @@ void fragment() {
 		rough = mix(0.9, mix(0.8, 0.65, wet), w);
 		spec = mix(0.1, mix(0.14, 0.22, wet), w);
 	}
-	col = mix(col, SNOW, snow * (0.9 + 0.08 * blotches(world.xz * 0.2)));
+#endif
+	if (snow > 0.0) {
+		col = mix(col, SNOW, snow * (0.9 + 0.08 * blotches(world.xz * 0.2)));
+	}
 	ALBEDO = col;
 	EMISSION = col * lamp_light(world) * 0.9;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 }
 """
+
+
+## The ground's shader: plain, or `fancy` for a mud or jungle floor, patches
+## of grass or a stadium's field.
+static func ground(fancy: bool) -> String:
+	return BASEPLATE.replace("shader_type spatial;", "shader_type spatial;\n#define FANCY") if fancy else BASEPLATE
+
 
 ## For everything built of bricks around the track, like pillars, trees and
 ## buildings. It works in world space, so it suits things lined up with the
@@ -444,9 +476,10 @@ void fragment() {
 const BLOCK := """
 shader_type spatial;
 varying vec3 world;
-varying vec3 world_normal;
-varying vec3 pattern_position;
 varying vec3 pattern_normal;
+// Where the pattern's worked out from, which rubble has its own of (see
+// rubble_code()).
+#define pattern_position world
 varying flat float pattern;
 varying flat float grain;
 """ + COMMON + """
@@ -518,9 +551,7 @@ vec3 painted(vec2 p, vec3 col, float kind, inout float rough, inout float spec, 
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	pattern_position = world;
-	pattern_normal = world_normal;
+	pattern_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	pattern = INSTANCE_CUSTOM.x;
 	grain = INSTANCE_CUSTOM.y;
 }
@@ -638,7 +669,9 @@ void fragment() {
 	}
 	// Snow covers anything flat that isn't glowing or water, and dusts the
 	// sides.
-	if (pattern < 2.5 || (pattern > 4.5 && pattern < 5.5)) {
+	if (snow <= 0.0) {
+		// None lying about.
+	} else if (pattern < 2.5 || (pattern > 4.5 && pattern < 5.5)) {
 		col = mix(col, SNOW, snow * (top ? 0.95 : (side ? 0.2 : 0.0)));
 	} else if (pattern > 8.5 && pattern < 9.5) {
 		col = mix(col, SNOW, snow * 0.8 * smoothstep(0.3, 0.6, blotches(pattern_position.xz * 0.5)));
@@ -654,10 +687,10 @@ void fragment() {
 ## Rubble keeps the world-aligned pattern it had before breaking off. Store
 ## its original transform in a texture so all fragments still share a batch.
 static func rubble_code() -> String:
-	return BLOCK.replace("varying vec3 world;", """
+	return BLOCK.replace("#define pattern_position world", """
 uniform sampler2D pattern_transforms : filter_nearest, repeat_disable;
-varying vec3 world;
-""").replace("pattern_position = world;\n\tpattern_normal = world_normal;", """
+varying vec3 pattern_position;
+""").replace("pattern_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);", """
 	mat4 original = mat4(
 		texelFetch(pattern_transforms, ivec2(0, INSTANCE_ID), 0),
 		texelFetch(pattern_transforms, ivec2(1, INSTANCE_ID), 0),

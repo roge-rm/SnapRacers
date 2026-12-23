@@ -132,6 +132,8 @@ var _road_reach := 0.0
 # new even with the same code.
 static var _road_shader: Shader
 static var _grass_shader: Shader
+## The ground's shader where it's more than plain (see make_fancy()).
+static var _fancy_shader: Shader
 static var _shared_material: ShaderMaterial
 
 
@@ -151,7 +153,7 @@ func _prepare() -> void:
 	# material comes out pale blue on the phone.
 	if _road_shader == null:
 		_road_shader = shader_for(BrickShaders.TRACK)
-		_grass_shader = shader_for(BrickShaders.BASEPLATE)
+		_grass_shader = shader_for(BrickShaders.ground(false))
 	_material = road_material()
 	_theme = Scenery.theme_named(track.theme)
 
@@ -161,7 +163,7 @@ static func road_material() -> ShaderMaterial:
 	if _shared_material == null:
 		if _road_shader == null:
 			_road_shader = shader_for(BrickShaders.TRACK)
-			_grass_shader = shader_for(BrickShaders.BASEPLATE)
+			_grass_shader = shader_for(BrickShaders.ground(false))
 		_shared_material = ShaderMaterial.new()
 		_shared_material.shader = _road_shader
 	return _shared_material
@@ -328,9 +330,19 @@ static func baseplate(colour: Color, floor_type: String = "grass", litter := fal
 	var material := ShaderMaterial.new()
 	material.shader = _grass_shader
 	material.set_shader_parameter("colour", colour)
-	material.set_shader_parameter("mud_floor", 1.0 if floor_type == "mud" else 0.0)
-	material.set_shader_parameter("litter", 1.0 if litter else 0.0)
+	if floor_type == "mud" or litter:
+		make_fancy(material)
+		material.set_shader_parameter("mud_floor", 1.0 if floor_type == "mud" else 0.0)
+		material.set_shader_parameter("litter", 1.0 if litter else 0.0)
 	return material
+
+
+## Gives the ground's material the shader that can draw a mud or jungle
+## floor, patches of grass and a stadium's field.
+static func make_fancy(material: ShaderMaterial) -> void:
+	if _fancy_shader == null:
+		_fancy_shader = shader_for(BrickShaders.ground(true))
+	material.shader = _fancy_shader
 
 
 ## The baseplate as a theme (see Scenery.THEMES) has it.
