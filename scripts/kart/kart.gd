@@ -657,6 +657,8 @@ var push := 1.0
 ## loop or a wall ride, so it doesn't get the reset slowdown.
 var run_up_reset := false
 
+## How many times it's been reset, up to date before `was_reset` is sent.
+var resets := 0
 var _reset_held := false
 var _reset_asked := false
 var _repair_pending := false
@@ -2888,6 +2890,7 @@ func _reset(state: PhysicsDirectBodyState3D) -> void:
 	var place := Transform3D(Basis.looking_at(facing.normalized(), Vector3.UP), state.transform.origin + Vector3.UP * RESET_LIFT)
 	if reset_to.is_valid():
 		place = reset_to.call(state.transform.origin)
+	resets += 1
 	state.transform = place
 	state.linear_velocity = Vector3.ZERO
 	state.angular_velocity = Vector3.ZERO

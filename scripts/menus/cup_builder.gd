@@ -117,7 +117,6 @@ func _ready() -> void:
 	margin.resized.connect(_fit.bind(column))
 	margin.theme_changed.connect(_fit.bind(column))
 	_fit(column)
-	MenuStyle.back_at_bottom(column, go_back)
 
 	_delete_dialog = ConfirmationDialog.new()
 	PadFocus.close_on_b(_delete_dialog)

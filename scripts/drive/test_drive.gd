@@ -43,6 +43,7 @@ func _ready() -> void:
 	kart = Kart.new()
 	kart.build(Game.design, Game.character)
 	kart.controls = player.controls
+	player.kart = kart
 	kart.weather_grip = builder.conditions.grip()
 	kart.weather_drag = builder.conditions.drag()
 	kart.lights_on = builder.conditions.dark()

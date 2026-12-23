@@ -84,6 +84,15 @@ func _ready() -> void:
 			if name == Sounds.EFFECTS_BUS:
 				Sounds.play("fx/click"))))
 
+	var auto := CheckButton.new()
+	auto.focus_mode = Control.FOCUS_ALL
+	auto.button_pressed = Game.auto_go(person)
+	auto.toggled.connect(func(on: bool) -> void:
+		Game.set_auto_go(person, on)
+		if racer.hud != null and racer.hud.touch != null:
+			racer.hud.touch.auto_go = on)
+	column.add_child(_row("Automatic GO", auto))
+
 	if racer.hud != null and racer.hud.touch != null and DisplayServer.is_touchscreen_available():
 		var choices := HBoxContainer.new()
 		choices.add_theme_constant_override("separation", UiKit.GAP_S)

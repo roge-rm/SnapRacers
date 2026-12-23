@@ -15,6 +15,10 @@ extends Control
 ## the kart around a corner, up onto a gadget, which uses it and keeps GO
 ## held, or up onto look back, which looks behind you with the gas still on.
 ##
+## With automatic GO there's no GO button, and the brake sits in its place at
+## its size. A tap on the brake while steering slides the kart (see AutoGo),
+## and a finger can slide between the brake, the gadgets and look back.
+##
 ## Instead of the stick there can be a left and a right button that steer all
 ## the way while you hold them, and you can slide your thumb from one to the
 ## other.
@@ -80,6 +84,16 @@ var steering := "stick":
 	set(value):
 		steering = value if STEERING.has(value) else "stick"
 		_stick_finger = -1
+		queue_redraw()
+## Whether the kart drives by itself, which leaves out GO.
+var auto_go := false:
+	set(value):
+		if value == auto_go:
+			return
+		auto_go = value
+		_fingers.clear()
+		_slid_onto.clear()
+		_update()
 		queue_redraw()
 ## Whether they hide while a keyboard or controller is being used. Only
 ## where there's a touch screen to bring them back with, and always on a
@@ -249,7 +263,7 @@ func _scale() -> float:
 	var wanted: float = SIZE_SCALES[control_size]
 	if wanted <= 1.0:
 		return wanted
-	var key := [size, height, wanted, steering, gadget_names, per_cm]
+	var key := [size, height, wanted, steering, gadget_names, per_cm, auto_go]
 	if key != _scale_key:
 		_scale_key = key
 		_scale_found = 1.0
@@ -349,6 +363,9 @@ func _placed_buttons(all_gadgets := false, scale := -1.0) -> Dictionary:
 		"reset": [Vector2(s.x - r * 0.9, r * 0.9), r * 0.5],
 		"look": [around.call(-67.0), r * 0.55],
 	}
+	if auto_go:
+		out["brake"] = out["gas"]
+		out.erase("gas")
 	if steering == "buttons":
 		# The left and right buttons sit where the stick would be, big enough
 		# to find without looking.
@@ -444,11 +461,17 @@ func _input(event: InputEvent) -> void:
 					_gadget_tapped[int(name.substr(6))] = true
 			elif name != _slid_onto.get(event.index, ""):
 				_slid_onto.erase(event.index)
+			# With automatic GO, sliding from the brake onto a gadget or look
+			# back lets go of the brake, and sliding back brakes again.
+			if auto_go and was != name and (was in ["brake", "look"] or was.begins_with("gadget")) and (name == "look" or name.begins_with("gadget")):
+				_fingers[event.index] = name
+				if name.begins_with("gadget"):
+					_gadget_tapped[int(name.substr(6))] = true
 			# A thumb can slide onto GO or brake, and between left and right.
 			# Sliding from GO onto brake keeps the gas on as well, which puts
 			# the kart into a slide (see Kart.sliding), and back onto GO goes
 			# back to plain gas.
-			if name == "brake" and was in ["gas", "slide", "gas_look"]:
+			elif name == "brake" and was in ["gas", "slide", "gas_look"]:
 				_fingers[event.index] = "slide"
 			# Sliding from GO onto look back looks behind with the gas still
 			# on, until the thumb slides back onto GO or lets go.
@@ -469,6 +492,11 @@ func _move_knob(at: Vector2) -> void:
 	var stick := _stick()
 	var travel: float = stick[1] * 0.68
 	_knob = clampf((at.x - stick[0].x) / travel, -1.0, 1.0)
+
+
+## Whether a finger's on any of the controls.
+func touched() -> bool:
+	return visible and (_stick_finger != -1 or not _fingers.is_empty())
 
 
 ## True once for every tap on reset, however short. A quick tap can start and

@@ -152,6 +152,22 @@ func _style_swatch(swatch: Button) -> void:
 func _controls_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
+	page.add_child(MenuStyle.heading("Automatic GO, just steer and brake"))
+	var autos := HBoxContainer.new()
+	autos.add_theme_constant_override("separation", 60)
+	page.add_child(autos)
+	for person in 2:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", UiKit.GAP_L)
+		autos.add_child(pair)
+		var whose := Label.new()
+		whose.text = "Player %d" % (person + 1)
+		pair.add_child(whose)
+		var auto := CheckButton.new()
+		auto.focus_mode = Control.FOCUS_ALL
+		auto.button_pressed = Game.auto_go(person)
+		auto.toggled.connect(func(on: bool) -> void: Game.set_auto_go(person, on))
+		pair.add_child(auto)
 	page.add_child(MenuStyle.heading("Touch steering"))
 	for person in 2:
 		var row := HBoxContainer.new()
@@ -163,7 +179,7 @@ func _controls_page() -> Control:
 		row.add_child(who)
 		var choices := {}
 		for how in TouchControls.STEERING:
-			var button := MenuStyle.button(TouchControls.STEERING[how], func() -> void:
+			var button := MenuStyle.option(TouchControls.STEERING[how], func() -> void:
 				Game.set_steering(person, how)
 				for other in choices:
 					MenuStyle.mark(choices[other], other == how))
@@ -182,7 +198,7 @@ func _controls_page() -> Control:
 	size_row.add_child(size_label)
 	var sizes := {}
 	for pick in TouchControls.SIZES:
-		var button := MenuStyle.button(TouchControls.SIZES[pick], func() -> void:
+		var button := MenuStyle.option(TouchControls.SIZES[pick], func() -> void:
 			Game.set_touch_size(pick)
 			for other in sizes:
 				MenuStyle.mark(sizes[other], other == pick))
@@ -248,7 +264,7 @@ func _display_page() -> Control:
 		page.add_child(shapes)
 		var picks := {}
 		for pick in WindowMode.MODES:
-			var button := MenuStyle.button(WindowMode.MODES[pick], func() -> void:
+			var button := MenuStyle.option(WindowMode.MODES[pick], func() -> void:
 				Game.window_mode.set_mode(pick)
 				for other in picks:
 					MenuStyle.mark(picks[other], other == pick))
@@ -262,7 +278,7 @@ func _display_page() -> Control:
 	page.add_child(levels)
 	var buttons := {}
 	for level in Graphics.LEVELS:
-		var button := MenuStyle.button(Graphics.NAMES[level], func() -> void:
+		var button := MenuStyle.option(Graphics.NAMES[level], func() -> void:
 			Game.set_graphics(level)
 			for other in buttons:
 				MenuStyle.mark(buttons[other], other == level))

@@ -212,6 +212,17 @@ func _ready() -> void:
 	await frames(3)
 	await pad(JOY_BUTTON_B)
 	check(screen() is MainMenu, "and so does B")
+	var was_size := get_tree().root.size
+	get_tree().root.size = Vector2i(1280, 720)
+	Game.show_about()
+	await frames(5)
+	var about: ScrollContainer = screen().find_children("*", "ScrollContainer", true, false)[0]
+	for i in 3:
+		await pad(JOY_BUTTON_DPAD_DOWN)
+	check(about.scroll_vertical > 0, "the d-pad scrolls the About page (%d)" % about.scroll_vertical)
+	get_tree().root.size = was_size
+	await pad(JOY_BUTTON_B)
+	check(screen() is MainMenu, "and B leaves it")
 	await _safe_dialogs()
 	Game.show_settings()
 	await frames(3)

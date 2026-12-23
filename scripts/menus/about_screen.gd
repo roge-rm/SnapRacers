@@ -3,6 +3,8 @@ extends Control
 
 ## What the game is and who made what.
 
+const SCROLL_STEP := 90.0
+
 
 func _ready() -> void:
 	var column := MenuStyle.page(self, "About", Game.show_menu)
@@ -35,7 +37,15 @@ func _ready() -> void:
 		"Dan",
 	])
 	column.add_child(text)
-	MenuStyle.back_at_bottom(column, Game.show_menu)
+
+
+## Up and down on a controller or the arrow keys scroll the text, since there's
+## only Back to pick out.
+func _input(event: InputEvent) -> void:
+	for way in ["ui_down", "ui_up"]:
+		if event.is_action_pressed(way, true):
+			var scroll: ScrollContainer = find_children("*", "ScrollContainer", true, false)[0]
+			scroll.scroll_vertical += int(SCROLL_STEP * (1 if way == "ui_down" else -1))
 
 
 func go_back() -> void:

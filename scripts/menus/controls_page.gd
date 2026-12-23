@@ -32,6 +32,17 @@ func _ready() -> void:
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.visible = false
 	add_child(_prompt)
+	if not owners_only:
+		var shake := HBoxContainer.new()
+		add_child(shake)
+		var shake_name := MenuStyle.heading("Controller rumble")
+		shake_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shake.add_child(shake_name)
+		var toggle := CheckButton.new()
+		toggle.focus_mode = Control.FOCUS_ALL
+		toggle.button_pressed = Game.rumble()
+		toggle.toggled.connect(func(on: bool) -> void: Game.set_setting("controls", "rumble", on))
+		shake.add_child(toggle)
 	if not owners_only and Game.controllers != null:
 		add_child(MenuStyle.heading("Button layout"))
 		var layouts := HBoxContainer.new()
@@ -39,7 +50,7 @@ func _ready() -> void:
 		add_child(layouts)
 		var buttons := {}
 		for kind in Controllers.LAYOUTS:
-			var button := MenuStyle.button(Controllers.LAYOUT_NAMES[kind], func() -> void:
+			var button := MenuStyle.option(Controllers.LAYOUT_NAMES[kind], func() -> void:
 				Game.controllers.set_layout(kind)
 				Game.save_settings()
 				for other in buttons:
@@ -60,7 +71,7 @@ func _ready() -> void:
 	players.add_theme_constant_override("separation", 10)
 	add_child(players)
 	for person in Controllers.PLAYERS:
-		var button := MenuStyle.button("Player %d" % (person + 1), func() -> void:
+		var button := MenuStyle.option("Player %d" % (person + 1), func() -> void:
 			_person = person
 			_show())
 		button.custom_minimum_size = Vector2(160.0, 48.0)

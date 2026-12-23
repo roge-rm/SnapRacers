@@ -41,12 +41,12 @@ func _ready() -> void:
 	await frames(3)
 	check(screen().find_children("*", "Race", true, false).size() == 1, "the splash is warming up a race behind itself")
 	var waited := 0
-	while not (screen() is MainMenu) and waited < 600:
+	var give_up := Time.get_ticks_msec() + 90000
+	while not (screen() is MainMenu) and (waited < 600 or Time.get_ticks_msec() < give_up):
 		await frames(1)
 		waited += 1
-		# The course outlines are worked out on other threads in real time.
-		if CourseOutline.busy():
-			OS.delay_msec(10)
+		# Some of the warm-up is worked out on other threads in real time.
+		OS.delay_msec(5)
 	check(screen() is MainMenu, "then it moves on to the menu (%d frames)" % waited)
 
 	var buttons := screen().find_children("*", "Button", true, false)

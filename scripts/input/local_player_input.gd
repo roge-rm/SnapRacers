@@ -25,12 +25,22 @@ signal menu_pressed
 ## given to `person` (see Controllers).
 @export var any_joypad := false
 var touch: TouchControls
+## The kart these controls drive, for automatic GO and the controller's
+## rumble.
+var kart: Kart:
+	set(value):
+		kart = value
+		if kart != null:
+			kart.was_reset.connect(_auto_go.settle)
 
 var controls := KartControls.new()
 ## Held down to look behind. It's for the camera, not the kart, so it isn't
 ## in `controls`.
 var look_back := false
+## Whether this player last used their controller, not keys or the screen.
+var pad_in_use := false
 
+var _auto_go := AutoGo.new()
 var _view_pressed := false
 var _view_held := false
 var _menu_held := false
@@ -49,6 +59,12 @@ var _touch_view_time := 0.0
 var _touch_view_consumed := false
 var _touch_cancelled := false
 var _camera_button: BaseButton
+
+
+func _ready() -> void:
+	var rumble := Rumble.new()
+	rumble.input = self
+	add_child(rumble)
 
 
 func _physics_process(delta: float) -> void:
@@ -70,9 +86,14 @@ func _physics_process(delta: float) -> void:
 			joypad = pads[0]
 	elif Game.controllers != null:
 		joypad = Game.controllers.device_of(person)
+	if push.values().max() > 0.0 or (touch != null and touch.touched()):
+		pad_in_use = false
 	if joypad >= 0:
 		for action in B.ACTIONS:
-			push[action] = maxf(push[action], B.strength(settings, person, action, joypad))
+			var strength := B.strength(settings, person, action, joypad)
+			if strength > 0.0:
+				pad_in_use = true
+			push[action] = maxf(push[action], strength)
 
 	var throttle: float = push.go
 	var brake: float = push.brake
@@ -101,6 +122,14 @@ func _physics_process(delta: float) -> void:
 	controls.reset = reset
 	controls.gadget = gadget
 	look_back = back
+	var auto := Game.auto_go(person)
+	if touch != null:
+		touch.auto_go = auto
+	# With the menu up online the race carries on, and the kart rolls to a stop.
+	if auto and camera_controls_enabled:
+		_auto_go.apply(kart, controls, delta)
+	else:
+		_auto_go.clear()
 	_update_camera_button(view, delta)
 
 

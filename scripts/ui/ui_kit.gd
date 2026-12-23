@@ -185,6 +185,11 @@ static func pill(state: String, lean := LEAN, height := BUTTON_HEIGHT) -> StyleB
 	return pad(box, 24, 10, lean, height)
 
 
+## A straight table cell, like a binding in Settings > Controls.
+static func cell(state: String) -> StyleBox:
+	return pad(pill(state, 0.0, 48.0), 8, 4, 0.0, 48.0)
+
+
 ## A filled button, like the big yellow one at the end of a row.
 static func solid(state: String, colour: Color, lean := LEAN, height := 56.0) -> StyleBox:
 	var box: SlantBox
@@ -466,6 +471,8 @@ static func _add_button_kinds(t: Theme) -> void:
 	t.set_font_size("font_size", "KeyButton", BODY)
 	# A small cell in a table, like a binding in Settings > Controls.
 	t.set_type_variation("CellButton", "KeyButton")
+	for state in STATES:
+		t.set_stylebox(state, "CellButton", cell(state))
 	t.set_font_size("font_size", "CellButton", NOTE)
 	# A tab along the top of a page: words only, yellow when it's the one
 	# open (see MenuStyle.mark_tab()).

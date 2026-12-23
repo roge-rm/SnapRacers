@@ -1126,6 +1126,21 @@ func set_steering(person: int, how: String) -> void:
 	set_setting("controls", "player_%d" % (person + 1), how)
 
 
+## Whether each person's kart drives forward by itself (see AutoGo), 0 for
+## player 1.
+func auto_go(person: int) -> bool:
+	return bool(settings.get_value("controls", "auto_go_%d" % (person + 1), false))
+
+
+func set_auto_go(person: int, on: bool) -> void:
+	set_setting("controls", "auto_go_%d" % (person + 1), on)
+
+
+## Whether controllers shake (see Rumble).
+func rumble() -> bool:
+	return bool(settings.get_value("controls", "rumble", true))
+
+
 ## How big the touch controls are, "small", "medium" or "large" (see
 ## TouchControls.SIZES), for everyone.
 func touch_size() -> String:

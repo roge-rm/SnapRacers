@@ -217,6 +217,15 @@ static func button(text: String, action: Callable, subtitle := "") -> Button:
 	return b
 
 
+## One of a row of options to pick from in Settings, straight like the
+## editors' option chips. mark() lights up the picked one.
+static func option(text: String, action: Callable) -> Button:
+	var b := button(text, action)
+	b.theme_type_variation = "ChoiceButton"
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
+	return b
+
+
 static var _marked := {}
 
 
@@ -238,6 +247,8 @@ static func mark(b: Button, on: bool) -> void:
 						box = UiKit.card(state)
 					"ChoiceButton":
 						box = BuilderStyle.choice_box(state)
+					"CellButton":
+						box = UiKit.cell(state)
 					"SnugChoiceButton":
 						box = BuilderStyle.snug_choice_box(state)
 					_:

@@ -61,7 +61,6 @@ func _ready() -> void:
 	margin.resized.connect(fit)
 	margin.theme_changed.connect(fit)
 	fit.call()
-	MenuStyle.back_at_bottom(column, go_back)
 
 
 func go_back() -> void:

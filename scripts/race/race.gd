@@ -451,6 +451,7 @@ func _add_view(racer: Racer, world_parent: Node, layer: CanvasLayer) -> void:
 	add_child(input)
 	racer.input = input
 	racer.kart.controls = input.controls
+	input.kart = racer.kart
 
 	var view := RaceCamera.new()
 	view.target = racer.kart

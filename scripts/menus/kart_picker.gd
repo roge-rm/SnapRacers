@@ -157,7 +157,6 @@ func _ready() -> void:
 	margin.resized.connect(_fit)
 	margin.theme_changed.connect(_fit)
 	_fit()
-	MenuStyle.back_at_bottom(column, go_back)
 	var last := Game.player_two_kart() if player == 2 else Game.kart_choice()
 	if last in same_as_garage:
 		last = Game.OWN_KART
@@ -234,6 +233,7 @@ func _make_difficulty_row() -> HBoxContainer:
 		var button := MenuStyle.button(Difficulty.name_of(level), _show_level.bind(level))
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.size_flags_vertical = SIZE_SHRINK_CENTER
+		button.custom_minimum_size.y = 48.0
 		button.set_meta("level", level)
 		row.add_child(button)
 		_levels[level] = button
@@ -269,7 +269,7 @@ func _put_in_header(row: HBoxContainer, outer: VBoxContainer) -> void:
 func _show_level(level: String) -> void:
 	Game.set_difficulty(level)
 	for other in _levels:
-		MenuStyle.mark(_levels[other], other == level)
+		MenuStyle.snug(_levels[other], other == level)
 
 
 func _choose(key: String) -> void:

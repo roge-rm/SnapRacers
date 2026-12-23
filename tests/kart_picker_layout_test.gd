@@ -126,6 +126,10 @@ func _kart_layout(size: Vector2i, holes: int, setup: Array) -> void:
 	var wide := get_viewport().get_visible_rect().size.x
 	var back: Control = picker.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back")[0]
 	check(back.get_global_rect().end.x <= wide + 0.5 and picker._race.get_global_rect().end.x <= wide + 0.5, "Back and %s fit, %s" % [picker._race.text, what])
+	var title := MenuStyle.ribbon_label(MenuStyle.page_margin(picker._column).find_children("*", "PanelContainer", true, false)[0])
+	var words := title.get_theme_font("font").get_string_size(title.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+	check(title.size.x >= words, "the whole title shows, %s (%d of %d)" % [what, title.size.x, words])
+	check(picker.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back").size() == 1, "with one Back, %s" % what)
 	var panel: Control = picker._stats_grid.get_parent()
 	var inside := panel.get_global_rect()
 	var fits := true
