@@ -113,6 +113,7 @@ func _ready() -> void:
 	var at := other.kart.global_position
 	await get_tree().create_timer(5.0).timeout
 	check(other.kart.global_position.distance_to(at) > 20.0, "the other player's kart is seen moving (%.0f m)" % other.kart.global_position.distance_to(at))
+	await _shockwaves(race, other)
 	# Keep the finishing order while the race is still here to ask.
 	var race_ref: WeakRef = weakref(race)
 	var back := await until(func():
@@ -173,6 +174,46 @@ func _ready() -> void:
 	net.leave()
 	print("All net checks passed." if failures == 0 else "%d net checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## Each of us drops marbles, fires a cannonball and uses a shockwave on them.
+## Both copies have to see both shots knocked away, and the marbles come to
+## rest in the same places (see tools/run-net-test.sh).
+func _shockwaves(race: Race, other: Race.Racer) -> void:
+	var kart := race.player.kart
+	var traps := {}
+	var shots := {}
+	for one: Kart in [kart, other.kart]:
+		# The first thing each has dropped and fired.
+		traps[one.grid_slot] = one.grid_slot * 65536
+		shots[one.grid_slot] = one.grid_slot * 65536
+	var rests := {}
+	var knocked := {}
+	var watch := func() -> bool:
+		for slot in traps:
+			var trap := race.dropped.trap(traps[slot])
+			if trap != null and trap.has_meta("slid") and not trap._moving:
+				rests[slot] = trap.global_position
+			elif trap != null and trap._slide != Vector3.ZERO:
+				trap.set_meta("slid", true)
+			var shot := BrickShot.find(get_tree(), shots[slot])
+			if shot != null and not shot._spared.is_empty():
+				knocked[slot] = true
+		return false
+	# Away from the others, so nobody else's race is upset. The other
+	# one may go first, so it's watching already.
+	await until(func(): return watch.call() or race.racers.all(func(r): return r.kart == kart or r.kart.global_position.distance_to(kart.global_position) > Kart.SHOCK_REACH + 1.0), 15.0)
+	for kind in ["marbles", "cannon", "shockwave"]:
+		kart.held[0] = kind
+		kart.held_uses[0] = 1
+		kart._gadget_wait[0] = 0.0
+		kart.use_gadget(0)
+	# Long enough for the other one's turn too.
+	await until(watch, 20.0)
+	check(knocked.size() == 2, "a shockwave from either of us knocks a cannonball away here (%d)" % knocked.size())
+	check(rests.size() == 2, "and slides marbles, which stop (%d)" % rests.size())
+	for slot in rests:
+		print("[%s] marbles %d rest at %s" % [role, slot, rests[slot].snapped(Vector3.ONE * 0.001)])
 
 
 ## After the cup's last race the podium goes up for everyone, with everyone

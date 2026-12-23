@@ -100,7 +100,7 @@ Race options on the cup screen sets the weather, time of day and items. Pick All
 | Turbos | A short boost, a longer boost or three boosts to use separately. |
 | Tow rope | Pulls you behind the kart ahead for three seconds, then lets go with a burst. |
 | Bricks and traps | Drop bricks, a wall, marbles or spikes behind you. Bricks and marbles spread across most of the road. Marbles lay a long trail that slows you and leaves your tires slippery for a few seconds. Spikes slow karts and pop a tire. |
-| Shockwave | Shoves nearby karts away and knocks parts off the closest ones. |
+| Shockwave | Shoves nearby karts away and knocks parts off the closest ones. Marbles, spike traps, cannonballs and homing bricks are knocked away too. |
 | Cannonball | Fires ahead, knocks three parts off the kart it hits and shoves it. A shield keeps the parts on but still lets it be shoved. |
 | Homing brick | Follows the road to the kart ahead and knocks one part off, most often a wheel. It beeps for the driver it's after. |
 | Shield | Protects your parts for four seconds. It pushes brick walls, dropped bricks, marbles and spikes aside, and they stay where they land. |

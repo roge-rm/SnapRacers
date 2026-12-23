@@ -615,6 +615,13 @@ func drops_changed(changes: PackedInt32Array) -> void:
 		race.got_drops(changes)
 
 
+## Where a patch a shockwave slid came to rest, or where it's falling from.
+@rpc("authority", "reliable")
+func drop_placed(key: int, place: Transform3D, falling: bool) -> void:
+	if race != null:
+		race.got_drop_place(key, place, falling)
+
+
 ## A kart's finished, by the host's clock, so everyone agrees on the order.
 @rpc("authority", "reliable")
 func finished(slot: int, time: float) -> void:

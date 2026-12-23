@@ -88,7 +88,7 @@ class Runner:
 		karts.zap_blocked = kart_with(["shield"], Vector3(-90, 0.05, 115))
 		karts.popped = kart_with([], Vector3(107.5, 0.05, -10))
 
-		steps = [_start, _turbo, _turbo_check, _others, _tow_check, _others_check, _repair_check, _ram_check, _marbles, _marbles_check, _wall, _wall_check, _shockwave, _shockwave_check, _spikes, _spikes_check, _spike_pops, _spike_pops_check, _shield_road, _shield_road_check, _blasts, _blasts_check, _drop_looks, _ghost, _ghost_check, _homing_wheels, _homing_warning, _homing_warning_check, _drop_spread, _drop_spread_check, _tow_targets, _boxes]
+		steps = [_start, _turbo, _turbo_check, _others, _tow_check, _others_check, _repair_check, _ram_check, _marbles, _marbles_check, _wall, _wall_check, _shockwave, _shockwave_check, _spikes, _spikes_check, _spike_pops, _spike_pops_check, _shield_road, _shield_road_check, _blasts, _blasts_check, _slid_traps, _slid_traps_check, _knocked_shots, _knocked_shots_fire, _knocked_shots_check, _hidden_shot, _drop_looks, _ghost, _ghost_check, _homing_wheels, _homing_warning, _homing_warning_check, _drop_spread, _drop_spread_check, _tow_targets, _boxes]
 
 	func _start() -> int:
 		for kart in [karts.turbo, karts.plain, karts.rammer, karts.bumper, karts.zapped, karts.unzapped]:
@@ -478,6 +478,95 @@ class Runner:
 		check(hit >= 6, "a cannonball blasts a wall apart (%d of %d loose)" % [hit, shot_at.bricks().size()])
 		for node in karts.blasts:
 			node.queue_free()
+		return 1
+
+	## A shockwave slides both kinds of trap away, the nearer one further, and
+	## they work where they stop. One out of reach stays put.
+	func _slid_traps() -> int:
+		var at := Vector3(-40, 0.0, -100)
+		karts.slid = []
+		for spot in [["marbles", Vector3(-3, 0, 0)], ["spikes", Vector3(8, 0, 0)], ["spikes", Vector3(0, 0, 3)], ["marbles", Vector3(0, 0, -Kart.SHOCK_REACH - 0.5)]]:
+			var trap := BrickTrap.new(spot[0])
+			add_child(trap)
+			trap.global_position = at + spot[1] + Vector3.UP * 0.01
+			karts.slid.append(trap)
+		karts.slid_from = karts.slid.map(func(t): return t.global_position)
+		var moves := BrickTrap.blast(get_tree(), at, Kart.SHOCK_REACH)
+		check(moves.size() == 3, "a shockwave reaches the three traps near it (%d)" % moves.size())
+		return 120
+
+	func _slid_traps_check() -> int:
+		var went := []
+		for i in 4:
+			went.append(karts.slid[i].global_position - karts.slid_from[i])
+		check(went[0].x < -4.0 and went[2].z > 4.0, "marbles and spikes slide straight away from it (%s, %s)" % [went[0], went[2]])
+		check(went[1].x > 1.0 and went[1].length() < went[2].length() - 1.0, "and less far from further away (%.1f m)" % went[1].length())
+		check(went[3] == Vector3.ZERO, "one out of reach doesn't move")
+		var works := true
+		for trap: BrickTrap in karts.slid:
+			var query := PhysicsRayQueryParameters3D.create(trap.global_position + Vector3.UP, trap.global_position + Vector3.DOWN, Kart.LAYER_WORLD)
+			var hit := trap.get_world_3d().direct_space_state.intersect_ray(query)
+			works = works and not trap._moving and hit.get("collider") == trap and hit.collider.get_meta("trap") == trap.kind
+		check(works, "and wheels feel them where they stopped")
+		for trap in karts.slid:
+			trap.queue_free()
+		return 1
+
+	## A homing brick and a cannonball on their way to a kart that uses a
+	## shockwave both miss it, and the brick's warning stops.
+	func _knocked_shots() -> int:
+		var user := kart_with([], Vector3(-40, 0.05, -100))
+		user.hears_warnings = true
+		karts.shock_user = user
+		return 30
+
+	func _knocked_shots_fire() -> int:
+		var user: Kart = karts.shock_user
+		var brick := BrickShot.fire(karts.plain, true)
+		brick.chasing = user
+		var ball := BrickShot.fire(karts.plain)
+		var far := BrickShot.fire(karts.plain)
+		check(brick.shot_key != ball.shot_key and ball.shot_key != far.shot_key, "every shot has its own key")
+		for spot in [[brick, Vector3(0, 0.7, 9)], [ball, Vector3(9, 0.7, 0)], [far, Vector3(0, 60, 0)]]:
+			add_child(spot[0])
+			spot[0].global_position = user.global_position + spot[1]
+			spot[0].linear_velocity = -spot[1].slide(Vector3.UP).normalized() * BrickShot.SPEED
+		brick._physics_process(0.0)
+		check(brick.beeps == 1, "the brick beeps for the kart it's after")
+		var moves := BrickShot.blast(get_tree(), user, Kart.SHOCK_REACH)
+		check(moves.size() == 2 and far._spared.is_empty(), "a shockwave reaches the two shots near it (%d)" % moves.size())
+		karts.knocked = [brick, ball, far]
+		return 45
+
+	func _knocked_shots_check() -> int:
+		var user: Kart = karts.shock_user
+		var brick: BrickShot = karts.knocked[0]
+		var ball: BrickShot = karts.knocked[1]
+		check(user.lost.is_empty(), "and neither hits the kart that used it (%d lost)" % user.lost.size())
+		check(brick.global_position.distance_to(user.global_position) > 14.0 and ball.global_position.distance_to(user.global_position) > 14.0, "both fly off")
+		check(brick.chasing == null and brick.beeps == 1, "the brick is after nobody and its beep stops (%d)" % brick.beeps)
+		for node in karts.knocked:
+			node.queue_free()
+		return 1
+
+	## Online, a shot that hit a remote kart here is hidden, and comes back
+	## when that kart's device says its shockwave knocked it away.
+	func _hidden_shot() -> int:
+		var user: Kart = karts.shock_user
+		user.remote = true
+		var ball := BrickShot.fire(karts.plain)
+		add_child(ball)
+		ball._on_hit(user)
+		check(not ball.is_queued_for_deletion() and not ball.visible, "a shot that hits a remote kart is hidden at first")
+		check(BrickShot.blast(get_tree(), user, 1000.0).is_empty(), "a hidden shot isn't knocked away from here")
+		BrickShot.find(get_tree(), ball.shot_key).knock_away(user, Vector3(-40, 5, -90), Vector3(0, 8, 18))
+		check(ball.visible and not ball._spent and ball.linear_velocity == Vector3(0, 8, 18), "and flies on when that kart's shockwave got it first")
+		user.remote = false
+		ball._on_hit(user)
+		check(not ball._spent, "through the kart that used it")
+		ball._on_hit(karts.turbo)
+		check(ball.is_queued_for_deletion(), "and can still hit another")
+		user.queue_free()
 		return 1
 
 	## Each drop of bricks has its own sizes and colours, the same on every

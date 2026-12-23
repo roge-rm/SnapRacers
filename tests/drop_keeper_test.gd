@@ -354,6 +354,55 @@ class Runner:
 		check(hit._left < INF and bricks[0].freeze and bricks[0]._left == INF, "it goes a moment later and the rest lie still")
 		await clear(made[host] + made[client] + [host, client, one.kart])
 
+	## A patch a shockwave slid ends in the host's spot on a client too, even
+	## when it slid somewhere else there, and the host goes by the new spot.
+	func _slid_online() -> void:
+		var ground := StaticBody3D.new()
+		ground.collision_layer = Kart.LAYER_WORLD
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(60, 1, 60)
+		shape.shape = box
+		ground.add_child(shape)
+		var track := TrackPath.load_file("res://data/tracks/hairpin_hall.json")
+		var at := track.point_at(100.0)
+		ground.position = at + Vector3.DOWN * 0.5
+		add_child(ground)
+		var lead := racer(0, track, 10.0)
+		var client := DropKeeper.new()
+		client.deciding = false
+		add_child(client)
+		client.remove_from_group("drop_keeper")
+		var host := keeper(track, [lead])
+		var sent := []
+		host.send_place = func(key: int, place: Transform3D, falling: bool) -> void:
+			sent.append(falling)
+			client.take_place(key, place, falling)
+		await frames(2)
+		var here := trap_at(at + Vector3.UP * 0.01, 50 * 65536)
+		var there := BrickTrap.new("marbles", 1)
+		there.position = at + Vector3(1.0, 0.01, 0.5)
+		add_child(there)
+		there._left = INF
+		client.add(there, 50 * 65536)
+		var was: float = host._items[0].spot
+		var pass_was: float = host._items[0].pass_at
+		var slide := track.forward_at(100.0) * 10.0
+		here.take_blast(here.global_transform, slide)
+		there.take_blast(there.global_transform, slide.rotated(Vector3.UP, 0.3))
+		await frames(120)
+		check(sent == [false], "the host says once where a slid patch stopped (%s)" % [sent])
+		check(here.global_position.distance_to(at) > 4.0 and there.global_transform.is_equal_approx(here.global_transform) and not there._moving, "and it's in the same place on a client")
+		var moved: float = host._items[0].spot - was
+		check(moved > 4.0 and absf(host._items[0].pass_at - pass_was - moved) < 0.01, "the leader has to pass its new spot (%.1f m on)" % moved)
+		# Thrown off the edge of the ground, it falls on both.
+		ground.queue_free()
+		await frames(2)
+		here.take_blast(here.global_transform, slide)
+		await frames(120)
+		check(sent == [false, true] and there._falling and there.collision_layer == 0, "one that slides off and falls does on a client too (%s)" % [sent])
+		await clear([here, there, host, client, lead.kart])
+
 	func _ready() -> void:
 		await _leader()
 		await _wear()
@@ -364,6 +413,7 @@ class Runner:
 		await _ai_sees_wear()
 		await _leader_finishes()
 		await _pile_online()
+		await _slid_online()
 		print("All drop keeper checks passed." if failures == 0 else "%d drop keeper checks failed." % failures)
 		get_tree().quit(1 if failures > 0 else 0)
 

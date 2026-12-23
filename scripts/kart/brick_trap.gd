@@ -11,8 +11,8 @@ extends StaticBody3D
 ##   (see Kart).
 ##
 ## Wheels feel it through the ground's "grip" and "drag", and a ghost drives
-## over it as if it isn't there ("trap"). A shield slides the whole patch
-## aside, and it stays where it comes to rest.
+## over it as if it isn't there ("trap"). A shield or a shockwave slides the
+## whole patch aside, and it stays where it comes to rest.
 
 ## Seconds it takes to shrink away.
 const SHRINK_TIME := 0.5
@@ -45,6 +45,8 @@ var _share := 1.0
 var _slide := Vector3.ZERO
 var _moving := false
 var _falling := false
+## Slid by a shockwave, so a DropKeeper is told where it ends up.
+var _blasted := false
 var _fall_speed := 0.0
 ## How much of gravity it falls with (see Kart.air_gravity).
 var gravity := 1.0
@@ -63,6 +65,9 @@ const GROUND_CLEAR := 0.01
 ## and m/s², so it moves a few metres and stops.
 const SHOVE_SPEED := 9.0
 const SHOVE_DAMP := 8.0
+## How fast a shockwave right beside it throws the patch, in m/s. Out at the
+## shockwave's reach it's 40% of this.
+const SHOCK_SPEED := 13.0
 ## Ground more than this far below the drop point, in metres, is fallen to.
 const DROP_SNAP := 1.5
 ## How much road a split's branch keeps clear beside anything dropped on it,
@@ -478,10 +483,53 @@ func shove_from(kart: Node3D) -> void:
 	if absf(lean) < 0.4:
 		lean = 1.0
 	var out := (side * signf(lean) + forward * 0.4).normalized()
-	_slide = out * SHOVE_SPEED
+	_start_slide(out * SHOVE_SPEED)
+
+
+func _start_slide(slide: Vector3) -> void:
+	_slide = slide
 	_moving = true
 	if _bent:
 		_flatten()
+
+
+## Slides every patch within `reach` metres straight away from a shockwave
+## at `at`, further the closer it is. Returns [drop key, place, slide] for
+## each, for other devices to do the same with (see take_blast()).
+static func blast(tree: SceneTree, at: Vector3, reach: float) -> Array:
+	var moves := []
+	for trap: BrickTrap in tree.get_nodes_in_group("traps"):
+		var away := trap.global_position - at
+		var far := away.length()
+		if far > reach:
+			continue
+		away = away.slide(trap.global_basis.y.normalized())
+		var out := away.normalized() if away.length() > 0.1 else trap.global_basis.x.normalized()
+		var slide := out * SHOCK_SPEED * (1.0 - far / reach * 0.6)
+		trap.take_blast(trap.global_transform, slide)
+		moves.append([trap.drop_key, trap.global_transform, slide])
+	return moves
+
+
+## Slides off from `place`, thrown by a shockwave at `slide` m/s.
+func take_blast(place: Transform3D, slide: Vector3) -> void:
+	global_transform = place
+	_blasted = true
+	_start_slide(slide)
+
+
+## Puts it where the host says its slide ended, on the ground or `falling`.
+func rest_at(place: Transform3D, falling: bool) -> void:
+	if not _moving and not falling and place.is_equal_approx(global_transform):
+		return
+	global_transform = place
+	_slide = Vector3.ZERO
+	_moving = falling
+	_falling = falling
+	collision_layer = 0 if falling else Kart.LAYER_WORLD
+	if not falling:
+		_fall_speed = 0.0
+		_fit()
 
 
 ## Other patches aren't ground, including ones above or below this one. Sticky
@@ -564,6 +612,7 @@ func _move(delta: float) -> void:
 			_land(landing)
 		else:
 			global_position = next
+	var was_sliding := _slide != Vector3.ZERO
 	_slide = _slide.move_toward(Vector3.ZERO, SHOVE_DAMP * delta)
 	if _slide.length() <= 0.15:
 		_slide = Vector3.ZERO
@@ -571,6 +620,12 @@ func _move(delta: float) -> void:
 		# At rest on curved road it settles onto it.
 		if not _moving:
 			_fit()
+		# The keeper hears when the slide stops, and again if it lands after.
+		if _blasted and (was_sliding or not _moving):
+			_blasted = _moving
+			var keeper := DropKeeper.find(get_tree())
+			if keeper != null:
+				keeper.settled(self)
 
 
 ## How far it reaches either side of its middle now, worn or not, in metres:

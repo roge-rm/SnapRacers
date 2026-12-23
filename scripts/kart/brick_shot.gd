@@ -5,7 +5,7 @@ extends RigidBody3D
 ## smoke, flies fast and nearly flat trailing fire, and the first kart it hits
 ## loses several parts and is shoved, with a bang. A homing brick knocks one
 ## part off, mostly a wheel, and beeps for the person it's after. It's gone
-## when its flight time runs out.
+## when its flight time runs out. A shockwave knocks either kind off course.
 
 const SPEED := 34.0
 ## A cannonball falls this much slower than everything else, so it flies
@@ -30,6 +30,15 @@ const BALL_RADIUS := 0.4
 const TRAIL_EVERY := 0.05
 ## Metres of flame streaming behind a cannonball.
 const FLAME_LENGTH := 2.6
+## A shockwave throws a shot away this fast and up this fast, in m/s, and it's
+## gone this many seconds later.
+const KNOCK_SPEED := 18.0
+const KNOCK_HOP := 8.0
+const KNOCK_LIFETIME := 1.5
+## Online, a shot that looks to have hit something here is kept hidden this
+## many seconds, since a shockwave on another device may have knocked it away
+## first.
+const HOLD_FOR := 1.0
 
 static var _hots: Dictionary = {}
 
@@ -39,6 +48,12 @@ var chasing: Kart
 var homing := false
 ## Seeds which part a homing brick takes, the same on every machine.
 var roll_seed := 0
+## Which shot it is, from its kart's grid slot and how many it's fired, the
+## same on every device, or -1 when no kart fired it.
+var shot_key := -1
+## Karts whose shockwaves knocked it away, which it goes through.
+var _spared: Array[Kart] = []
+var _air_gravity := 1.0
 ## How many warning beeps it's played, for the tests.
 var beeps := 0
 var _beep_wait := 0.0
@@ -54,6 +69,9 @@ static func fire(from: Kart, homing_ := false) -> BrickShot:
 	var shot := BrickShot.new()
 	shot.shooter = from
 	shot.homing = homing_
+	shot.shot_key = from.grid_slot * 65536 + from.shots
+	from.shots += 1
+	shot._air_gravity = from.air_gravity
 	shot.gravity_scale = DROP * from.air_gravity
 	if homing_:
 		shot.chasing = _kart_ahead(from)
@@ -156,10 +174,9 @@ func _ready() -> void:
 
 
 func _on_hit(body: Node) -> void:
-	if _spent or body == shooter:
+	if _spent or body == shooter or body in _spared:
 		return
 	if body is Kart:
-		_spent = true
 		# The hit arrives in the middle of a physics step, when shapes can't
 		# change, so the part comes off just after. A kart driven on another
 		# device loses it there instead, when its own copy of the brick hits.
@@ -170,21 +187,82 @@ func _on_hit(body: Node) -> void:
 				body.struck_by_cannon.call_deferred(linear_velocity)
 		if not homing:
 			CannonFx.bang.call_deferred(get_parent(), global_position)
-		queue_free()
+		_use_up(not body.remote)
 	elif body is BrickPile or body.get_parent() is BrickWall:
 		# Dropped bricks and walls get blasted away, which uses the shot up.
-		_spent = true
 		if homing:
 			var push := linear_velocity.normalized() * BrickPile.HOMING_SPEED
 			BrickPile.throw.call_deferred(body, push)
 		else:
 			BrickPile.blast(get_tree(), global_position, BrickPile.CANNON_REACH, BrickPile.CANNON_SPEED)
 			CannonFx.bang.call_deferred(get_parent(), global_position)
+		_use_up(get_parent().get("net") == null)
+
+
+## It's hit something, so it goes. When it isn't `certain`, it's hidden first
+## in case another device knocked it away (see HOLD_FOR).
+func _use_up(certain: bool) -> void:
+	_spent = true
+	if certain:
 		queue_free()
+		return
+	_age = 0.0
+	visible = false
+	# Shapes can't change in the middle of a physics step.
+	set_deferred("freeze", true)
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+
+
+## Knocks every shot in the air within `reach` metres away from `from`'s
+## shockwave. Returns [shot key, place, velocity] for each, for other devices
+## to do the same with (see knock_away()).
+static func blast(tree: SceneTree, from: Kart, reach: float) -> Array:
+	var moves := []
+	for shot: BrickShot in tree.get_nodes_in_group("gadget_shots"):
+		var away := shot.global_position - from.global_position
+		if shot._spent or away.length() > reach:
+			continue
+		away.y = 0.0
+		var out := away.normalized() if away.length() > 0.1 else from.global_basis.x
+		var velocity := out * KNOCK_SPEED + Vector3.UP * KNOCK_HOP
+		shot.knock_away(from, shot.global_position, velocity)
+		moves.append([shot.shot_key, shot.global_position, velocity])
+	return moves
+
+
+## The shot with this key in the air or hidden, or null.
+static func find(tree: SceneTree, key: int) -> BrickShot:
+	for shot: BrickShot in tree.get_nodes_in_group("gadget_shots"):
+		if shot.shot_key == key and not shot.is_queued_for_deletion():
+			return shot
+	return null
+
+
+## Thrown from `at` by `by`'s shockwave: it's after nobody now, falls like
+## anything else and goes through `by`.
+func knock_away(by: Kart, at: Vector3, velocity: Vector3) -> void:
+	chasing = null
+	_spent = false
+	_spared.append(by)
+	add_collision_exception_with(by)
+	visible = true
+	freeze = false
+	collision_layer = Kart.LAYER_HAZARD
+	collision_mask = Kart.LAYER_WORLD | Kart.LAYER_KARTS | Kart.LAYER_HAZARD
+	gravity_scale = _air_gravity
+	global_position = at
+	linear_velocity = velocity
+	angular_velocity = Vector3(velocity.z, 4.0, -velocity.x) * 0.5
+	_age = LIFETIME - KNOCK_LIFETIME
 
 
 func _physics_process(delta: float) -> void:
 	_age += delta
+	if _spent:
+		if _age > HOLD_FOR:
+			queue_free()
+		return
 	if _age > (HOMING_LIFETIME if chasing != null else LIFETIME):
 		if not homing:
 			get_parent().add_child(CannonFx.puff(global_position, 0.8, Color(0.6, 0.58, 0.55, 0.7), Color(0.5, 0.5, 0.5, 0.0), 0.5))

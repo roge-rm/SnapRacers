@@ -82,6 +82,9 @@ var racers: Array = []
 var deciding := true
 ## Called with a PackedInt32Array of [key, state] pairs this decided, online.
 var send := Callable()
+## Called with a patch's key, place and whether it's falling once a shockwave's
+## slide has ended here, online.
+var send_place := Callable()
 
 var _items: Array[Item] = []
 var _by_key := {}
@@ -162,6 +165,37 @@ func take_changes(changes: PackedInt32Array) -> void:
 			_apply(item, changes[i + 1])
 		else:
 			_early[key] = changes[i + 1]
+
+
+## The patch with this key, or null.
+func trap(key: int) -> BrickTrap:
+	var item: Item = _by_key.get(key)
+	if item == null or item.kind != TRAP or not is_instance_valid(item.nodes[0]):
+		return null
+	return item.nodes[0] as BrickTrap
+
+
+## A patch a shockwave slid has stopped, or is only falling now. The deciding
+## device goes by its new spot and tells the others where it is.
+func settled(patch: BrickTrap) -> void:
+	var item: Item = _by_key.get(patch.drop_key)
+	if not deciding or item == null:
+		return
+	if track != null and item.spot >= 0.0:
+		var spot := track.offset_of(patch.global_position, item.spot)
+		var moved := wrapf(spot - item.spot, -track.length * 0.5, track.length * 0.5)
+		item.spot = spot
+		if item.pass_at >= 0.0:
+			item.pass_at += moved
+	if send_place.is_valid():
+		send_place.call(patch.drop_key, patch.global_transform, patch._falling)
+
+
+## Where the host says a patch ended up.
+func take_place(key: int, place: Transform3D, falling: bool) -> void:
+	var patch := trap(key)
+	if patch != null:
+		patch.rest_at(place, falling)
 
 
 ## Where a spot is along the track's spine, or -1 with no track. Splits

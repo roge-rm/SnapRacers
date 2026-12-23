@@ -37,4 +37,14 @@ else
 	echo "$HOST_PUDDLES" ; echo "$JOIN_PUDDLES"
 	SAME=0
 fi
+# And the marbles their shockwaves slid have to have stopped in the same places.
+HOST_RESTS=$(grep -oE "marbles [0-9]+ rest at .*" /tmp/snapracers-net-host.log | sort)
+JOIN_RESTS=$(grep -oE "marbles [0-9]+ rest at .*" /tmp/snapracers-net-join.log | sort)
+if [ -n "$HOST_RESTS" ] && [ "$HOST_RESTS" = "$JOIN_RESTS" ]; then
+	echo "  ok    marbles slid by shockwaves stop in the same places for host and joiner"
+else
+	echo "  FAIL  marbles slid by shockwaves stop in the same places for host and joiner"
+	echo "$HOST_RESTS" ; echo "$JOIN_RESTS"
+	SAME=0
+fi
 [ $HOSTED -eq 0 ] && [ $JOIN -eq 0 ] && [ $SAME -eq 1 ]

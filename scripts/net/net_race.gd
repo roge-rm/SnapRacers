@@ -16,6 +16,8 @@ extends Node
 ## wreckage, bubble and bricks show up everywhere and a box is gone for all.
 ## Only a kart's own device decides whether it was hit, so a brick that
 ## misses on one screen and hits on another hurts it once, where it counts.
+## The device whose kart uses a shockwave decides which traps and shots it
+## knocks away, and the host says where each trap comes to rest.
 ##
 ## The host decides when karts finish, so everyone agrees on the order, and
 ## ends the race once everyone's home.
@@ -107,7 +109,19 @@ func _ready() -> void:
 	race.dropped.deciding = session.is_host()
 	if session.is_host():
 		race.dropped.send = func(changes: PackedInt32Array) -> void: session.drops_changed.rpc(changes)
+		race.dropped.send_place = func(key: int, place: Transform3D, falling: bool) -> void: session.drop_placed.rpc(key, place, falling)
 	session.race_ready(self)
+
+
+## Tells everyone what a shockwave from a kart driven here knocked away.
+func send_knocked(kart: Kart, traps: Array, shots: Array) -> void:
+	session.kart_event.rpc(_slot_of_kart(kart), "knocked", [traps, shots])
+
+
+## Whether these are [key, place, velocity] with no broken numbers, and each
+## place is of type `place_type`.
+static func _good_moves(moves: Variant, place_type: int) -> bool:
+	return moves is Array and moves.all(func(m): return m is Array and m.size() == 3 and m[0] is int and typeof(m[1]) == place_type and m[1].is_finite() and m[2] is Vector3 and m[2].is_finite())
 
 
 ## The host says go, and the countdown starts.
@@ -254,6 +268,9 @@ func got_event(sender: int, slot: int, kind: String, data: Variant) -> void:
 			var crossings: Array = race.builder.crossings
 			if data is Array and data.size() == 5 and int(data[0]) >= 0 and int(data[0]) < crossings.size():
 				crossings[int(data[0])].break_arm(int(data[1]), Vector3(data[2], data[3], data[4]))
+		"knocked":
+			if data is Array and data.size() == 2 and _good_moves(data[0], TYPE_TRANSFORM3D) and _good_moves(data[1], TYPE_VECTOR3):
+				race.take_knocked(kart, data[0], data[1])
 		"gadget":
 			var noise: String = Kart.GADGET_SOUNDS.get(str(data), "")
 			if noise != "":
@@ -293,6 +310,12 @@ func got_event(sender: int, slot: int, kind: String, data: Variant) -> void:
 func got_drops(changes: PackedInt32Array) -> void:
 	if not session.is_host():
 		race.dropped.take_changes(changes)
+
+
+## The host's word on where a patch a shockwave slid ended up.
+func got_drop_place(key: int, place: Transform3D, falling: bool) -> void:
+	if not session.is_host() and place.is_finite():
+		race.dropped.take_place(key, place, falling)
 
 
 ## The host's word that a kart's finished, and when.

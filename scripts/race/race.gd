@@ -1055,7 +1055,9 @@ func strike_from(kart: Kart) -> void:
 
 ## A shockwave from this kart shoves every kart near it that's driven here
 ## away. Over a network each device does the same for its own karts, when it
-## hears the kart used it (see NetRace). The burst shows everywhere.
+## hears the kart used it (see NetRace). The burst shows everywhere. Traps and
+## shots near it are knocked away by the kart's own device, which tells the
+## others where from and how fast.
 func shockwave_from(kart: Kart) -> void:
 	var ring := ShockRing.new()
 	ring.reach = Kart.SHOCK_REACH
@@ -1065,6 +1067,23 @@ func shockwave_from(kart: Kart) -> void:
 	for racer in racers:
 		if racer.kart != kart and is_instance_valid(racer.kart) and not racer.kart.remote:
 			racer.kart.shoved_from(kart.global_position)
+	if not kart.remote:
+		var traps := BrickTrap.blast(get_tree(), kart.global_position, Kart.SHOCK_REACH)
+		var shots := BrickShot.blast(get_tree(), kart, Kart.SHOCK_REACH)
+		if net != null and not (traps.is_empty() and shots.is_empty()):
+			net.send_knocked(kart, traps, shots)
+
+
+## What another device's shockwave from `kart` did to traps and shots.
+func take_knocked(kart: Kart, traps: Array, shots: Array) -> void:
+	for move in traps:
+		var trap := dropped.trap(move[0])
+		if trap != null:
+			trap.take_blast(move[1], move[2])
+	for move in shots:
+		var shot := BrickShot.find(get_tree(), move[0])
+		if shot != null:
+			shot.knock_away(kart, move[1], move[2])
 
 
 ## Everyone in order, with finishers by time and then the rest by how far

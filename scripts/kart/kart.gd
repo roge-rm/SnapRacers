@@ -421,6 +421,8 @@ var design: KartDesign
 var grid_slot := 0
 ## How many walls, bricks and traps it's dropped, which seeds how they look.
 var drops := 0
+## How many cannonballs and homing bricks it's fired, counted the same way.
+var shots := 0
 ## Driven by a person on this device, so a homing brick after it beeps.
 var hears_warnings := false
 ## Who's driving. Their weight goes into the kart, and their model sits in

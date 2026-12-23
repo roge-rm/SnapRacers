@@ -42,6 +42,8 @@ static func score(ai: AIDriver, kind: String, speed: float) -> float:
 		"dropper", "marbles", "wall", "spikes":
 			return _rear(ai, kind)
 		"shockwave":
+			if _chased(ai, Kart.SHOCK_REACH - 1.0):
+				return 3.5
 			var victims := 0
 			var close := false
 			for other in ai.others:
@@ -263,6 +265,14 @@ static func _collision(ai: AIDriver, include_rear: bool) -> bool:
 		var closest := gap + relative * time
 		var side := (kart.width() + other.width()) * 0.5 + 0.3
 		if absf(closest.dot(kart.global_basis.x)) < side and absf(closest.dot(kart.global_basis.z)) < 4.5 and (time > 0.05 or gap.length() < 4.0):
+			return true
+	return false
+
+
+## Whether a homing brick after it is within `reach` metres.
+static func _chased(ai: AIDriver, reach: float) -> bool:
+	for shot: BrickShot in ai.kart.get_tree().get_nodes_in_group("gadget_shots"):
+		if shot.chasing == ai.kart and not shot._spent and shot.global_position.distance_to(ai.kart.global_position) < reach:
 			return true
 	return false
 
