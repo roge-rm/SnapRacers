@@ -2109,14 +2109,6 @@ static func ground_drag(ground: float, offroad: float) -> float:
 	return 1.0 + (ground - 1.0) * (1.0 - offroad) if ground > 1.0 else ground
 
 
-## Works out how hard the kart was just knocked and which parts took it. A part
-## hit harder than it can take comes off in the next _physics_process, since
-## shapes can't change in the middle of a step.
-##
-## The knock is the kart's change of speed since the last step, minus what its
-## engine, tires, air and gravity did. The physics engine's contact impulses
-## come out well under the real knock, so they only share it out between the
-## parts that were touching something.
 ## Takes off the upward speed the body got from bumping into something past
 ## what it's allowed (see MOST_RISE), so hitting a wall, a curb or a stack of
 ## tires stops it or turns it instead of throwing it into the air.
@@ -2183,6 +2175,14 @@ func _break_barrier(state: PhysicsDirectBodyState3D, hit: Object, at: Vector3) -
 	return true
 
 
+## Works out how hard the kart was just knocked and which parts took it. A part
+## hit harder than it can take comes off in the next _physics_process, since
+## shapes can't change in the middle of a step.
+##
+## The knock is the kart's change of speed since the last step, minus what its
+## engine, tires, air and gravity did. The physics engine's contact impulses
+## come out well under the real knock, so they only share it out between the
+## parts that were touching something.
 func _feel_knocks(state: PhysicsDirectBodyState3D) -> void:
 	var count := state.get_contact_count()
 	for part in _impact.keys():

@@ -174,6 +174,18 @@ func _moving() -> void:
 	garage.cancel()
 	await frames(3)
 	check(garage.design.parts == parts and ui._changed.is_empty(), "cancelling a move leaves the kart and shows nothing")
+	garage.move_selected()
+	await frames(2)
+	garage._save()
+	check(garage.design.parts == parts, "saving in the middle of a move puts the part back first")
+	check(KartDesign.load_file(garage.saved_path if garage.saved_path != "" else Sharing.path_for(Sharing.KART, garage.design.name)).parts.size() == parts.size(), "and it's in the saved kart")
+	garage.move_selected()
+	await frames(2)
+	var made_with := []
+	garage.made = func(design: KartDesign) -> void: made_with.append(design.parts.duplicate(true))
+	garage._to_menu()
+	garage.made = Callable()
+	check(made_with == [parts], "and so does leaving")
 
 
 func _nowhere() -> void:

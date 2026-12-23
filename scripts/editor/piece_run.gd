@@ -52,6 +52,8 @@ static func with_copy(course: CourseDesign, added: Array, after: int) -> CourseD
 ## Why `added` can't go in after piece `after`, or "". What was already wrong
 ## with the course doesn't stop it. `track` is the course's track as it is.
 static func trouble(course: CourseDesign, track: TrackPath, added: Array, after: int) -> String:
+	if course.pieces.size() + added.size() > Sharing.MOST_PIECES:
+		return "A course can have up to %d pieces." % Sharing.MOST_PIECES
 	var made := with_copy(course, added, after)
 	var path := made.track()
 	var clashes := path.clashes(5.0, true)

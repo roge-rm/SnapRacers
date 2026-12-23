@@ -44,10 +44,12 @@ var layout := ""
 var mark := ""
 ## The ghost driving now, or null.
 var ghost: LapGhost
-## The best lap of this race or before it, in seconds, or 0. `kept` is its
-## recording, or null for a best lap with none.
+## The best lap there's a recording of, from this race or before it, in
+## seconds, or 0. `kept` is the recording. A record from before with none
+## doesn't count, so a slower lap can still get a ghost.
 var best := 0.0
 var kept: LapGhost
+var _loaded: LapGhost
 
 ## The race so far, with each lap that's no longer needed cut off the front.
 var _points := PackedVector3Array()
@@ -74,11 +76,10 @@ func _init(for_race: Race, on := true) -> void:
 	mark = LapGhost.course_mark(race.track)
 	_kart = racer.kart.design.to_dict()
 	_driver = (racer.kart.driver if racer.kart.driver != null else Kart.default_driver()).to_dict()
-	best = Records.best_lap(race.track_id, layout)
-	kept = LapGhost.load_for(race.track_id, layout, mark)
-	# Only the best lap's own ghost will do.
-	if kept != null and absf(kept.time - best) > 0.01:
-		kept = null
+	_loaded = LapGhost.load_for(race.track_id, layout, mark)
+	kept = _loaded
+	if kept != null:
+		best = kept.time
 	ghost = kept
 
 
@@ -128,10 +129,10 @@ func watch(delta: float) -> void:
 
 
 ## Saves the best lap if it was driven in this race. Called once the race is
-## done and the best times are kept.
+## done.
 func save() -> void:
 	watch(1.0 / Engine.physics_ticks_per_second)
-	if kept != null and absf(kept.time - Records.best_lap(race.track_id, layout)) < 0.001:
+	if kept != null and kept != _loaded:
 		kept.save(race.track_id, layout, mark)
 
 
@@ -145,8 +146,10 @@ func _sample() -> void:
 func _lap_done(took: float) -> void:
 	var began := race.time - took
 	if best <= 0.0 or took < best:
-		best = took
-		kept = _cut(began, race.time, took)
+		var cut := _cut(began, race.time, took)
+		if cut != null:
+			best = took
+			kept = cut
 	# This lap stays, in case you back over the line and carry on with it.
 	var spare := clampi(floori((began - _from) / _step), 0, _points.size() - 1)
 	_points = _points.slice(spare)

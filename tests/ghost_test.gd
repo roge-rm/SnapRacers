@@ -233,7 +233,7 @@ func _backing() -> void:
 	Records.add_time(COURSE, 100.0, 5.0)
 	await _start(Game.MODE_TIME_TRIAL)
 	var run := race.ghost_run
-	check(run.ghost == null and run.best == 5.0, "a best lap from before with no ghost has none")
+	check(run.ghost == null and run.best == 0.0, "a best lap from before with no ghost has none")
 	race.set_physics_process(false)
 	run.set_physics_process(false)
 	race.started = true
@@ -242,14 +242,16 @@ func _backing() -> void:
 	race.time = 0.0
 	p.laps = 0
 	p.offset = 1.0
+	# The recording starts before the line, as it does from the grid.
+	run.watch(1.0 / 60.0)
 	_pretend(p, 6.0)
-	check(run.kept == null and run.ghost == null, "a slower lap doesn't get one")
+	check(run.kept != null and absf(run.kept.time - 6.0) < 0.03, "your next lap gets one, even slower than the old record")
 	_pretend(p, 4.0)
 	check(run.kept != null and absf(run.kept.time - 4.0) < 0.03 and run.ghost == run.kept, "a faster one does")
 	# Back over the line, and on again a while later.
 	p.update(race.track.length - 1.0, race.time)
 	run.watch(1.0 / 60.0)
-	check(run.kept == null and run.best == 5.0 and p.lap_times.size() == 1, "backing over the line takes it away")
+	check(run.kept != null and absf(run.kept.time - 6.0) < 0.03 and p.lap_times.size() == 1, "backing over the line takes it away")
 	for i in 30:
 		_tick(run)
 	p.update(1.0, race.time)
@@ -277,7 +279,7 @@ func _backing() -> void:
 	check(FileAccess.get_file_as_bytes(LapGhost.path_of(COURSE)) == was, "a slower race leaves it alone")
 	Records.add_time(COURSE, 99.0, 1.0)
 	await _start(Game.MODE_TIME_TRIAL)
-	check(race.ghost_run.ghost == null, "a ghost that isn't the best lap isn't shown")
+	check(race.ghost_run.ghost != null, "a faster record with no recording doesn't hide it")
 	Records.use_file(RECORDS)
 	Game.set_reversed(true)
 	await _start(Game.MODE_TIME_TRIAL)

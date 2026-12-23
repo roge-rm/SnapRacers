@@ -233,6 +233,10 @@ func _refused() -> void:
 	editor.place_copy()
 	check(editor.course.pieces.size() == 2, "wherever it goes")
 	editor.cancel_copy()
+	var long := CourseDesign.new()
+	for i in Sharing.MOST_PIECES:
+		long.pieces.append({"type": "straight", "length": 1})
+	check("up to" in PieceRun.trouble(long, null, [long.pieces[0]], 0), "one past the most pieces a course can have is refused")
 	# A course that already runs into itself can still have road added clear of it.
 	_open([corner, corner, corner, corner, corner, {"type": "straight", "length": 3}, {"type": "straight", "length": 3}])
 	check(not editor.track.clashes(5.0, true).is_empty(), "with a course that already runs into itself")

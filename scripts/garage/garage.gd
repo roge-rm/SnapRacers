@@ -776,6 +776,8 @@ func _start_bike() -> void:
 
 
 func _share() -> void:
+	if not _moving.is_empty():
+		cancel()
 	if design.parts.is_empty():
 		return
 	ShareWindow.open(Sharing.envelope_for(Sharing.KART, design.to_dict()), ui)
@@ -791,6 +793,8 @@ func _open_import() -> void:
 
 
 func _save() -> void:
+	if not _moving.is_empty():
+		cancel()
 	if design.name.strip_edges() == "":
 		design.name = "My kart"
 	var path := ""
@@ -841,6 +845,8 @@ func _race() -> void:
 
 
 func _to_menu() -> void:
+	if not _moving.is_empty():
+		cancel()
 	if made.is_valid():
 		made.call(design)
 		return
