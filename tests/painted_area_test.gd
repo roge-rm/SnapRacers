@@ -161,6 +161,7 @@ func _initialize() -> void:
 
 	_check_kept_water()
 	_check_mirrored_paint()
+	_check_meshes()
 	print("All painted area checks passed." if failures == 0 else "%d painted area checks failed." % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -251,3 +252,60 @@ func _check_mirrored_paint() -> void:
 			covers_dry = covers_dry or Geometry2D.is_point_in_polygon(dry, triangle)
 	check(covers_wet and not covers_dry and faces_up, "the reflected lava mesh faces up and follows the hazard edge")
 	scenery.free()
+
+
+## The meshes cover the ground each type's field says is its own, and
+## nothing else, wherever types meet or squares touch at their corners.
+func _check_meshes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var types := ["water", "mud", "sand", "ice"]
+	var looks := {}
+	for k in types.size():
+		looks[types[k]] = [Color.WHITE, Color.WHITE, 0, 1, k, k]
+	for mirrored in [false, true]:
+		var areas := PaintedAreas.new()
+		for z in 9:
+			for x in 9:
+				if rng.randf() < 0.6:
+					areas.set_square(Vector2i(x - 4, z - 4), types[rng.randi() % types.size()])
+		if mirrored:
+			# Across a line at 20 degrees, 3 m from the middle.
+			var turn := deg_to_rad(40.0)
+			areas.grid_to_world = Transform2D(Vector2(cos(turn), sin(turn)), Vector2(sin(turn), -cos(turn)), Vector2(-sin(turn * 0.5), cos(turn * 0.5)) * 6.0)
+		var water := DeepWater.new()
+		water.paint = areas
+		water.paint_tops = areas.surface_levels(func(_x: float, _z: float) -> float: return 0.0)
+		var flat := func(_x: float, _z: float) -> float: return 0.0
+		var drawn := {}
+		var up := true
+		for draw in PaintMesher.new(areas, null, water, flat, 0.0).build(looks):
+			var type: String = types[draw.grain]
+			for i in range(0, draw.order.size(), 3):
+				var triangle := PackedVector2Array()
+				for j in 3:
+					var p := draw.points[draw.order[i + j]]
+					triangle.append(Vector2(p.x, p.z))
+				up = up and (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]) > 0.0
+				drawn[triangle] = type
+		var tried := 0
+		var wrong := 0
+		for n in 1500:
+			var at := areas.world_at(Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0)))
+			var kind := areas.kind_at(at.x, at.y)
+			var level := areas.level_at(at.x, at.y)
+			# Not right on an edge, which the mesh cuts straight across.
+			var ahead := level
+			for type: String in types:
+				if type != kind:
+					ahead = minf(ahead, level - areas.field_at(at.x, at.y, type))
+			if (kind != "" and (level < 0.33 or ahead < 0.12)) or (kind == "" and types.any(func(type: String) -> bool: return areas.field_at(at.x, at.y, type) > 0.17)):
+				continue
+			tried += 1
+			var found := []
+			for triangle: PackedVector2Array in drawn:
+				if Geometry2D.point_is_inside_triangle(at, triangle[0], triangle[1], triangle[2]) and not drawn[triangle] in found:
+					found.append(drawn[triangle])
+			if found != ([kind] if kind != "" else []):
+				wrong += 1
+		check(up and tried > 800 and wrong == 0, "%s: the meshes cover just the ground their types' fields do (%d spots, %d wrong)" % ["mirrored" if mirrored else "plain", tried, wrong])

@@ -64,6 +64,8 @@ var origin := Vector2.ZERO
 var cols := 0
 var rows := 0
 var heights := PackedFloat32Array()
+## The ground's normal at each point, for what's laid on it.
+var normals := PackedVector3Array()
 ## How high each painted pool of water or lava sits, as square -> height (see
 ## PaintedAreas.surface_levels()).
 var paint_levels := {}
@@ -481,7 +483,6 @@ func _spread(use: Callable) -> Array:
 
 func _ready() -> void:
 	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
 	vertices.resize(cols * rows)
 	normals.resize(cols * rows)
 	for z in rows:

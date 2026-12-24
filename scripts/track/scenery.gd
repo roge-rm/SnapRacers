@@ -118,8 +118,7 @@ const LIGHT_EVERY := 12.0
 ## on each side.
 const LAMP_EVERY := 20.0
 ## Painted ground (see PaintedAreas) lies this far above the ground, and a
-## pool of water or lava this far above its level. Its field is sampled every
-## PAINT_STEP metres.
+## pool of water or lava this far above its level.
 const PAINT_LIFT := 0.07
 ## Lava and slime light the ground round them at night from spots this far
 ## apart along their edge and this high over them, in metres.
@@ -131,7 +130,6 @@ const BALE_EVERY := 2.8
 const JUMP_CLEAR := 3.0
 ## The colour of the glow round each type that burns.
 const GLOW_LIGHT := {"lava": Color("#ff7a2e"), "slime": Color("#9cf060")}
-const PAINT_STEP := 2.0
 ## The pattern on each painted type and on its edge band (see "grain" in
 ## BrickShaders.BLOCK): 1 mud, 2 gravel, 3 sand, 4 ice, 5 crust, 6 lava,
 ## 7 slime, 8 grass. Water has the sea's own surface.
@@ -2292,158 +2290,18 @@ static func float_water(path: TrackPath) -> DeepWater:
 	return out
 
 
-## One mesh for the middle of each painted type and one for its edge band, cut
-## from the field sampled every PAINT_STEP metres (see PaintedAreas). Where
-## two types meet, each takes the side where its field is stronger. Water and
-## lava lie flat at their pool's level, over its whole edge on hills so the
-## shore is where the ground comes up through it; the rest lies on the ground.
+## The painted ground's meshes (see PaintMesher), in the theme's colours.
 func _build_paint() -> void:
 	if paint.is_empty():
 		return
-	var step := PAINT_STEP
-	var base := paint.grid_to_world * terrain.origin if terrain != null else Vector2.ZERO
-	var reach := PaintedAreas.BLUR * 0.5 + step
-	# Each type's field at every node near a square, added up square by square:
-	# node -> its row in `weights`, which has a slot per type.
-	var names: Array = []
-	for type: String in paint.squares.values():
-		if not type in names:
-			names.append(type)
-	var kinds := names.size()
-	var rows := {}
-	var nodes: Array[Vector2i] = []
-	var weights := PackedFloat32Array()
-	var half := PaintedAreas.BLUR * 0.5
-	var share := 1.0 / (PaintedAreas.BLUR * PaintedAreas.BLUR)
-	for square: Vector2i in paint.squares:
-		var t := names.find(paint.squares[square])
-		var lo := Vector2(square) * PaintedAreas.CELL
-		var hi := lo + Vector2.ONE * PaintedAreas.CELL
-		var a := ((lo - Vector2.ONE * reach - base) / step).floor()
-		var b := ((hi + Vector2.ONE * reach - base) / step).ceil()
-		for z in range(int(a.y), int(b.y) + 1):
-			var at_z := base.y + z * step
-			var oz := maxf(0.0, minf(at_z + half, hi.y) - maxf(at_z - half, lo.y))
-			for x in range(int(a.x), int(b.x) + 1):
-				var node := Vector2i(x, z)
-				var row: int = rows.get(node, -1)
-				if row < 0:
-					row = rows.size()
-					rows[node] = row
-					nodes.append(node)
-					weights.resize(weights.size() + kinds)
-				var at_x := base.x + x * step
-				var ox := maxf(0.0, minf(at_x + half, hi.x) - maxf(at_x - half, lo.x))
-				weights[row * kinds + t] += ox * oz * share
-	# The strongest field at each node and the next strongest, so a type can
-	# tell how far it's ahead of the others there.
-	var best := PackedFloat32Array()
-	var best_type := PackedInt32Array()
-	var second := PackedFloat32Array()
-	best.resize(nodes.size())
-	best_type.resize(nodes.size())
-	second.resize(nodes.size())
-	# The cells each type reaches EDGE in at some corner, by the cell's first
-	# corner.
-	var reached: Array[Dictionary] = []
-	for t in kinds:
-		reached.append({})
-	var cell: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
-	for row in nodes.size():
-		var first := 0.0
-		var next := 0.0
-		var first_type := -1
-		for t in kinds:
-			var w := weights[row * kinds + t]
-			if w > first:
-				next = first
-				first = w
-				first_type = t
-			elif w > next:
-				next = w
-			if w >= PaintedAreas.EDGE:
-				for c in cell:
-					reached[t][nodes[row] - c] = true
-		best[row] = first
-		best_type[row] = first_type
-		second[row] = next
-	for t in kinds:
-		var type: String = names[t]
-		var info: Dictionary = PaintedAreas.TYPES[type]
-		var pool: bool = info.effect != ""
-		var hills := terrain != null
-		var middle: Array = []
-		var band: Array = []
-		# Whole cells in a flat middle, by row, joined up into strips after.
-		var full := {}
-		for node: Vector2i in reached[t]:
-			var corners: Array[Vector4] = []
-			var top := 0.0
-			var low := INF
-			var apart := INF
-			for c in cell:
-				var row: int = rows.get(node + c, -1)
-				var own := 0.0
-				var other := 0.0
-				if row >= 0:
-					own = weights[row * kinds + t]
-					other = second[row] if best_type[row] == t else best[row]
-				var at := base + Vector2(node + c) * step
-				corners.append(Vector4(at.x, at.y, own, own - other))
-				top = maxf(top, own)
-				low = minf(low, own)
-				apart = minf(apart, own - other)
-			if top < PaintedAreas.EDGE:
-				continue
-			var shore := false
-			if pool and hills:
-				var first := paint.world_at(Vector2(corners[0].x, corners[0].y))
-				var level := water.paint_top(first.x, first.y) - PAINT_LIFT
-				for corner: Vector4 in corners:
-					var at := paint.world_at(Vector2(corner.x, corner.y))
-					shore = shore or terrain.surface_at(at.x, at.y) > level - 0.05
-			if low >= PaintedAreas.DEEP and apart >= 0.0 and (not hills or (pool and not shore)):
-				if not full.has(node.y):
-					full[node.y] = []
-				full[node.y].append(node.x)
-				continue
-			for tri in [[0, 1, 2], [1, 3, 2]]:
-				var piece: Array[Vector4] = [corners[tri[0]], corners[tri[1]], corners[tri[2]]]
-				piece = _clip(piece, 2, PaintedAreas.EDGE, true)
-				if apart < 0.0:
-					piece = _clip(piece, 3, 0.0, true)
-				if piece.size() < 3:
-					continue
-				if pool and hills:
-					middle.append(piece)
-					# The edge lies on the ground wherever that comes up to the
-					# pool's level, and the pool covers the rest.
-					if shore:
-						band.append(piece)
-				else:
-					middle.append(_clip(piece, 2, PaintedAreas.DEEP, true))
-				band.append(_clip(piece, 2, PaintedAreas.DEEP, false))
-		for z: int in full:
-			var xs: Array = full[z]
-			xs.sort()
-			var from: int = xs[0]
-			for k in xs.size():
-				if k + 1 < xs.size() and xs[k + 1] == xs[k] + 1:
-					continue
-				var a := base + Vector2(from, z) * step
-				var b := base + Vector2(xs[k] + 1, z + 1) * step
-				middle.append([Vector4(a.x, a.y, 1, 1), Vector4(b.x, a.y, 1, 1), Vector4(b.x, b.y, 1, 1), Vector4(a.x, b.y, 1, 1)])
-				if k + 1 < xs.size():
-					from = xs[k + 1]
-		var grain: Array = PAINT_GRAIN[type]
-		var surface := SceneryKit.WATER if info.surface == "water" else SceneryKit.GROUND
+	var looks := {}
+	for type: String in PaintedAreas.TYPES:
 		var colours := paint_colours(type, theme)
-		var mesh := _paint_mesh(middle, pool)
-		if mesh != null:
-			_flat_draw(mesh, colours[0], surface, grain[0]).name = "Paint %s" % type
-		mesh = _paint_mesh(band, false)
-		if mesh != null:
-			_flat_draw(mesh, colours[1], SceneryKit.GROUND, grain[1]).name = "Paint %s edge" % type
+		var grain: Array = PAINT_GRAIN[type]
+		var surface := SceneryKit.WATER if PaintedAreas.TYPES[type].surface == "water" else SceneryKit.GROUND
+		looks[type] = [colours[0], colours[1], surface, SceneryKit.GROUND, grain[0], grain[1]]
+	for draw in PaintMesher.new(paint, terrain, water, ground, PAINT_LIFT).build(looks):
+		_flat_draw(draw.mesh(), Color.WHITE, draw.surface, draw.grain).name = draw.name
 
 
 ## A painted type's colour and its edge's on a theme. Grass is the theme's
@@ -2513,99 +2371,6 @@ func _paint_lamps() -> void:
 		var middle := paint.world_at(PaintedAreas.middle_of(square))
 		lamp_colours[lamps.size()] = GLOW_LIGHT.get(paint.squares[square], CourseLamps.COLOUR)
 		lamps.append(Vector3(middle.x, water.paint_top(middle.x, middle.y) + PAINT_LAMP_HEIGHT, middle.y))
-
-
-## What's left of a flat polygon of (x, z, field, field less the strongest
-## other type's) on one side of `cut` in component `which`: at or above it,
-## or at or below.
-static func _clip(piece: Array[Vector4], which: int, cut: float, above: bool) -> Array[Vector4]:
-	var count := piece.size()
-	# All on one side is the usual case, and needs no new corners.
-	var kept := 0
-	for i in count:
-		if (piece[i][which] - cut) * (1.0 if above else -1.0) >= 0.0:
-			kept += 1
-	if kept == count:
-		return piece
-	var out: Array[Vector4] = []
-	if kept == 0:
-		return out
-	for i in count:
-		var a := piece[i]
-		var b := piece[(i + 1) % count]
-		var va := (a[which] - cut) * (1.0 if above else -1.0)
-		var vb := (b[which] - cut) * (1.0 if above else -1.0)
-		if va >= 0.0:
-			out.append(a)
-		if (va >= 0.0) != (vb >= 0.0):
-			out.append(a.lerp(b, va / (va - vb)))
-	return out
-
-
-## A mesh of flat polygons (see _clip()): a pool's at its level, the rest on
-## the ground with its slope, PAINT_LIFT up. Null if there's nothing.
-func _paint_mesh(pieces: Array, pool: bool) -> ArrayMesh:
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var order := PackedInt32Array()
-	# Most corners are shared by several pieces, so each one is placed once:
-	# where it is -> its index.
-	var placed := {}
-	var slopes := {}
-	var handedness := paint.grid_to_world.determinant()
-	for piece: Array in pieces:
-		for i in range(1, piece.size() - 1):
-			var corners := [piece[0], piece[i], piece[i + 1]]
-			# Facing up, whichever way round they came.
-			var a := Vector2(corners[0].x, corners[0].y)
-			var turn := (Vector2(corners[1].x, corners[1].y) - a).cross(Vector2(corners[2].x, corners[2].y) - a)
-			if absf(turn) < 0.0001:
-				continue
-			if turn * handedness < 0.0:
-				corners = [corners[0], corners[2], corners[1]]
-			for c: Vector4 in corners:
-				var key := Vector2(c.x, c.y)
-				var index: int = placed.get(key, -1)
-				if index < 0:
-					index = points.size()
-					placed[key] = index
-					var at := paint.world_at(key)
-					if pool:
-						points.append(Vector3(at.x, water.paint_top(at.x, at.y), at.y))
-						normals.append(Vector3.UP)
-					else:
-						points.append(Vector3(at.x, _paint_ground(at.x, at.y) + PAINT_LIFT, at.y))
-						normals.append(_paint_normal(at.x, at.y, slopes))
-				order.append(index)
-	if order.is_empty():
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = order
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-func _paint_ground(x: float, z: float) -> float:
-	return terrain.surface_at(x, z) if terrain != null else ground.call(x, z)
-
-
-## The ground's normal at the nearest point of the hills' grid, kept in
-## `slopes` by that point.
-func _paint_normal(x: float, z: float, slopes: Dictionary) -> Vector3:
-	if terrain == null:
-		return Vector3.UP
-	var d := Terrain.CELL
-	var node := Vector2i(roundi((x - terrain.origin.x) / d), roundi((z - terrain.origin.y) / d))
-	var normal: Vector3 = slopes.get(node, Vector3.ZERO)
-	if normal == Vector3.ZERO:
-		var at := terrain.origin + Vector2(node) * d
-		normal = Vector3(_paint_ground(at.x - d, at.y) - _paint_ground(at.x + d, at.y), d * 2.0, _paint_ground(at.x, at.y - d) - _paint_ground(at.x, at.y + d)).normalized()
-		slopes[node] = normal
-	return normal
 
 
 ## The hall around an indoor course: its walls with a coloured band round

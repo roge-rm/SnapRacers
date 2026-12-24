@@ -279,7 +279,7 @@ func inside(x: float, z: float) -> bool:
 
 ## Whether any painted area is at the point or within `room` metres of it.
 func covered(at: Vector3, room := 0.0) -> bool:
-	if squares.is_empty():
+	if squares.is_empty() or not _near(at, room):
 		return false
 	if kind_at(at.x, at.z) != "":
 		return true
@@ -289,6 +289,18 @@ func covered(at: Vector3, room := 0.0) -> bool:
 		var angle := k * TAU / 8.0
 		if kind_at(at.x + cos(angle) * room, at.z + sin(angle) * room) != "":
 			return true
+	return false
+
+
+## Whether there's a square close enough to `at` for its field to reach within
+## `room` metres of it. Far from any paint that's all covered() has to read.
+func _near(at: Vector3, room: float) -> bool:
+	var spot := grid_to_world * Vector2(at.x, at.z)
+	var reach := maxf(room, 0.0) + BLUR * 0.5 + 0.01
+	for z in range(floori((spot.y - reach) / CELL), floori((spot.y + reach) / CELL) + 1):
+		for x in range(floori((spot.x - reach) / CELL), floori((spot.x + reach) / CELL) + 1):
+			if squares.has(Vector2i(x, z)):
+				return true
 	return false
 
 
