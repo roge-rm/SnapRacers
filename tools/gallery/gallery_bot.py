@@ -39,7 +39,7 @@ import urllib.request
 
 API = "https://discord.com/api/v10"
 USER_AGENT = "SnapRacersGalleryBot/1.0"
-MAX_FILE = 1024 * 1024
+MAX_FILE = 3 * 1024 * 1024    # as Sharing.MOST_BYTES in the game
 MAX_ZIP = 8 * 1024 * 1024
 MAX_DOWNLOADS = 16 * 1024 * 1024
 MAX_ZIP_MEMBERS = 50
@@ -848,7 +848,7 @@ def zip_members(data, name=""):
                 log("zip %s: member unreadable: %s" % (name, e))
                 continue
             if len(body) > MAX_FILE:
-                log("zip %s: a file is over 1 MB, left out" % name)
+                log("zip %s: a file is over %d MB, left out" % (name, MAX_FILE >> 20))
                 continue
             total += len(body)
             if total > MAX_ZIP_TOTAL:

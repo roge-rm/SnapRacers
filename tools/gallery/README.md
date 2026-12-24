@@ -5,7 +5,7 @@ Reads the forum channel on Discord, and a week after a post it checks what's in 
 ## What counts in a post
 
 - Only the poster's newest message with a .json, a .zip or a SNAPRACERS: code counts. Other people's messages are ignored, and the first message can be just a picture.
-- Everything in that message is checked on its own: each `SNAPRACERS:` ... `.` code in the text, each .json (1 MB at most) and each .json inside each .zip (8 MB at most). A zip can hold 50 files, 1 MB each and 16 MB in all. Only the ones that pass are listed, up to 200 per post, and the same file twice is listed once.
+- Everything in that message is checked on its own: each `SNAPRACERS:` ... `.` code in the text, each .json (3 MB at most) and each .json inside each .zip (8 MB at most). A zip can hold 50 files, 1 MB each and 16 MB in all. Only the ones that pass are listed, up to 200 per post, and the same file twice is listed once.
 - The week counts from that message, or from its last edit if later.
 - A listed version stays listed. A newer message or an edit replaces it once it has waited its own week.
 - Deleting the thread, or the message the listed version came from, takes the post off on the next run. If a newer version is already in the queue, the post waits for it: it's listed if anything in it passes, and taken off if not.
