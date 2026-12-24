@@ -148,8 +148,8 @@ func _network() -> void:
 	var net := NetSession.new()
 	get_tree().root.add_child(net)
 	net.ended.connect(func(_reason: String): refused += 1)
-	check(NetSession.VERSION == 37 and Sharing.VERSION == 1, "curb ramps require network protocol 37 and keep sharing format 1")
-	check(net._check({"version": 36}).contains("different version") and net._check({"version": 37, "players": []}) == "Nobody to race.", "online peers reject protocol 36 and accept the protocol 37 handshake")
+	check(NetSession.VERSION == 38 and Sharing.VERSION == 1, "curb ramps require network protocol 38 and keep sharing format 1")
+	check(net._check({"version": 37}).contains("different version") and net._check({"version": 38, "players": []}) == "Nobody to race.", "online peers reject protocol 37 and accept the protocol 38 handshake")
 	var bad := _course()
 	bad.start[3] = 0.25
 	var values: Array = [bad]

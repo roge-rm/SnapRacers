@@ -63,7 +63,7 @@ func _run() -> void:
 	check(partial.close_up(1, 1000) == [QUARTER], "automatic closing can fill an exact eight-metre gap")
 	var net := NetSession.new()
 	add_child(net)
-	check(NetSession.VERSION == 37 and net._check({"version": 36}).contains("different version") and net._check({"version": 37, "players": []}) == "Nobody to race.", "current online peers accept curb ramps and reject protocol 36")
+	check(NetSession.VERSION == 38 and net._check({"version": 37}).contains("different version") and net._check({"version": 38, "players": []}) == "Nobody to race.", "current online peers accept curb ramps and reject protocol 37")
 	net.queue_free()
 	print("%d quarter-straight checks passed, %d failed." % [checks - failures, failures])
 	get_tree().quit(1 if failures else 0)

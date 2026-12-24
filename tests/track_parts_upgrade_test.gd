@@ -225,7 +225,7 @@ func _hosts(ready: Dictionary, cup: Dictionary) -> void:
 	invalid.pieces[1].length = 1
 	var net := NetSession.new()
 	get_tree().root.add_child(net)
-	check(NetSession.VERSION == 37 and net._check({"version": 36}).contains("different version") and net._check({"version": 37}) == "Nobody to race.", "current online peers accept curb ramps and reject protocol 36")
+	check(NetSession.VERSION == 38 and net._check({"version": 37}).contains("different version") and net._check({"version": 38}) == "Nobody to race.", "current online peers accept curb ramps and reject protocol 37")
 	net._begin({"course": invalid})
 	check(net.setup.is_empty() and net.last_problem == "The host's course can't be built.", "online raw validation rejects a malformed fixed-length piece before construction")
 	net.free()
