@@ -463,10 +463,11 @@ func overlaps_shield(at: Vector3) -> bool:
 
 
 ## Slides the patch off the kart along the road. One shove: it coasts to a
-## stop and stays.
-func shove_from(kart: Node3D) -> void:
+## stop and stays. Returns [drop key, place, slide] for other devices to do
+## the same with (see take_blast()), or nothing if it's already sliding.
+func shove_from(kart: Node3D) -> Array:
 	if _slide.length() > 0.5:
-		return
+		return []
 	var up := global_basis.y.normalized()
 	var away := (global_position - kart.global_position).slide(up)
 	var side := kart.global_basis.x.slide(up)
@@ -483,7 +484,9 @@ func shove_from(kart: Node3D) -> void:
 	if absf(lean) < 0.4:
 		lean = 1.0
 	var out := (side * signf(lean) + forward * 0.4).normalized()
-	_start_slide(out * SHOVE_SPEED)
+	var place := global_transform
+	take_blast(place, out * SHOVE_SPEED)
+	return [drop_key, place, out * SHOVE_SPEED]
 
 
 func _start_slide(slide: Vector3) -> void:
@@ -511,7 +514,7 @@ static func blast(tree: SceneTree, at: Vector3, reach: float) -> Array:
 	return moves
 
 
-## Slides off from `place`, thrown by a shockwave at `slide` m/s.
+## Slides off from `place`, thrown by a shockwave or a shield at `slide` m/s.
 func take_blast(place: Transform3D, slide: Vector3) -> void:
 	global_transform = place
 	_blasted = true

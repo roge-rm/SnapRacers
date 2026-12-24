@@ -77,6 +77,7 @@ func add(slot: int, racer: Race.Racer, owner: int) -> void:
 	# It sends what it went into. Older copies of the game ignore it and splash.
 	kart.splashed.connect(func(what: String) -> void: session.kart_event.rpc(slot, "splash", what))
 	kart.gadget_used.connect(func(kind: String) -> void: session.kart_event.rpc(slot, "gadget", kind))
+	kart.shoved_trap.connect(func(move: Array) -> void: send_knocked(kart, [move], []))
 	kart.towed.connect(func(to: Kart) -> void: session.kart_event.rpc(slot, "tow", _slot_of_kart(to)))
 	kart.took_box.connect(func(box: int) -> void: session.kart_event.rpc(slot, "box", box))
 	kart.broke_barrier.connect(func(crossing: int, arm: int, velocity: Vector3) -> void:
@@ -113,7 +114,8 @@ func _ready() -> void:
 	session.race_ready(self)
 
 
-## Tells everyone what a shockwave from a kart driven here knocked away.
+## Tells everyone what a kart driven here knocked away with a shockwave or
+## its shield.
 func send_knocked(kart: Kart, traps: Array, shots: Array) -> void:
 	session.kart_event.rpc(_slot_of_kart(kart), "knocked", [traps, shots])
 

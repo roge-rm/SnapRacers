@@ -6,6 +6,8 @@
 # takes a minute and a half.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+# With NET_PORT set, more than one can run at once.
+LOGS="/tmp/snapracers-net${NET_PORT:+-$NET_PORT}"
 GODOT="tools/godot/Godot_v4.7.2-stable_linux.x86_64"
 # Each run gets its own empty game data folder, deleted at the end.
 mkdir -p build/creations
@@ -14,10 +16,10 @@ XDG_DATA_HOME=$(mktemp -d "$PWD/build/creations/net-profile.XXXXXX")
 HOST=""
 trap '[ -n "$HOST" ] && kill "$HOST" 2>/dev/null; rm -rf -- "$XDG_DATA_HOME"' EXIT
 # The host gives up after 11 minutes, so a joiner that fails early can't leave it hanging.
-timeout 660 "$GODOT" --headless --path . res://tests/net_test.tscn -- host > /tmp/snapracers-net-host.log 2>&1 &
+timeout 660 "$GODOT" --headless --path . res://tests/net_test.tscn -- host > "$LOGS-host.log" 2>&1 &
 HOST=$!
 sleep 2
-timeout 600 "$GODOT" --headless --path . res://tests/net_test.tscn -- join > /tmp/snapracers-net-join.log 2>&1
+timeout 600 "$GODOT" --headless --path . res://tests/net_test.tscn -- join > "$LOGS-join.log" 2>&1
 JOIN=$?
 # A joiner that's given up leaves the host nobody to race.
 if [ $JOIN -ne 0 ]; then
@@ -25,11 +27,11 @@ if [ $JOIN -ne 0 ]; then
 fi
 wait $HOST
 HOSTED=$?
-grep -hE "^  (ok|FAIL)|order:|passed|failed|SCRIPT ERROR" /tmp/snapracers-net-host.log /tmp/snapracers-net-join.log
+grep -hE "^  (ok|FAIL)|order:|passed|failed|SCRIPT ERROR" "$LOGS-host.log" "$LOGS-join.log"
 # Both copies have to have had the same puddles at each level of the build-up
 # they both saw. One that's running behind can miss the first level.
-HOST_PUDDLES=$(grep -oE "puddles at [0-9]+%: -?[0-9]+" /tmp/snapracers-net-host.log)
-JOIN_PUDDLES=$(grep -oE "puddles at [0-9]+%: -?[0-9]+" /tmp/snapracers-net-join.log)
+HOST_PUDDLES=$(grep -oE "puddles at [0-9]+%: -?[0-9]+" "$LOGS-host.log")
+JOIN_PUDDLES=$(grep -oE "puddles at [0-9]+%: -?[0-9]+" "$LOGS-join.log")
 SAME=1
 SEEN=$(join -t: <(sort <<< "$HOST_PUDDLES") <(sort <<< "$JOIN_PUDDLES"))
 LEVELS=$(grep -c . <<< "$SEEN")
@@ -41,8 +43,8 @@ else
 	SAME=0
 fi
 # And the marbles their shockwaves slid have to have stopped in the same places.
-HOST_RESTS=$(grep -oE "marbles [0-9]+ rest at .*" /tmp/snapracers-net-host.log | sort)
-JOIN_RESTS=$(grep -oE "marbles [0-9]+ rest at .*" /tmp/snapracers-net-join.log | sort)
+HOST_RESTS=$(grep -oE "marbles [0-9]+ rest at .*" "$LOGS-host.log" | sort)
+JOIN_RESTS=$(grep -oE "marbles [0-9]+ rest at .*" "$LOGS-join.log" | sort)
 if [ -n "$HOST_RESTS" ] && [ "$HOST_RESTS" = "$JOIN_RESTS" ]; then
 	echo "  ok    marbles slid by shockwaves stop in the same places for host and joiner"
 else

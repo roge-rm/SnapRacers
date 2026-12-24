@@ -1074,7 +1074,8 @@ func shockwave_from(kart: Kart) -> void:
 			net.send_knocked(kart, traps, shots)
 
 
-## What another device's shockwave from `kart` did to traps and shots.
+## What a shockwave or shield did to traps and shots on the device that
+## drives `kart`.
 func take_knocked(kart: Kart, traps: Array, shots: Array) -> void:
 	for move in traps:
 		var trap := dropped.trap(move[0])

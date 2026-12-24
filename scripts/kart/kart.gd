@@ -23,6 +23,8 @@ signal broke_scenery(group: int, at: Vector3, velocity: Vector3)
 signal broke_barrier(crossing: int, arm: int, velocity: Vector3)
 ## Its lost parts are back on, after a reset or from a repair kit.
 signal repaired
+## Its shield slid a dropped patch away: [drop key, place, slide].
+signal shoved_trap(move: Array)
 ## It drove into deep water (see sink()), so others can see the splash, or
 ## the smoke for lava and slime. `kind` is what DeepWater.kind said it was.
 signal splashed(kind: String)
@@ -2548,11 +2550,16 @@ func _shield_blocks() -> void:
 		var out := away.normalized() if away.length() > 0.25 else -global_basis.z
 		var carry := linear_velocity.slide(up)
 		BrickPile.throw(body, out * SHIELD_SHOVE + up * SHIELD_HOP + carry * 0.25)
+	# Over a network the kart's own device slides patches and tells the others.
+	if remote:
+		return
 	for trap in get_tree().get_nodes_in_group("traps"):
 		if _shield_shoved.has(trap) or not trap.overlaps_shield(global_position):
 			continue
 		_shield_shoved.append(trap)
-		trap.shove_from(self)
+		var move: Array = trap.shove_from(self)
+		if not move.is_empty():
+			shoved_trap.emit(move)
 
 
 ## A shield put up while struck ends the slowdown and the bolt.

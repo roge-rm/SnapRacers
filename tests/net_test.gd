@@ -12,7 +12,8 @@ extends Node
 ## player's kart moving, the AI karts, the lobby, the race starting for both
 ## at once, and everyone back in the lobby at the end with the same order.
 
-const PORT := 27290
+## NET_PORT picks another, so more than one of these can run at once.
+var PORT := int(OS.get_environment("NET_PORT")) if OS.has_environment("NET_PORT") else 27290
 
 var failures := 0
 var host: Node
@@ -110,12 +111,16 @@ func _ready() -> void:
 	race.player.kart.controls = driver.controls
 	check(await until(func(): return race.started, 30.0), "the countdown runs out and it's go")
 	var other: Race.Racer = race.racers.filter(func(r): return not r.player and not r.cpu)[0]
+	# From the start, as the other one can have its turn before we're ready.
+	var rests := {}
+	var knocked := {}
+	_watch_drops(race, other, rests, knocked)
 	var at := other.kart.global_position
 	# The other copy can be a few seconds behind on a busy machine.
 	var since := Time.get_ticks_msec()
 	var moved := await until(func(): return other.kart.global_position.distance_to(at) > 20.0, 20.0)
 	check(moved, "the other player's kart is seen moving (%.0f m in %.1f s)" % [other.kart.global_position.distance_to(at), (Time.get_ticks_msec() - since) / 1000.0])
-	await _shockwaves(race, other)
+	await _shockwaves(race, rests, knocked)
 	# Keep the finishing order while the race is still here to ask.
 	var race_ref: WeakRef = weakref(race)
 	var back := await until(func():
@@ -181,30 +186,10 @@ func _ready() -> void:
 ## Each of us drops marbles, fires a cannonball and uses a shockwave on them.
 ## Both copies have to see both shots knocked away, and the marbles come to
 ## rest in the same places (see tools/run-net-test.sh).
-func _shockwaves(race: Race, other: Race.Racer) -> void:
+func _shockwaves(race: Race, rests: Dictionary, knocked: Dictionary) -> void:
 	var kart := race.player.kart
-	var traps := {}
-	var shots := {}
-	for one: Kart in [kart, other.kart]:
-		# The first thing each has dropped and fired.
-		traps[one.grid_slot] = one.grid_slot * 65536
-		shots[one.grid_slot] = one.grid_slot * 65536
-	var rests := {}
-	var knocked := {}
-	var watch := func() -> bool:
-		for slot in traps:
-			var trap := race.dropped.trap(traps[slot])
-			if trap != null and trap.has_meta("slid") and not trap._moving:
-				rests[slot] = trap.global_position
-			elif trap != null and trap._slide != Vector3.ZERO:
-				trap.set_meta("slid", true)
-			var shot := BrickShot.find(get_tree(), shots[slot])
-			if shot != null and not shot._spared.is_empty():
-				knocked[slot] = true
-		return false
-	# Away from the others, so nobody else's race is upset. The other
-	# one may go first, so it's watching already.
-	await until(func(): return watch.call() or race.racers.all(func(r): return r.kart == kart or r.kart.global_position.distance_to(kart.global_position) > Kart.SHOCK_REACH + 1.0), 15.0)
+	# Away from the others, so nobody else's race is upset.
+	await until(func(): return race.racers.all(func(r): return r.kart == kart or r.kart.global_position.distance_to(kart.global_position) > Kart.SHOCK_REACH + 1.0), 15.0)
 	for kind in ["marbles", "cannon", "shockwave"]:
 		kart.held[0] = kind
 		kart.held_uses[0] = 1
@@ -212,14 +197,38 @@ func _shockwaves(race: Race, other: Race.Racer) -> void:
 		kart.use_gadget(0)
 	# Until the other one's turn is seen too, which can be late on a busy machine.
 	var since := Time.get_ticks_msec()
-	await until(func():
-		watch.call()
-		return knocked.size() == 2 and rests.size() == 2, 60.0)
+	await until(func(): return knocked.size() == 2 and rests.size() == 2, 60.0)
 	print("[%s] both turns seen after %.1f s" % [role, (Time.get_ticks_msec() - since) / 1000.0])
+	# The second shockwave can slide the first marbles again, and the host has
+	# the last word on where they stop.
+	await get_tree().create_timer(4.0).timeout
 	check(knocked.size() == 2, "a shockwave from either of us knocks a cannonball away here (%d)" % knocked.size())
 	check(rests.size() == 2, "and slides marbles, which stop (%d)" % rests.size())
 	for slot in rests:
 		print("[%s] marbles %d rest at %s" % [role, slot, rests[slot].snapped(Vector3.ONE * 0.001)])
+
+
+## Notes where each of our marbles stop and whose cannonballs are knocked
+## away, for as long as the race is up.
+func _watch_drops(race: Race, other: Race.Racer, rests: Dictionary, knocked: Dictionary) -> void:
+	var traps := {}
+	var shots := {}
+	for one: Kart in [race.player.kart, other.kart]:
+		# The first thing each has dropped and fired.
+		traps[one.grid_slot] = one.grid_slot * 65536
+		shots[one.grid_slot] = one.grid_slot * 65536
+	while is_instance_valid(race) and race.is_inside_tree():
+		for slot in traps:
+			var trap := race.dropped.trap(traps[slot])
+			if trap != null and trap.has_meta("slid") and not trap._moving:
+				rests[slot] = trap.global_position
+			elif trap != null and trap._slide != Vector3.ZERO:
+				trap.set_meta("slid", true)
+				rests.erase(slot)
+			var shot := BrickShot.find(get_tree(), shots[slot])
+			if shot != null and not shot._spared.is_empty():
+				knocked[slot] = true
+		await get_tree().process_frame
 
 
 ## After the cup's last race the podium goes up for everyone, with everyone

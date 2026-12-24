@@ -403,6 +403,26 @@ class Runner:
 		check(sent == [false, true] and there._falling and there.collision_layer == 0, "one that slides off and falls does on a client too (%s)" % [sent])
 		await clear([here, there, host, client, lead.kart])
 
+	## Only the device driving a shielded kart slides a patch it meets, and
+	## its message slides the others' the same way.
+	func _shielded_online() -> void:
+		var track := TrackPath.load_file("res://data/tracks/hairpin_hall.json")
+		var one := racer(0, track, 100.0)
+		var moves := []
+		one.kart.shoved_trap.connect(func(move: Array) -> void: moves.append(move))
+		await frames(2)
+		var patch := trap_at(one.kart.global_position + one.kart.global_basis.x, 50 * 65536)
+		one.kart.shield_left = 5.0
+		one.kart.remote = true
+		one.kart._shield_blocks()
+		check(moves.is_empty() and not patch._moving, "another player's shield waits for their device to slide a patch")
+		one.kart.remote = false
+		one.kart._shield_blocks()
+		one.kart._shield_blocks()
+		check(moves.size() == 1 and patch._moving and patch._blasted, "a shield here slides it once, and the host will say where it stops (%d)" % moves.size())
+		check(NetRace._good_moves(moves, TYPE_TRANSFORM3D, BrickTrap.SHOCK_SPEED) and moves[0][0] == patch.drop_key, "and the others accept the message about it")
+		await clear([patch, one.kart])
+
 	func _ready() -> void:
 		await _leader()
 		await _wear()
@@ -414,6 +434,7 @@ class Runner:
 		await _leader_finishes()
 		await _pile_online()
 		await _slid_online()
+		await _shielded_online()
 		print("All drop keeper checks passed." if failures == 0 else "%d drop keeper checks failed." % failures)
 		get_tree().quit(1 if failures > 0 else 0)
 
