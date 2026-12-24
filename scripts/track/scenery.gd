@@ -835,6 +835,8 @@ var _hall := Rect2()
 ## unless the track builder says otherwise.
 var ground: Callable = func(_x: float, _z: float) -> float: return 0.0
 var _hash := {} # 16 m cell -> track sample indices
+## The furthest the road reaches from its middle anywhere, in metres.
+var _widest_half := 0.0
 ## Whether the theme has no ground, with everything floating on islands.
 var _floating := false
 ## The last course whose grass patches were worked out, held weakly so it
@@ -1035,7 +1037,9 @@ func _distance_at(at: Vector3) -> float:
 
 
 func _hash_track() -> void:
+	_widest_half = track.width * 0.5
 	for k in track.points.size():
+		_widest_half = maxf(_widest_half, track.outer_half(k))
 		var p := track.points[k]
 		var key := Vector2i(floori(p.x / 16.0), floori(p.z / 16.0))
 		if not _hash.has(key):
@@ -2873,20 +2877,23 @@ func _under_jumps() -> void:
 ## Road high enough to pass over it doesn't count.
 func _covers_road(at: Vector3, across: Vector3, half: float, own: int) -> bool:
 	var reach := half + TrackPath.KERB + 2.0
-	for k in track.points.size():
-		var p := track.points[k]
-		if not track.solids[k] or p.y > at.y + JUMP_CLEAR:
-			continue
-		if Vector2(p.x - at.x, p.z - at.z).length() > reach + track.outer_half(k):
-			continue
-		var along := absf(track.distances[k] - track.distances[own])
-		if minf(along, track.length - along) < TrackPiece.LANDING_END:
-			continue
-		var steps := ceili(half)
-		for n in range(-steps, steps + 1):
-			var spot := at + across * (half * n / steps)
-			if track.lane_gap(k, Vector2(spot.x, spot.z)) < TrackPath.KERB + 1.0:
-				return true
+	var wide := reach + _widest_half
+	for x in range(floori((at.x - wide) / 16.0), floori((at.x + wide) / 16.0) + 1):
+		for z in range(floori((at.z - wide) / 16.0), floori((at.z + wide) / 16.0) + 1):
+			for k: int in _hash.get(Vector2i(x, z), []):
+				var p := track.points[k]
+				if not track.solids[k] or p.y > at.y + JUMP_CLEAR:
+					continue
+				var along := absf(track.distances[k] - track.distances[own])
+				if minf(along, track.length - along) < TrackPiece.LANDING_END:
+					continue
+				if Vector2(p.x - at.x, p.z - at.z).length() > reach + track.outer_half(k):
+					continue
+				var steps := ceili(half)
+				for n in range(-steps, steps + 1):
+					var spot := at + across * (half * n / steps)
+					if track.lane_gap(k, Vector2(spot.x, spot.z)) < TrackPath.KERB + 1.0:
+						return true
 	return false
 
 
