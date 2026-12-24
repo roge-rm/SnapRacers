@@ -203,6 +203,9 @@ var _drawer_row: HBoxContainer
 var _rail_box: RailBox
 var _rail: Array[IconButton] = []
 var _heading: Label
+## How many squares are painted, out of the most there can be, beside the
+## Paint tab's heading while there's a type to paint.
+var _paint_count: Label
 var _tiles: GridContainer
 var _drawer_clearance: Control
 var _category := 0
@@ -655,7 +658,15 @@ func _build_drawer() -> void:
 	_heading.theme_type_variation = "ShelfLabel"
 	_heading.custom_minimum_size.y = 40.0
 	_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	column.add_child(_heading)
+	var top := HBoxContainer.new()
+	column.add_child(top)
+	_heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(_heading)
+	_paint_count = Label.new()
+	_paint_count.theme_type_variation = "SmallLabel"
+	_paint_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_paint_count.visible = false
+	top.add_child(_paint_count)
 	# One pill per landmark group, in a row you can drag or step along.
 	_group_row = ScrollContainer.new()
 	_group_row.follow_focus = true
@@ -713,6 +724,7 @@ func _show_category(index: int) -> void:
 		_tiles.remove_child(child)
 		child.queue_free()
 	_group_row.visible = index == CATEGORIES.size()
+	_paint_count.visible = painting() and paint_type != ""
 	if index == CATEGORIES.size() + 1:
 		_heading.text = "PAINT"
 		_add_paint_tiles()
@@ -807,6 +819,12 @@ func cycle_ground_speed() -> void:
 func choose_paint(type: String) -> void:
 	paint_type = type
 	_show_category(_category)
+
+
+## Shows how many squares the course has painted.
+func show_paint_count(count: int) -> void:
+	_paint_count.text = "%d / %d" % [count, PaintedAreas.MOST_SQUARES]
+	_paint_count.add_theme_color_override("font_color", DANGER if count >= PaintedAreas.MOST_SQUARES else DATA)
 
 
 func toggle_eraser() -> void:

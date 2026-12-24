@@ -1591,12 +1591,25 @@ func _squares_view(height: float) -> MultiMeshInstance3D:
 
 ## Puts squares in a view: each one is [square, colour].
 func _fill_squares(view: MultiMeshInstance3D, squares: Array) -> void:
-	var multi := view.multimesh
-	multi.instance_count = squares.size()
+	# 16 floats each: the three rows of its transform, then its colour.
+	var buffer := PackedFloat32Array()
+	buffer.resize(squares.size() * 16)
 	for i in squares.size():
 		var middle := PaintedAreas.middle_of(squares[i][0])
-		multi.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(middle.x, 0.0, middle.y)))
-		multi.set_instance_color(i, squares[i][1])
+		var colour: Color = squares[i][1]
+		var at := i * 16
+		buffer[at] = 1.0
+		buffer[at + 3] = middle.x
+		buffer[at + 5] = 1.0
+		buffer[at + 10] = 1.0
+		buffer[at + 11] = middle.y
+		buffer[at + 12] = colour.r
+		buffer[at + 13] = colour.g
+		buffer[at + 14] = colour.b
+		buffer[at + 15] = colour.a
+	view.multimesh.instance_count = squares.size()
+	if not squares.is_empty():
+		view.multimesh.buffer = buffer
 
 
 ## Shows the course's squares flat, or hides them.
@@ -1604,6 +1617,7 @@ func _show_squares(on: bool) -> void:
 	var squares := []
 	if on:
 		var paint := course.all_paint()
+		ui.show_paint_count(paint.count())
 		for square: Vector2i in paint.squares:
 			var colour: Color = PaintedAreas.TYPES[paint.squares[square]].colour
 			squares.append([square, Color(colour, 0.9)])
