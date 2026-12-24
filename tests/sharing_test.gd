@@ -210,6 +210,19 @@ func _ground(data: Dictionary) -> void:
 	worst.ground = biggest.to_dict()
 	var worst_code := Sharing.code_for(worst)
 	check(worst_code.length() < Sharing.MOST_BYTES and Sharing.read(worst_code).get("kind") == Sharing.COURSE, "the biggest, roughest map still fits in a code (%d KB)" % (worst_code.length() / 1024))
+	# With the most painted squares on it, none side by side, so each is a run.
+	var types := PaintedAreas.TYPES.keys()
+	var runs := []
+	for k in PaintedAreas.MOST_SQUARES:
+		runs.append([4000 - k / 40, 4000 - (k % 40) * 2, 1, types[k * 7 % types.size()]])
+	worst.paint = {"cell": PaintedAreas.CELL, "runs": runs, "keep_water": true}
+	worst_code = Sharing.code_for(worst)
+	var file_size := Sharing.file_for(worst).length()
+	var read := Sharing.read(worst_code)
+	check(worst_code.length() < Sharing.MOST_BYTES and file_size < Sharing.MOST_BYTES and read.get("kind") == Sharing.COURSE and TrackPath.from_dict(read.data).paint.count() == PaintedAreas.MOST_SQUARES, "with the most paint on it too (%d KB as a code, %d KB as a file)" % [worst_code.length() / 1024, file_size / 1024])
+	# Net play sends a race's course, or a cup's courses, as one message.
+	var sent := var_to_bytes([worst]).size() * CupDesign.MOST
+	print("     a cup of %d of those is %d KB sent, %d KB of it paint" % [CupDesign.MOST, sent / 1024, var_to_bytes(worst.paint).size() * CupDesign.MOST / 1024])
 
 
 func _splits() -> void:

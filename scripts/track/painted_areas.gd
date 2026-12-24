@@ -24,11 +24,11 @@ const EDGE := 0.25
 const ROAD_ROOM := 2.0
 ## Road this far above the ground is raised: a bridge or a jump.
 const RAISED := 2.0
-## The most squares one course can have, as much as a 250 m by 250 m
-## lake. Building that many as one round lake takes about 0.3 s here on
-## the flat and 0.7 s on hills, a phone about five times as long, and as the
-## most edges it can have, every other square in mixed types, up to 3 s.
-const MOST_SQUARES := 1000
+## The most squares one course can have, as much as a 350 m by 350 m lake.
+## Building that many as one lake takes about 0.1 s here on the flat and 0.3 s
+## on hills, a phone about five times as long, and as the most edges it can
+## have, every other square in mixed types, 0.6 s and 1.5 s.
+const MOST_SQUARES := 2000
 ## The furthest a square or a run can reach, in squares.
 const MOST_SPAN := 4096
 

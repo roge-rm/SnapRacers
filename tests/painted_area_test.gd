@@ -154,7 +154,7 @@ func _initialize() -> void:
 	var filling := PaintedAreas.new()
 	for k in PaintedAreas.MOST_SQUARES:
 		filling.set_square(Vector2i(k % 100, k / 100), "mud")
-	check(filling.full() and not filling.set_square(Vector2i(-5, -5), "mud") and filling.set_square(Vector2i(0, 0), "ice"), "past the most squares no more go in, but one can change type")
+	check(filling.count() == 2000 and filling.full() and not filling.set_square(Vector2i(-5, -5), "mud") and filling.set_square(Vector2i(0, 0), "ice"), "past the most squares no more go in, but one can change type")
 	var saved_course := CourseDesign.from_dict({"grid": TrackPiece.TILE, "start": [0, 0, 0, 0], "pieces": [{"type": "straight", "length": 3}]})
 	saved_course.paint = filling
 	check(not Sharing.validate_saved(Sharing.COURSE, saved_course.to_dict()).has("why"), "a full painting saves and loads")
