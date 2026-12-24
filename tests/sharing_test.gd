@@ -223,6 +223,11 @@ func _ground(data: Dictionary) -> void:
 	# Net play sends a race's course, or a cup's courses, as one message.
 	var sent := var_to_bytes([worst]).size() * CupDesign.MOST
 	print("     a cup of %d of those is %d KB sent, %d KB of it paint" % [CupDesign.MOST, sent / 1024, var_to_bytes(worst.paint).size() * CupDesign.MOST / 1024])
+	check(sent < Sharing.MOST_BYTES, "a cup of the biggest courses fits in one message online")
+	var painted: Dictionary = mapped.duplicate(true)
+	painted.paint = worst.paint
+	var cup_size := Sharing.file_for(painted).length() * CupDesign.MOST
+	check(cup_size < Sharing.MOST_BYTES, "a cup of eight courses with the most paint fits in a file (%d KB)" % (cup_size / 1024))
 
 
 func _splits() -> void:

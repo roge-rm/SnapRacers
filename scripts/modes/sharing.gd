@@ -7,7 +7,10 @@ extends RefCounted
 
 const CODE_START := "SNAPRACERS:"
 const CODE_END := "."
-const MOST_BYTES := 1 << 20
+## The most a code or file can unpack to, and the biggest message sent online.
+## A cup of eight courses, each with the biggest ground map and the most
+## paint, is about 2.2 MB.
+const MOST_BYTES := 3 << 20
 const FORMAT := "SnapRacers"
 const VERSION := 1
 const COURSE := "course"

@@ -8,7 +8,7 @@ extends RefCounted
 ## clipboard and the system's file windows.
 
 ## The most of a file that's read, so a huge one can't fill memory.
-const MOST_BYTES := 1 << 20
+const MOST_BYTES := Sharing.MOST_BYTES
 
 ## Kept so the browser can still call back once a file is picked.
 static var _web_picked = null
