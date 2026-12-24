@@ -579,6 +579,14 @@ func _to_lobby(everyone: Dictionary, what: Dictionary) -> void:
 ## The race tells us it's loaded and ready to count down.
 func race_ready(net_race: NetRace) -> void:
 	race = net_race
+	# Anyone who left while it was loading. It's done once the race has set
+	# itself up. The host stands in for the AI, and isn't a member on a server.
+	(func() -> void:
+		if race != net_race:
+			return
+		for peer: int in net_race.owners.values():
+			if peer != NetRace.HOST and not members.has(peer):
+				net_race.forget(peer)).call_deferred()
 	if is_host():
 		_loaded[1] = true
 		_maybe_go()
