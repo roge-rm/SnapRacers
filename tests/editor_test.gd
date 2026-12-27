@@ -541,6 +541,42 @@ func _water(editor: TrackEditor) -> void:
 	editor.paint_begin(Vector3(150.0, 0.0, -160.0))
 	editor.paint_end()
 	check(editor.course.waters.bodies.size() == 1, "a tap on it takes it away")
+	editor.undo()
+	# A tap with the eraser takes out a river or a lake, a stroke doesn't.
+	var paint_tab := TrackEditorUI.CATEGORIES.size() + 1
+	var on_river := Vector3(150.0, 0.0, -160.0)
+	editor.ui._show_category(paint_tab)
+	editor.ui.choose_paint("")
+	check(editor.ui.painting() and editor.ui.paint_type == "", "the eraser is picked")
+	var steps := editor._undo.size()
+	editor.paint_begin(on_river)
+	editor.paint_to(on_river + Vector3(40.0, 0.0, 0.0))
+	editor.paint_end()
+	check(editor.course.waters.bodies.size() == 2 and editor._undo.size() == steps, "rubbing across a river leaves it")
+	editor.paint_begin(on_river)
+	editor.paint_end()
+	check(editor.course.waters.bodies.size() == 1 and editor.course.waters.bodies[0].kind == "lake" and editor._undo.size() == steps + 1, "a tap with the eraser takes the river out in one step")
+	editor.undo()
+	editor.paint_begin(hollow)
+	editor.paint_end()
+	check(editor.course.waters.bodies.size() == 1 and editor.course.waters.bodies[0].kind == "river", "and a lake")
+	editor.undo()
+	# Painted squares on top go first.
+	editor.course.paint.set_square(PaintedAreas.square_at(on_river.x, on_river.z), "mud")
+	editor.paint_begin(on_river)
+	editor.paint_end()
+	check(editor.course.waters.bodies.size() == 2 and editor.course.paint.square_type(PaintedAreas.square_at(on_river.x, on_river.z)) == "", "a painted square over it goes first")
+	# Under a lake the River tool still finds the river.
+	editor.ui._show_category(TrackEditorUI.CATEGORIES.size() + 2)
+	editor.course.waters.bodies.append(Waters.make_lake("water", Vector2(on_river.x, on_river.z), editor.course.ground.height_at(on_river.x, on_river.z) + 4.0))
+	editor._settle_preview()
+	check(editor._water_preview.body_at(on_river.x, on_river.z) == 2, "a lake covers the river")
+	editor.ui.ground_tool = "river"
+	editor.paint_begin(on_river)
+	editor.paint_end()
+	check(editor.course.waters.bodies.size() == 2 and editor.course.waters.bodies.all(func(b: Dictionary) -> bool: return b.kind == "lake"), "a tap with River takes out the river under it")
+	editor.course.waters.bodies.remove_at(1)
+	editor._refresh()
 	# Follow the valley, as lava.
 	editor.ui.ground_tool = "valley"
 	editor.ui.toggle_water_type()

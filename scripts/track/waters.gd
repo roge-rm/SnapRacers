@@ -988,6 +988,13 @@ func body_at(x: float, z: float) -> int:
 	var g := _index(Vector2(x, z))
 	if g >= 0 and wet[g] > 0:
 		return wet[g] - 1
+	return river_at(x, z)
+
+
+## The river running through (x, z), under a lake or not, -1 for none.
+func river_at(x: float, z: float) -> int:
+	if not settled:
+		return -1
 	for b in bodies.size():
 		if lines[b] == null:
 			continue

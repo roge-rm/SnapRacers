@@ -1681,7 +1681,8 @@ func move_brush(at: Vector3) -> void:
 
 ## Starts a stroke at a point, on the Paint tab or the Ground tab (see
 ## sculpt_begin()). Paint erases if the eraser's picked or the first square
-## is already the picked type.
+## is already the picked type. A tap with the eraser on a lake or river with
+## no painted squares there takes it away.
 func paint_begin(at: Vector3) -> void:
 	if not _stroke and water_tool():
 		water_begin(at)
@@ -1699,6 +1700,7 @@ func paint_begin(at: Vector3) -> void:
 	var type := _brush_type()
 	_stroke_erases = type == "" or course.paint.square_type(PaintedAreas.square_at(at.x, at.z)) == type
 	_stroke_last = at
+	_erase_tap = at if type == "" and not _dragging else Vector3.INF
 	paint_to(at)
 
 
@@ -1749,6 +1751,13 @@ func paint_end() -> void:
 		return
 	_stroke = false
 	_stroke_erases = false
+	if not _stroke_changed and _erase_tap.is_finite() and _stroke_last.distance_to(_erase_tap) < PaintedAreas.CELL * 0.5:
+		_settle_preview()
+		var hit := _water_preview.body_at(_erase_tap.x, _erase_tap.z)
+		if hit >= 0:
+			_first_water_change()
+			course.waters.bodies.remove_at(hit)
+	_erase_tap = Vector3.INF
 	if _stroke_changed:
 		_stroke_changed = false
 		_refresh()
@@ -1976,6 +1985,8 @@ const LAKE_START := 1.0
 
 ## The lake or river in course.waters being worked on, or -1.
 var _water_body := -1
+## Where an eraser stroke started as a tap, or INF.
+var _erase_tap := Vector3.INF
 ## A river being drawn, as (x, z, width).
 var _river_points := PackedVector3Array()
 ## The lakes and rivers settled on the course's map, for the live shoreline,
@@ -2023,8 +2034,8 @@ func water_begin(at: Vector3) -> void:
 				_water_body = course.waters.bodies.size() - 1
 				_water_changed()
 		"river":
-			if hit >= 0 and course.waters.bodies[hit].kind == "river":
-				_water_body = hit
+			# A lake over a river doesn't hide it from a tap.
+			_water_body = _water_preview.river_at(flat.x, flat.y)
 			_river_points.append(Vector3(flat.x, flat.y, width))
 			_show_river_line()
 		"valley":
