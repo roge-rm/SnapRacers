@@ -172,13 +172,22 @@ void fragment() {
 		float along = p.x + mod(row, 2.0) * 0.5;
 		col *= 0.94 + 0.12 * hash(vec2(floor(along), row));
 		float s = max(seam(p.y, 0.5, 0.014), seam(along, 1.0, 0.014));
-		col *= 1.0 - 0.5 * s;
+		// At a distance the tile joints merge into the road.
+		col *= 1.0 - mix(0.48, 0.08, smoothstep(9.0, 42.0, -VERTEX.z)) * s;
 		rough = 0.85;
 		// Wet, it's darker and shines. In snow it's been cleared, so it's wet
 		// with only a faint dusting left, and the drifts lie on it (see
 		// Drifts).
 		col *= mix(1.0, 0.62, wet);
 		rough = mix(rough, 0.25, wet);
+		if (kind < 0.5) {
+			// Faint tire wear on the tiles. Wet patches keep a softer
+			// reflection between the two polished strips.
+			float wear = 1.0 - smoothstep(0.12, 0.72, abs(abs(p.y) - 0.95));
+			col *= 1.0 - 0.10 * wear;
+			rough += wet * (0.16 - 0.12 * wear);
+			spec *= 1.0 - wet * 0.22;
+		}
 		if (snow > 0.0) {
 			col = mix(col, SNOW, snow * 0.06 * smoothstep(0.75, 0.95, blotches(p * 1.3)));
 		}
@@ -188,7 +197,7 @@ void fragment() {
 		float ridge = fract(p.x / 0.6);
 		col *= 0.82 + 0.28 * smoothstep(0.0, 0.5, ridge) * (1.0 - smoothstep(0.5, 1.0, ridge));
 		col *= 1.0 - 0.45 * seam(p.x, 1.2, 0.02);
-		col = mix(col, SNOW, snow * 0.45);
+		col = mix(col, SNOW, snow * 0.22);
 	} else if (kind < 3.5) {
 		// The walls and the road's edges are staggered courses of 1x4 bricks.
 		// Wall bricks alternate red and white.
@@ -428,10 +437,15 @@ void fragment() {
 		col = field_look(world.xz, col, rough, spec);
 	}
 #endif
-	col *= shade;
+	// Baseplates of slightly different shades break up open fields.
+	float plate = hash(floor(world.xz / 8.0));
+	col *= shade * (0.93 + 0.14 * plate);
 	col = studs(world.xz, col);
 	float s = max(seam(world.x, 8.0, 0.025), seam(world.z, 8.0, 0.025));
-	col *= 1.0 - 0.3 * s;
+	float far_ground = smoothstep(20.0, 85.0, -VERTEX.z);
+	col *= 1.0 - mix(0.3, 0.08, far_ground) * s;
+	float green = smoothstep(0.03, 0.18, col.g - max(col.r, col.b));
+	col = mix(col, vec3(dot(col, vec3(0.21, 0.72, 0.07))), green * (0.06 + 0.16 * far_ground));
 	col *= mix(1.0, 0.85, wet);
 #ifdef FANCY
 	if (mud_floor > 0.5) {

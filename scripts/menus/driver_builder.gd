@@ -53,25 +53,28 @@ func _ready() -> void:
 		design = start.duplicate_design()
 	else:
 		design = CharacterDesign.load_file(initial_path) if initial_path != "" else Game.character.duplicate_design()
-	SkyAndSun.add_to(self, 20.0, BuilderStyle.BACKGROUND)
-	# Lit like a toy on a shelf, softly with light shadows, a cool light from
-	# the other side and a warm one from behind that picks out the edges of the
-	# shiny plastic.
-	for child in get_children():
-		if child is WorldEnvironment:
-			child.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-			child.environment.ambient_light_color = Color("#e8e8e8")
-			child.environment.ambient_light_energy = 0.38
-			child.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-		elif child is DirectionalLight3D:
-			child.light_energy = 0.75
-			child.shadow_opacity = 0.55
-			child.shadow_blur = 2.5
-			# Enough bias that close up the hips' shadow on the legs isn't a
-			# sawtooth.
-			child.shadow_bias = 0.08
-			child.shadow_normal_bias = 2.5
-	CharacterRig.add_toy_lights(self)
+	# Leave room for highlights on the white helmet and suit as they turn.
+	var studio := SkyAndSun.add_to(self, 20.0, BuilderStyle.BACKGROUND)
+	studio.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	studio.environment.ambient_light_color = Color("#e8e8e8")
+	studio.environment.ambient_light_energy = 0.34
+	studio.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	studio.sun.rotation_degrees = Vector3(-48.0, 58.0, 0.0)
+	studio.sun.light_energy = 0.39
+	studio.sun.shadow_opacity = 0.55
+	studio.sun.shadow_blur = 2.5
+	studio.sun.shadow_bias = 0.08
+	# A faint warm fill across the face and a cool light behind the hair.
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-25.0, -24.0, 0.0)
+	fill.light_color = Color("#fff1dc")
+	fill.light_energy = 0.10
+	add_child(fill)
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-20.0, -140.0, 0.0)
+	rim.light_color = Color("#cfe0ff")
+	rim.light_energy = 0.16
+	add_child(rim)
 
 	_turntable = Node3D.new()
 	# Drivers face -Z, so turn them around to face the camera to start with.
@@ -91,6 +94,7 @@ func _ready() -> void:
 	var studs := PartVisuals.make_studs(Vector3(0.8, 0.0, 0.8), Color("#5d6873"))
 	studs.position = Vector3(0.0, -0.03, 0.0)
 	_turntable.add_child(studs)
+	_contact_shadow()
 
 	_camera = Camera3D.new()
 	_camera.fov = 36.0
@@ -130,6 +134,29 @@ func _ready() -> void:
 		_show())
 	_rebuild()
 	_opening = false
+
+
+## A soft shadow under the boots or seat, even with shadows turned off.
+func _contact_shadow() -> void:
+	var texture := GradientTexture2D.new()
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.gradient = Gradient.new()
+	texture.gradient.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+	texture.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.64), Color(0, 0, 0, 0.42), Color(0, 0, 0, 0)])
+	var shade := StandardMaterial3D.new()
+	shade.albedo_texture = texture
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.76, 0.54)
+	var shadow := MeshInstance3D.new()
+	shadow.mesh = plane
+	shadow.material_override = shade
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.position = Vector3(0.0, 0.002, -0.04)
+	_turntable.add_child(shadow)
 
 
 ## Changes one piece's style or colour, as one step to undo.

@@ -100,16 +100,25 @@ func _process(delta: float) -> void:
 			var address := _listener.get_packet_ip()
 			var data = JSON.parse_string(packet.get_string_from_utf8())
 			if data is Dictionary and data.get("game", "") == "snapracers":
-				data.heard = _clock
-				if not found.has(address):
+				if _heard(address, data):
 					any_change = true
-				found[address] = data
 	for address in found.keys():
 		if _clock - float(found[address].heard) > FORGET_AFTER:
 			found.erase(address)
 			any_change = true
 	if any_change:
 		found_changed.emit()
+
+
+## A repeated broadcast refreshes the timer. Only visible changes need a redraw.
+func _heard(address: String, data: Dictionary) -> bool:
+	var previous: Dictionary = found.get(address, {})
+	data.heard = _clock
+	found[address] = data
+	for key in ["name", "port", "players", "most", "version"]:
+		if previous.get(key) != data.get(key):
+			return true
+	return previous.is_empty()
 
 
 ## A game NSD found (see the Android plugin). The ones it finds over Wi-Fi
@@ -121,11 +130,14 @@ func _on_nsd_found(how: String, game: Dictionary) -> void:
 	# NSD finds this phone's own game too.
 	if address in Connections.my_addresses():
 		return
-	var was := found.has(address)
+	# An NSD record has no player count or version. Prefer a live broadcast.
+	if found.has(address) and not found[address].has("nsd"):
+		return
 	# NSD says when a game's gone (see _on_nsd_lost), but in case it doesn't,
 	# it's forgotten after a minute anyway.
-	found[address] = {"name": str(game.name), "nsd": str(game.name), "port": int(game.port), "heard": _clock + 60.0, "version": NetSession.VERSION}
-	if not was:
+	var changed := _heard(address, {"name": str(game.name), "nsd": str(game.name), "port": int(game.port)})
+	found[address].heard += 60.0
+	if changed:
 		found_changed.emit()
 
 

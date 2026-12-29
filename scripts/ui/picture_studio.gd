@@ -12,6 +12,12 @@ var _stand: Node3D
 var _frames := 0
 
 
+## Tools can take pictures without the game running.
+static func paused(node: Node) -> bool:
+	var game := node.get_node_or_null("/root/Game")
+	return game != null and game.pictures_paused()
+
+
 ## `shine` gives shiny things a sky to reflect, which metal needs to look
 ## like metal.
 func _init(picture_size: Vector2i, shine := false) -> void:

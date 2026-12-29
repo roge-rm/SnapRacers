@@ -7,6 +7,7 @@ extends RefCounted
 ## once for each set of numbers and then shared.
 
 static var _cache: Dictionary = {}
+static var _box_grids: Dictionary = {}
 
 
 ## A box with rounded edges and corners, rounded to `radius`. `taper` narrows the
@@ -20,8 +21,41 @@ static func rounded_box(size: Vector3, radius: float, taper := 1.0, steps := 5) 
 	var half := size * 0.5
 	var r := minf(radius, minf(half.x, minf(half.y, half.z)))
 	var inner := half - Vector3.ONE * r
-	# Build it as a subdivided cube pushed out onto the rounded box, face by
-	# face, so every face has plenty of vertices for smooth corners.
+	var grid := _box_grid(steps)
+	var points: PackedVector3Array = grid[0]
+	var faces: PackedVector3Array = grid[1]
+	var indices: PackedInt32Array = grid[2]
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	vertices.resize(points.size())
+	normals.resize(points.size())
+	for i in points.size():
+		var point := points[i] * half
+		var core := point.clamp(-inner, inner)
+		var out := point - core
+		var dir := out.normalized() if out.length() > 0.0001 else faces[i]
+		var surface := core + dir * r
+		if taper != 1.0:
+			surface.x *= lerpf(1.0, taper, (surface.y + half.y) / size.y)
+		vertices[i] = surface
+		normals[i] = dir
+	for index in indices:
+		tool.set_normal(normals[index])
+		tool.add_vertex(vertices[index])
+	tool.index()
+	var mesh := tool.commit()
+	fix_winding(mesh)
+	_cache[key] = mesh
+	return mesh
+
+
+# Boxes with the same subdivision count share the cube before rounding.
+static func _box_grid(steps: int) -> Array:
+	if _box_grids.has(steps):
+		return _box_grids[steps]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
 	var faces := [
 		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
 		[Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
@@ -35,36 +69,22 @@ static func rounded_box(size: Vector3, radius: float, taper := 1.0, steps := 5) 
 		var normal: Vector3 = face[0]
 		var u: Vector3 = face[1]
 		var v: Vector3 = face[2]
-		var grid := []
+		var start := points.size()
 		for i in n + 1:
-			var row := []
 			for j in n + 1:
 				var p: Vector3 = normal + u * (float(i) / n * 2.0 - 1.0) + v * (float(j) / n * 2.0 - 1.0)
 				# Spread the vertices so they bunch at the rounded edges.
 				p = Vector3(_ease(p.x), _ease(p.y), _ease(p.z))
-				var point := p * half
-				var core := point.clamp(-inner, inner)
-				var out := point - core
-				var dir := out.normalized() if out.length() > 0.0001 else normal
-				var surface := core + dir * r
-				var shrink := lerpf(1.0, taper, (surface.y + half.y) / size.y)
-				surface.x *= shrink
-				row.append([surface, dir])
-			grid.append(row)
+				points.append(p)
+				normals.append(normal)
 		for i in n:
 			for j in n:
-				var a: Array = grid[i][j]
-				var b: Array = grid[i + 1][j]
-				var c: Array = grid[i + 1][j + 1]
-				var d: Array = grid[i][j + 1]
-				for vertex in [a, b, c, a, c, d]:
-					tool.set_normal(vertex[1])
-					tool.add_vertex(vertex[0])
-	tool.index()
-	var mesh := tool.commit()
-	fix_winding(mesh)
-	_cache[key] = mesh
-	return mesh
+				var a := start + i * (n + 1) + j
+				var b := a + n + 1
+				indices.append_array(PackedInt32Array([a, b, b + 1, a, b + 1, a + 1]))
+	var grid := [points, normals, indices]
+	_box_grids[steps] = grid
+	return grid
 
 
 static func _ease(x: float) -> float:

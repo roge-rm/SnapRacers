@@ -44,15 +44,16 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Makes `button` let drags through to the scrolling list it's in, and run
 ## `action` only on a press that counts as a tap. Connect the action here
-## instead of to `pressed`.
+## instead of to `pressed`, before adding the button so SoundHost hears taps.
 static func let_scroll(button: BaseButton, action: Callable) -> void:
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	var drag := Drag.new(button)
 	button.set_meta("scroll_drag", drag)
 	button.gui_input.connect(drag.feed)
+	drag.tapped.connect(action)
 	button.pressed.connect(func() -> void:
 		if drag.counts():
-			action.call())
+			drag.tapped.emit())
 	if button.is_inside_tree():
 		drag.find_list()
 	else:
@@ -62,6 +63,8 @@ static func let_scroll(button: BaseButton, action: Callable) -> void:
 ## Follows one button's finger or mouse presses to tell a tap from a drag.
 class Drag:
 	extends RefCounted
+
+	signal tapped
 
 	var _button: Control
 	var _press := Vector2.ZERO

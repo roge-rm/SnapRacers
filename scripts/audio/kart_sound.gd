@@ -16,10 +16,13 @@ extends Node3D
 ## It's all worked out from what the kart's doing, so a kart driven over the
 ## network would sound the same.
 
+## A local kart touched down after a jump, in metres per second towards its wheels.
+signal landed(speed: float)
+
 ## The engine's level at full for a kart a person drives and for the rest,
 ## in dB, and how near the rest have to be to be heard at full.
-const ENGINE_LEVEL := -8.8
-const AI_ENGINE_LEVEL := -14.8
+const ENGINE_LEVEL := -11.5
+const AI_ENGINE_LEVEL := -17.5
 const UNIT_SIZE := 6.0
 const AI_UNIT_SIZE := 4.0
 ## The wind's levels at full: the hiss and the low buffet.
@@ -31,8 +34,13 @@ const BUMP := 180.0
 const CRASH := 700.0
 ## Once a knock's made a sound, the next one waits this long.
 const KNOCK_GAP := 0.25
+## Ignore curbs, small hops and gentle landings.
+const JUMP_TIME := 0.22
+const LAND_SPEED := 3.5
 ## The splash of wheels rolling through water, at full.
 const SPLASH_LEVEL := -3.0
+## The plain skid has a sustained squeal, louder than the drift loops.
+const SKID_LEVEL := -12.5
 ## A drift's tire sound: its level at full, seconds to fade in and out, and
 ## the surfaces' loops (anything else sounds like tarmac).
 const DRIFT_LEVEL := -6.0
@@ -76,6 +84,7 @@ var _gust_wait := 0.0
 var _rng := RandomNumberGenerator.new()
 var _jet: AudioStreamPlayer3D
 var _skid: AudioStreamPlayer3D
+var _skid_gain := 0.0
 var _rumble: AudioStreamPlayer3D
 var _splash: AudioStreamPlayer3D
 var _wind: AudioStreamPlayer3D
@@ -84,11 +93,18 @@ var _drift_hard: AudioStreamPlayer3D
 var _drift_surface := ""
 var _drift_gain := 0.0
 var _drift_pitch := 1.0
+var _charge := 0.0
+var _boost_pitch := 1.0
 var _boosts_seen := 0
 var _top_speed := 20.0
 var _knock := 0.0
 var _knock_wait := 0.0
 var _waited := 0.0
+var _warning_left := 0.0
+var _warning_db := 0.0
+var _air_time := 0.0
+var _air_velocity := Vector3.ZERO
+var _resets_seen := 0
 
 
 func _init(owner_kart: Kart) -> void:
@@ -102,7 +118,7 @@ func _ready() -> void:
 	_engine_high = _loop(null, 0.0, Sounds.ENGINES_BUS)
 	_engine_off = _loop(null, 0.0, Sounds.ENGINES_BUS)
 	_jet = _loop(null, -2.0, Sounds.ENGINES_BUS)
-	_skid = _loop(Sounds.stream("loop/skid"), -6.0, Sounds.SLIDING_BUS)
+	_skid = _loop(Sounds.stream("loop/skid"), SKID_LEVEL, Sounds.SLIDING_BUS)
 	_drift_soft = _loop(null, DRIFT_LEVEL, Sounds.SLIDING_BUS)
 	_drift_hard = _loop(null, DRIFT_LEVEL, Sounds.SLIDING_BUS)
 	_boosts_seen = kart.boost_count
@@ -154,12 +170,22 @@ func knocked(amount: float) -> void:
 	_knock = maxf(_knock, amount)
 
 
+## Leave room for the closest warning beeps on the targeted kart.
+func warn() -> void:
+	_warning_left = 0.32
+
+
 func _process(delta: float) -> void:
 	_waited += delta
 	if _waited < FAR_EVERY and _knock <= 0.0 and not wind and _far_off():
 		return
 	delta = _waited
 	_waited = 0.0
+	if _warning_left > 0.0:
+		_warning_left = maxf(0.0, _warning_left - delta)
+		_warning_db = move_toward(_warning_db, -3.0, 75.0 * delta)
+	else:
+		_warning_db = move_toward(_warning_db, 0.0, 12.0 * delta)
 	var controls := kart.controls
 	var throttle := controls.throttle if controls != null else 0.0
 	var hushed := Sounds.hushed
@@ -179,8 +205,13 @@ func _process(delta: float) -> void:
 	var sideways := absf(velocity.dot(kart.global_basis.x))
 	var skid := clampf((sideways - 1.5) / 5.0, 0.0, 1.0) if on_ground else 0.0
 	var drifting := _drift(delta, velocity, speed, on_ground, hushed)
-	_set_level(_skid, 0.0 if hushed or drifting else skid, -6.0)
-	_skid.pitch_scale = 0.9 + skid * 0.2
+	# Smooth out the short bursts when the tires keep catching and letting go.
+	if hushed or drifting or not on_ground:
+		_skid_gain = 0.0
+	else:
+		_skid_gain = lerpf(_skid_gain, skid, 1.0 - exp(-delta * 18.0))
+	_set_level(_skid, _skid_gain, SKID_LEVEL)
+	_skid.pitch_scale = 0.87 + _skid_gain * 0.13
 	# Wheels in water splash instead of rumbling.
 	var wet := _wet() if on_ground else 0.0
 	var rumble := kart.rough * (1.0 - wet) * clampf(speed / 6.0, 0.0, 1.0) if on_ground else 0.0
@@ -189,12 +220,37 @@ func _process(delta: float) -> void:
 	_splash.pitch_scale = 0.9 + 0.2 * clampf(speed / 25.0, 0.0, 1.0)
 	_play_wind(delta, speed, on_ground, hushed)
 
+	var landing := _landing(delta, on_ground, velocity)
 	_knock_wait = maxf(_knock_wait - delta, 0.0)
 	if _knock > BUMP and _knock_wait <= 0.0:
 		_knock_wait = KNOCK_GAP
 		var loud := clampf(_knock / CRASH, 0.3, 1.0)
-		Sounds.play_at("fx/crash" if _knock > CRASH else "fx/bump", self, linear_to_db(loud), randf_range(0.9, 1.1))
+		var level := linear_to_db(loud) - (0.0 if wind else 3.0)
+		var pitch := lerpf(1.12, 0.92, loud) * _rng.randf_range(0.96, 1.04)
+		Sounds.play_at("fx/crash" if _knock > CRASH else "fx/bump", self, level, pitch)
+	elif landing > 0.0 and _knock_wait <= 0.0:
+		var hard := smoothstep(LAND_SPEED, 14.0, landing)
+		Sounds.play_at("fx/bump", self, lerpf(-15.0, -5.0, hard), lerpf(1.0, 0.75, hard), Sounds.ROAD_BUS)
 	_knock = 0.0
+
+
+## The springs may already have caught the kart by the first grounded frame.
+## Use its last velocity in the air, and forget the fall on a reset.
+func _landing(delta: float, on_ground: bool, velocity: Vector3) -> float:
+	if not wind or kart.remote or kart.locked or kart.sinking_left > 0.0 or _resets_seen != kart.resets:
+		_resets_seen = kart.resets
+		_air_time = 0.0
+	elif not on_ground:
+		_air_time += delta
+		_air_velocity = velocity
+	elif _air_time > 0.0:
+		var time := _air_time
+		_air_time = 0.0
+		var speed := -_air_velocity.dot(kart.global_basis.y)
+		if time >= JUMP_TIME and speed >= LAND_SPEED:
+			landed.emit(speed)
+			return speed
+	return 0.0
 
 
 ## Whether it's too far from every race camera to be heard.
@@ -230,17 +286,21 @@ func boosted(seconds: float) -> void:
 ## The engine's three loops, from how it's running, and the jet's roar
 ## spooling up and down.
 func _play_engine(delta: float, throttle: float, on_ground: bool, hushed: bool) -> void:
-	var base := ENGINE_LEVEL if wind else AI_ENGINE_LEVEL
+	var base := (ENGINE_LEVEL if wind else AI_ENGINE_LEVEL) + _warning_db
+	# Keep the boost audible even when the engine has reached its top revs.
+	var boosting := kart.boost_left > 0.0
+	var lift := 1.0 + 0.03 * kart.boost_level if boosting else 1.0
+	_boost_pitch = move_toward(_boost_pitch, lift, delta * (0.7 if boosting else 0.35))
 	if _revs != null:
-		_revs.step(delta, absf(kart.forward_speed) / _top_speed, throttle, on_ground, kart.locked, kart.boost_left > 0.0)
+		_revs.step(delta, absf(kart.forward_speed) / _top_speed, throttle, on_ground, kart.locked, boosting)
 		var gains := _revs.levels()
 		var layers := [_engine, _engine_high, _engine_off]
 		var made_at := [EngineSound.LOW, EngineSound.HIGH, EngineSound.OFF]
 		for i in 3:
-			layers[i].pitch_scale = clampf(_revs.pitch(made_at[i]), 0.25, 3.0)
+			layers[i].pitch_scale = clampf(_revs.pitch(made_at[i]) * _boost_pitch, 0.25, 3.0)
 			_set_level(layers[i], 0.0 if hushed else gains[i], base, 0.01)
 	_spool = lerpf(_spool, throttle, 1.0 - exp(-delta * (0.9 if throttle > _spool else 1.4)))
-	_jet.pitch_scale = lerpf(0.7, 1.3, _spool)
+	_jet.pitch_scale = lerpf(0.7, 1.3, _spool) * _boost_pitch
 	_set_level(_jet, 0.0 if hushed else lerpf(0.2, 1.0, _spool), base + 1.0, 0.01)
 
 
@@ -259,9 +319,9 @@ func _play_wind(delta: float, speed: float, on_ground: bool, hushed: bool) -> vo
 	var fast := clampf((speed - 6.0) / 24.0, 0.0, 1.0)
 	var air := 1.4 if not on_ground else 1.0
 	var amount := fast * fast * (0.7 + 0.5 * _gust) * air
-	_set_level(_wind, 0.0 if hushed else amount, WIND_LEVEL)
+	_set_level(_wind, 0.0 if hushed else amount, WIND_LEVEL + _warning_db)
 	_wind.pitch_scale = 0.85 + 0.3 * fast + 0.08 * _gust
-	_set_level(_wind_low, 0.0 if hushed else fast * (0.6 + 0.6 * _gust), WIND_LOW_LEVEL)
+	_set_level(_wind_low, 0.0 if hushed else fast * (0.6 + 0.6 * _gust), WIND_LOW_LEVEL + _warning_db)
 	_wind_low.pitch_scale = 0.9 + 0.2 * fast
 
 
@@ -287,6 +347,7 @@ func _drift(delta: float, velocity: Vector3, speed: float, on_ground: bool, hush
 		if kart.boost_level > 0 and not hushed:
 			_boost(boost_size(kart.boost_given))
 	if _drift_gain <= 0.0:
+		_charge = 0.0
 		if before > 0.0:
 			_drift_soft.stop()
 			_drift_hard.stop()
@@ -294,20 +355,25 @@ func _drift(delta: float, velocity: Vector3, speed: float, on_ground: bool, hush
 	var surface := _drift_surface_now()
 	if surface != _drift_surface or before <= 0.0:
 		if before <= 0.0:
-			_drift_pitch = randf_range(0.95, 1.05)
+			_drift_pitch = _rng.randf_range(0.95, 1.05)
 		_drift_surface = surface
 		_set_stream(_drift_soft, Sounds.stream("loop/drift_%s_soft" % surface))
 		_set_stream(_drift_hard, Sounds.stream("loop/drift_%s_hard" % surface))
 	var slip := clampf(sideways / 7.0, 0.0, 1.0) * (0.5 + 0.5 * clampf(speed / 20.0, 0.0, 1.0))
 	var loud := _drift_gain * (0.45 + 0.55 * slip)
-	_drift_soft.volume_db = DRIFT_LEVEL + linear_to_db(maxf(loud * (1.0 - slip), 0.0001))
-	_drift_hard.volume_db = DRIFT_LEVEL + linear_to_db(maxf(loud * slip, 0.0001))
-	var pitch := _drift_pitch * (0.92 + 0.16 * slip)
+	var level := DRIFT_LEVEL - (0.0 if wind else 3.0)
+	var angle := slip * PI * 0.5
+	_drift_soft.volume_db = level + linear_to_db(maxf(loud * cos(angle), 0.0001))
+	_drift_hard.volume_db = level + linear_to_db(maxf(loud * sin(angle), 0.0001))
+	# The held slide climbs in pitch, then holds that note through the tail.
+	if want and wind:
+		_charge = kart.slide_charge()
+	var pitch := _drift_pitch * (0.92 + 0.16 * slip + 0.13 * _charge)
 	_drift_soft.pitch_scale = pitch
 	_drift_hard.pitch_scale = pitch
 	for player in [_drift_soft, _drift_hard]:
 		if not player.playing and player.stream != null and Sounds.audible():
-			player.play(randf() * player.stream.get_length())
+			player.play(_rng.randf() * player.stream.get_length())
 	return true
 
 

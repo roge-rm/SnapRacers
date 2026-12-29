@@ -38,7 +38,9 @@ func _process(_delta: float) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton and not node.has_meta("clicks"):
 		node.set_meta("clicks", true)
-		node.pressed.connect(_pressed.bind(node))
+		# A drag can release a button without taking its action.
+		var source: Object = node.get_meta("scroll_drag", node)
+		source.connect("tapped" if source.has_signal("tapped") else "pressed", _pressed.bind(node))
 
 
 func _pressed(button: BaseButton) -> void:
@@ -49,5 +51,12 @@ func _pressed(button: BaseButton) -> void:
 		if up is TouchControls:
 			return
 		up = up.get_parent()
+	if button.has_meta("sound"):
+		var sound: String = button.get_meta("sound")
+		if sound == "race":
+			Sounds.confirm_race()
+		else:
+			Sounds.play(sound, -3.0 if sound == "fx/pick" else 0.0)
+		return
 	var text: String = button.text if button is Button else ""
 	Sounds.play("fx/back" if text in ["Back", "Cancel", "Quit cup", "Leave"] else "fx/click")

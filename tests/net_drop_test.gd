@@ -32,6 +32,26 @@ func _ready() -> void:
 	net.start()
 	check(net.setup.entries.any(func(e): return e.owner == 99) and net.race == null, "the race is loading with them in it")
 	net._on_peer_disconnected(99)
+	for i in 60:
+		await get_tree().process_frame
+		if net.race != null:
+			break
+	check(net.race != null and net.race.race == Game._screen and net._loading, "the network has the race while the grid is drawing")
+	if net.race != null:
+		var race := net.race.race
+		for i in Race.FRAMES_BEFORE_COUNTDOWN:
+			if race._frames_drawn >= Race.FRAMES_BEFORE_COUNTDOWN - 1:
+				break
+			await get_tree().process_frame
+		check(not net._loaded.has(1) and not race.net_go, "the host waits for its covered draws before reporting ready")
+		# A dedicated server has no players in the members list.
+		var member: Dictionary = net.members[1]
+		net.members.erase(1)
+		net._maybe_go()
+		check(not race.net_go, "an empty members list still waits for the server")
+		net.members[1] = member
+		await get_tree().process_frame
+		check(net._loaded.has(1) and race.net_go and not net._loading, "the last covered frame starts the countdown and restores the normal timeout")
 	for i in 600:
 		await get_tree().process_frame
 		if net.race != null and net.race.race.started:

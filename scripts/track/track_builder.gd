@@ -213,9 +213,14 @@ func _build() -> void:
 		if Graphics.cheap_shadows():
 			SkyAndSun.cheapen(lights.sun)
 		add_child(WeatherEffects.new(conditions, lights))
-	_add_grass()
+	var pending_puddles: Puddles
 	if conditions.weather in ["rain", "storm"] and not conditions.indoor:
-		puddles = Puddles.new(track, conditions.seed, conditions.wet())
+		pending_puddles = Puddles.new()
+		pending_puddles.start_grid(track, conditions.seed, conditions.wet())
+	_add_grass()
+	if pending_puddles != null:
+		pending_puddles.finish_grid()
+		puddles = pending_puddles
 		add_child(puddles)
 	if conditions.snow() > 0.0:
 		drifts = Drifts.new(track, conditions.seed, conditions.snow())
@@ -353,36 +358,39 @@ static func ground_material(theme: Dictionary) -> ShaderMaterial:
 
 
 ## The outline of the road across, as edges to sweep along the track. Each
-## edge is [from, to, surface], in (right, up) metres, and faces out to the
+## edge is [from, to, colour, kind], in (right, up) metres, and faces out to the
 ## left of the way it runs. A side with a wall has a shoulder of road out to
 ## it. A side without one stops at the road's edge, which sits level with the
 ## grass, so there's nothing to catch on running off it.
-func _profile(left_wall: bool, right_wall: bool) -> Array:
+func _profile(left_wall: bool, right_wall: bool, surface: String) -> Array:
+	var road := _surface_colour(surface)
+	var road_kind := road_kind_of(surface)
+	var wall_colour := Color(_theme.wall) if left_wall or right_wall else Color.WHITE
 	var half := track.width * 0.5
 	var right := half + TrackPath.KERB if right_wall else half
 	var left := half + TrackPath.KERB if left_wall else half
 	var edges := [
-		[Vector2(-half, 0.0), Vector2(-half + LINE, 0.0), "line"],
-		[Vector2(-half + LINE, 0.0), Vector2(half - LINE, 0.0), "road"],
-		[Vector2(half - LINE, 0.0), Vector2(half, 0.0), "line"],
-		[Vector2(right, -DECK), Vector2(-left, -DECK), "deck"],
+		[Vector2(-half, 0.0), Vector2(-half + LINE, 0.0), LINE_COLOUR, KIND["line"]],
+		[Vector2(-half + LINE, 0.0), Vector2(half - LINE, 0.0), road, road_kind],
+		[Vector2(half - LINE, 0.0), Vector2(half, 0.0), LINE_COLOUR, KIND["line"]],
+		[Vector2(right, -DECK), Vector2(-left, -DECK), DECK_COLOUR, KIND["deck"]],
 	]
 	if right_wall:
 		var wall := right + WALL_THICKNESS
-		edges.append([Vector2(half, 0.0), Vector2(right, 0.0), "road"])
-		edges.append([Vector2(right, 0.0), Vector2(right, WALL_HEIGHT), "wall"])
-		edges.append([Vector2(right, WALL_HEIGHT), Vector2(wall, WALL_HEIGHT), "walltop"])
-		edges.append([Vector2(wall, WALL_HEIGHT), Vector2(wall, -DECK), "wall"])
+		edges.append([Vector2(half, 0.0), Vector2(right, 0.0), road, road_kind])
+		edges.append([Vector2(right, 0.0), Vector2(right, WALL_HEIGHT), wall_colour, KIND["wall"]])
+		edges.append([Vector2(right, WALL_HEIGHT), Vector2(wall, WALL_HEIGHT), wall_colour, KIND["walltop"]])
+		edges.append([Vector2(wall, WALL_HEIGHT), Vector2(wall, -DECK), wall_colour, KIND["wall"]])
 	else:
-		edges.append([Vector2(right, 0.0), Vector2(right, -DECK), "deck"])
+		edges.append([Vector2(right, 0.0), Vector2(right, -DECK), DECK_COLOUR, KIND["deck"]])
 	if left_wall:
 		var wall := left + WALL_THICKNESS
-		edges.append([Vector2(-left, 0.0), Vector2(-half, 0.0), "road"])
-		edges.append([Vector2(-left, WALL_HEIGHT), Vector2(-left, 0.0), "wall"])
-		edges.append([Vector2(-wall, WALL_HEIGHT), Vector2(-left, WALL_HEIGHT), "walltop"])
-		edges.append([Vector2(-wall, -DECK), Vector2(-wall, WALL_HEIGHT), "wall"])
+		edges.append([Vector2(-left, 0.0), Vector2(-half, 0.0), road, road_kind])
+		edges.append([Vector2(-left, WALL_HEIGHT), Vector2(-left, 0.0), wall_colour, KIND["wall"]])
+		edges.append([Vector2(-wall, WALL_HEIGHT), Vector2(-left, WALL_HEIGHT), wall_colour, KIND["walltop"]])
+		edges.append([Vector2(-wall, -DECK), Vector2(-wall, WALL_HEIGHT), wall_colour, KIND["wall"]])
 	else:
-		edges.append([Vector2(-left, -DECK), Vector2(-left, 0.0), "deck"])
+		edges.append([Vector2(-left, -DECK), Vector2(-left, 0.0), DECK_COLOUR, KIND["deck"]])
 	return edges
 
 
@@ -449,10 +457,11 @@ func _road_body(index: int, mesh: ArrayMesh, surface: String) -> StaticBody3D:
 ## its middle. On a split, `sides` says which branches (0 left, 1 right).
 func _piece_mesh(index: int, sides := [0, 1]) -> ArrayMesh:
 	var piece := track.pieces[index]
+	# TrackPath samples the pieces in order, including on reversed courses.
+	var first := track.piece_of.bsearch(index)
 	var samples: Array[int] = []
-	for k in track.points.size():
-		if track.piece_of[k] == index:
-			samples.append(k)
+	for k in range(first, track.piece_of.bsearch(index + 1)):
+		samples.append(k)
 	if samples.is_empty():
 		return null
 	# Join the next piece's first sample, or the start of a closed track.
@@ -463,9 +472,6 @@ func _piece_mesh(index: int, sides := [0, 1]) -> ArrayMesh:
 
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var surface_colour := _surface_colour(piece.surface)
-	# Mud and shallows have their own looks in the shader, with no tile seams.
-	var road_kind: float = road_kind_of(piece.surface)
 	if piece.is_split():
 		var count := track.points.size()
 		for n in samples.size() - 1:
@@ -480,30 +486,24 @@ func _piece_mesh(index: int, sides := [0, 1]) -> ArrayMesh:
 				_wall_end(tool, samples[-1], side == 1, 1.0)
 		return tool.commit()
 	var had := [false, false]
+	var profile := []
 	for n in samples.size() - 1:
 		var a := samples[n]
 		var b := samples[n + 1]
 		if not track.solids[a] or not track.solids[b]:
 			had = [false, false]
+			profile = []
 			continue
 		var walls := _walls(piece, a, b)
 		# Close off the end of a wall where it starts or stops.
 		for side in 2:
 			if walls[side] != had[side]:
 				_wall_end(tool, a, side == 1, -1.0 if walls[side] else 1.0)
+		if profile.is_empty() or walls != had:
+			profile = _profile(walls[0], walls[1], piece.surface)
 		had = walls
-		for edge in _profile(walls[0], walls[1]):
-			var colour: Color
-			match edge[2]:
-				"road":
-					colour = surface_colour
-				"line":
-					colour = LINE_COLOUR
-				"wall", "walltop":
-					colour = Color(_theme.wall)
-				_:
-					colour = DECK_COLOUR
-			_sweep(tool, a, b, edge[0], edge[1], colour, road_kind if edge[2] == "road" else KIND[edge[2]])
+		for edge in profile:
+			_sweep(tool, a, b, edge[0], edge[1], edge[2], edge[3])
 		# Close off the road where it stops for the jump's gap.
 		var before := samples[n - 1] if n > 0 else (a - 1 + track.points.size()) % track.points.size()
 		if not track.solids[before]:
@@ -531,11 +531,9 @@ func _sweep(tool: SurfaceTool, a: int, b: int, from: Vector2, to: Vector2, colou
 	var pieces := clampi(ceili(twist / TWIST_STEP), 1, 24)
 	var out := Vector2(-(to.y - from.y), to.x - from.x).normalized()
 	for i in pieces:
-		_sweep_strip(tool, a, b, from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces), out, colour, kind)
-
-
-func _sweep_strip(tool: SurfaceTool, a: int, b: int, from: Vector2, to: Vector2, out: Vector2, colour: Color, kind: float) -> void:
-	_sweep_quad(tool, a, b, [from, to, from, to], out, colour, kind)
+		var start := from.lerp(to, float(i) / pieces)
+		var end := from.lerp(to, float(i + 1) / pieces)
+		_sweep_quad(tool, a, b, start, end, start, end, out, colour, kind)
 
 
 ## _sweep() for an edge that moves across from sample a to sample b, as
@@ -559,16 +557,13 @@ func _sweep_moving(tool: SurfaceTool, a: int, b: int, ends: Array, colour: Color
 	for i in pieces:
 		var u := float(i) / pieces
 		var v := float(i + 1) / pieces
-		_sweep_quad(tool, a, b, [from_a.lerp(to_a, u), from_a.lerp(to_a, v), (ends[2] as Vector2).lerp(ends[3], u), (ends[2] as Vector2).lerp(ends[3], v)], out, colour, kind)
+		_sweep_quad(tool, a, b, from_a.lerp(to_a, u), from_a.lerp(to_a, v),
+				(ends[2] as Vector2).lerp(ends[3], u), (ends[2] as Vector2).lerp(ends[3], v), out, colour, kind)
 
 
-## One strip between samples a and b, with its corners across the road as
-## [from at a, to at a, from at b, to at b].
-func _sweep_quad(tool: SurfaceTool, a: int, b: int, ends: Array, out: Vector2, colour: Color, kind: float) -> void:
-	var from: Vector2 = ends[0]
-	var to: Vector2 = ends[1]
-	var from_b: Vector2 = ends[2]
-	var to_b: Vector2 = ends[3]
+## One strip between samples a and b.
+func _sweep_quad(tool: SurfaceTool, a: int, b: int, from: Vector2, to: Vector2,
+		from_b: Vector2, to_b: Vector2, out: Vector2, colour: Color, kind: float) -> void:
 	var normal_a := track.rights[a] * out.x + track.ups[a] * out.y
 	var normal_b := track.rights[b] * out.x + track.ups[b] * out.y
 	var af := _at(a, from)
@@ -587,18 +582,23 @@ func _sweep_quad(tool: SurfaceTool, a: int, b: int, ends: Array, out: Vector2, c
 	var uv_to_b := to_b.y if upright else to_b.x
 	tool.set_color(colour)
 	tool.set_uv2(Vector2(kind, 0.0))
-	var corners := [
-		[af, normal_a, Vector2(along_a, uv_from)],
-		[bt, normal_b, Vector2(along_b, uv_to_b)],
-		[at, normal_a, Vector2(along_a, uv_to)],
-		[af, normal_a, Vector2(along_a, uv_from)],
-		[bf, normal_b, Vector2(along_b, uv_from_b)],
-		[bt, normal_b, Vector2(along_b, uv_to_b)],
-	]
-	for v in corners:
-		tool.set_normal(v[1])
-		tool.set_uv(v[2])
-		tool.add_vertex(v[0])
+	tool.set_normal(normal_a)
+	tool.set_uv(Vector2(along_a, uv_from))
+	tool.add_vertex(af)
+	tool.set_normal(normal_b)
+	tool.set_uv(Vector2(along_b, uv_to_b))
+	tool.add_vertex(bt)
+	tool.set_normal(normal_a)
+	tool.set_uv(Vector2(along_a, uv_to))
+	tool.add_vertex(at)
+
+	tool.set_uv(Vector2(along_a, uv_from))
+	tool.add_vertex(af)
+	tool.set_normal(normal_b)
+	tool.set_uv(Vector2(along_b, uv_from_b))
+	tool.add_vertex(bf)
+	tool.set_uv(Vector2(along_b, uv_to_b))
+	tool.add_vertex(bt)
 
 
 ## A split's two strips of road across sample k, each as Vector2(from, to)

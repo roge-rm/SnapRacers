@@ -1,0 +1,14 @@
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -3554,7 +3554,10 @@
+ 						spec_constants |= SceneShaderGLES3::DISABLE_LIGHTMAP;
+ 					} else {
++						// A zero light count lets us reuse the shader between flashes.
++#if !defined(ANDROID_ENABLED) && !defined(WINDOWS_ENABLED) && !(defined(LINUXBSD_ENABLED) && defined(__linux__))
+ 						if (inst->omni_light_gl_cache.is_empty()) {
+ 							spec_constants |= SceneShaderGLES3::DISABLE_LIGHT_OMNI;
+ 						}
+-
++#endif
++
+ 						if (inst->spot_light_gl_cache.is_empty()) {

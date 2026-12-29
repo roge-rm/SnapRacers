@@ -5,7 +5,7 @@ extends Control
 
 
 func _ready() -> void:
-	var column := MenuStyle.menu_screen(self)
+	var column: Container = MenuStyle.menu_parts(self, "", RaceWindow.shortcut()).steps
 	column.add_child(MenuStyle.big_button("Single player", "race", Game.show_single_player))
 	column.add_child(MenuStyle.big_button("Multiplayer", "two", Game.show_multiplayer))
 	column.add_child(MenuStyle.big_button("Editors", "wrench", Game.show_editors))

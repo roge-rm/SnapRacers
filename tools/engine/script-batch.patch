@@ -1,0 +1,55 @@
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -215,4 +215,25 @@
+ }
+ 
++#ifndef TOOLS_ENABLED
++// parser_map keeps raw pointers. Hold new parsers through nested loads on this thread.
++struct GDScriptParserBatch {
++	static inline thread_local GDScriptParserBatch *active = nullptr;
++	Vector<Ref<GDScriptParserRef>> refs;
++
++	explicit GDScriptParserBatch(bool p_enabled) {
++		if (p_enabled && !active) {
++			active = this;
++		}
++	}
++
++	~GDScriptParserBatch() {
++		// Detach before releasing refs, which can call back into the cache.
++		if (active == this) {
++			active = nullptr;
++		}
++	}
++};
++#endif
++
+ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptParserRef::Status p_status, Error &r_error, const String &p_owner) {
+ 	MutexLock lock(singleton->mutex);
+@@ -237,4 +258,9 @@
+ 		ref->path = p_path;
+ 		singleton->parser_map[p_path] = ref.ptr();
++#ifndef TOOLS_ENABLED
++		if (GDScriptParserBatch::active && remapped_path.has_extension("gdc")) {
++			GDScriptParserBatch::active->refs.push_back(ref);
++		}
++#endif
+ 	}
+ 	r_error = ref->raise_status(p_status);
+@@ -360,4 +386,9 @@
+ 	}
+ 
++	const String remapped_path = ResourceLoader::path_remap(p_path);
++#ifndef TOOLS_ENABLED
++	GDScriptParserBatch batch(!p_update_from_disk && remapped_path.has_extension("gdc"));
++#endif
++
+ 	if (script.is_null()) {
+ 		script = get_shallow_script(p_path, r_error);
+@@ -367,6 +398,4 @@
+ 		}
+ 	}
+-
+-	const String remapped_path = ResourceLoader::path_remap(p_path);
+ 
+ 	if (p_update_from_disk) {

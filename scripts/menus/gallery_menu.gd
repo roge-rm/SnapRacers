@@ -69,6 +69,9 @@ var _status: Label
 var _preview_name: Label
 var _preview_text: Label
 var _download_all: Button
+var _test_drive: Button
+var _drive_path := ""
+var _return_search := ""
 var _retry: Button
 ## Fetched things by file: {kind, data} or {why}, kept while the game runs
 ## for the gallery at _cache_base, the newest MOST_CACHED of them.
@@ -88,7 +91,10 @@ var _settling := 0
 var _tried := {}
 
 
-func _init(which := Sharing.COURSE) -> void:
+func _init(which := Sharing.COURSE, post := "", file := "", search := "") -> void:
+	selected = post
+	selected_file = file
+	_return_search = search
 	kind = which if which in KINDS else Sharing.COURSE
 
 
@@ -129,6 +135,7 @@ func _ready() -> void:
 	_search.max_length = 40
 	_search.custom_minimum_size.x = 260.0
 	PadKeyboard.attach(_search)
+	_search.text = _return_search
 	_search.text_changed.connect(_searched)
 	tabs.add_child(_search)
 	_post_bar = HBoxContainer.new()
@@ -165,13 +172,19 @@ func _ready() -> void:
 	_preview_name = Label.new()
 	_preview_name.theme_type_variation = "AccentLabel"
 	_preview_name.size_flags_vertical = SIZE_SHRINK_BEGIN
+	_preview_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_preview_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_info.add_child(_preview_name)
 	_preview_text = Label.new()
 	_preview_text.size_flags_horizontal = SIZE_EXPAND_FILL
 	_preview_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_preview_text.max_lines_visible = 2
 	_preview_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_preview_text.size_flags_stretch_ratio = 2.0
 	_info.add_child(_preview_text)
+	_test_drive = MenuStyle.button("Test drive", _drive)
+	_test_drive.hide()
+	_info.add_child(_test_drive)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.theme_type_variation = "DangerLabel"
@@ -271,7 +284,16 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 			_posts.append(clean)
 	_posts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.posted) > str(b.posted))
 	_posts = _posts.slice(0, MOST_POSTS)
+	opened = selected_file != "" and kind == Sharing.COURSE
 	_show_list()
+	if opened and not _thing(selected_file).is_empty():
+		_select(selected_file)
+		var card: MenuCard = _thing(selected_file).card
+		if PadFocus.using_pad:
+			_focus.call_deferred(card)
+		else:
+			_grid.ensure_control_visible.call_deferred(card)
+		_refocus = false
 	if _refocus:
 		_refocus = false
 		var focused := get_viewport().gui_get_focus_owner()
@@ -668,6 +690,7 @@ func _refresh(thing: Dictionary) -> void:
 
 
 func _update_all() -> void:
+	_test_drive.disabled = _busy
 	for thing in _things:
 		_refresh(thing)
 	_download_all.disabled = _busy or not _things.any(func(thing: Dictionary) -> bool: return thing.download.text == "Download")
@@ -737,9 +760,16 @@ static func _newer(a: String, b: String) -> bool:
 	return false
 
 
-## The picked thing's name, what's known about its file and its about line,
-## which goes last as a long one is cut short.
+func _drive() -> void:
+	if _busy or _drive_path == "":
+		return
+	var back := Game.show_gallery.bind(Sharing.COURSE, selected, selected_file, _search.text)
+	Game.start_course(Game.MODE_PRACTICE, _drive_path, false, back)
+
+
 func _set_preview(item: Dictionary) -> void:
+	_test_drive.hide()
+	_drive_path = ""
 	if item.is_empty():
 		_preview_name.text = ""
 		_preview_text.text = ""
@@ -756,6 +786,12 @@ func _set_preview(item: Dictionary) -> void:
 		match item.kind:
 			Sharing.COURSE:
 				lines.append("%d pieces" % (data.get("pieces", []) as Array).size())
+				var path := Sharing.yours_already(Sharing.COURSE, data)
+				if path != "":
+					var saved := CreationLibrary.read(Sharing.COURSE, path)
+					if saved.has("data") and CourseDesign.from_dict(saved.data).problems().is_empty():
+						_drive_path = path
+						_test_drive.show()
 			Sharing.CUP:
 				lines.append("%d courses" % (data.get("races", []) as Array).size())
 			Sharing.KART:
@@ -782,12 +818,17 @@ func _start_one(file: String) -> void:
 	if thing.is_empty() or _busy:
 		return
 	_busy = true
+	var token := _token
+	selected_file = file
+	_grid.pick(file)
+	_set_preview(thing.item)
 	_update_all()
 	var result := await _add(thing.item)
-	_say(str(result.get("why", result.get("said", ""))))
 	_busy = false
 	_update_all()
-	_refresh(thing)
+	if token != _token:
+		return
+	_say(str(result.get("why", result.get("said", ""))))
 	if selected_file == file:
 		_set_preview(thing.item)
 
@@ -818,6 +859,8 @@ func _start_all() -> void:
 	if token != _token:
 		return
 	if added > 0:
+		if kind == Sharing.COURSE and not _things.is_empty():
+			_select(selected_file if not _thing(selected_file).is_empty() else _things[0].item.file)
 		_say("Added %d." % added + (" %d failed." % failed if failed > 0 else ""))
 	elif failed > 0:
 		_say("Couldn't get them." if had == 0 else "%d failed." % failed)

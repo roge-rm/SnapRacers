@@ -21,14 +21,16 @@ const FILL := 0.88
 ## Dark parts would be lost on the drawer's dark tiles, so in the pictures
 ## they're never darker than this.
 const DARKEST := 0.42
-## How many pictures are taken at the same time.
-const AT_ONCE := 8
+## Start one picture a frame. Each studio takes three frames to return it.
+const AT_ONCE := 3
+## Load saved pictures a few at a time, including during the splash.
+const LOAD_PER_FRAME := 6
 
 static var _pictures := {}
 
 var _views: Array[PictureStudio] = []
 var _queue: Array = []
-var _stamp := ""
+var _load_saved := false
 
 
 ## The picture of a part, or null if it hasn't been taken yet.
@@ -46,22 +48,20 @@ func _ready() -> void:
 		var studio := PictureStudio.new(SIZE)
 		add_child(studio)
 		_views.append(studio)
-	_stamp = _work_out_stamp()
-	var keep := FileAccess.get_file_as_string(SAVED + "/stamp.txt") == _stamp
-	if not keep:
+	var stamp := _work_out_stamp()
+	_load_saved = FileAccess.get_file_as_string(SAVED + "/stamp.txt") == stamp
+	if not _load_saved:
 		DirAccess.make_dir_recursive_absolute(SAVED)
 		for file in DirAccess.get_files_at(SAVED):
 			DirAccess.remove_absolute(SAVED + "/" + file)
 	for id in PartCatalog.ids():
 		if _pictures.has(id):
 			continue
-		if keep and _load(id):
-			continue
 		_queue.append(id)
-	if not keep:
+	if not _load_saved:
 		var file := FileAccess.open(SAVED + "/stamp.txt", FileAccess.WRITE)
 		if file != null:
-			file.store_string(_stamp)
+			file.store_string(stamp)
 
 
 ## Takes these parts' pictures next, like the ones on the tab just opened.
@@ -93,6 +93,9 @@ func _load(id: String) -> bool:
 
 
 func _process(_delta: float) -> void:
+	if PictureStudio.paused(self):
+		return
+	var free_view: PictureStudio
 	var busy := false
 	for studio in _views:
 		var done := studio.taken()
@@ -101,14 +104,26 @@ func _process(_delta: float) -> void:
 			done.save_png("%s/%s.png" % [SAVED, studio.key])
 			ready_for.emit(studio.key, _pictures[studio.key])
 			studio.key = ""
-		if studio.key == "" and not _queue.is_empty():
-			var id: String = _queue.pop_front()
-			var made := PartVisuals.make(PartCatalog.get_part(id), PartCatalog.fine_size(id) * Grid.FINE)
-			_lighten(made)
-			studio.take(id, made, Vector3(1.0, 0.9, -1.3), FILL)
-		busy = busy or studio.key != ""
-	if not busy:
-		set_process(false)
+		if studio.key == "":
+			free_view = studio
+		else:
+			busy = true
+	if _queue.is_empty():
+		set_process(busy)
+		return
+	if free_view == null:
+		return
+	for i in LOAD_PER_FRAME:
+		var id: String = _queue.pop_front()
+		if _load_saved and _load(id):
+			ready_for.emit(id, _pictures[id])
+			if _queue.is_empty():
+				break
+			continue
+		var made := PartVisuals.make(PartCatalog.get_part(id), PartCatalog.fine_size(id) * Grid.FINE)
+		_lighten(made)
+		free_view.take(id, made, Vector3(1.0, 0.9, -1.3), FILL)
+		break
 
 
 ## Lifts dark colours, so black tires and dark tiles show up in the drawer.

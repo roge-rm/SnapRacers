@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The look shared by the garage, the driver screen and the track editor.
 ## Whatever you're building fills the screen and every panel floats over it on
-## its own dark, see-through slanted backing, light enough to see the build
+## its own dark, see-through backing, light enough to see the build
 ## through.
 
 # The colours, from UiKit: red for danger and for things that are wrong, blue
@@ -53,7 +53,7 @@ static func word(text: String, colour: Color, action: Callable, scrolls := false
 	button.focus_mode = Control.FOCUS_ALL
 	button.custom_minimum_size = Vector2(0, 48)
 	button.add_theme_font_size_override("font_size", UiKit.CHIP)
-	button.add_theme_stylebox_override("focus", UiKit.focus_ring(UiKit.LEAN, 0.0))
+	button.add_theme_stylebox_override("focus", UiKit.focus_ring(BUTTON_LEAN, 0.0))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, colour)
 	button.add_theme_color_override("font_disabled_color", Color(colour, 0.35))
@@ -77,17 +77,17 @@ static func chip(button: Button, text: String) -> void:
 	button.add_theme_color_override("font_disabled_color", UiKit.FADED)
 
 
-## A slanted button with a coloured fill. A low one, under 48 high, has
+## A button with a coloured fill. A low one, under 48 high, has
 ## smaller type. One that `scrolls` sits in a scrolling list, so a drag that
 ## starts on it scrolls the list (see ScrollButton).
-static func pill(text: String, fill: Color, ink: Color, action: Callable, height := 56.0, scrolls := false) -> Button:
+static func pill(text: String, fill: Color, ink: Color, action: Callable, height := 56.0, scrolls := false, lean := BUTTON_LEAN) -> Button:
 	var button: Button = ScrollButton.new() if scrolls else Button.new()
 	button.text = text.to_upper()
 	button.focus_mode = Control.FOCUS_ALL
 	button.custom_minimum_size = Vector2(0, height)
 	button.add_theme_font_size_override("font_size", UiKit.BODY if height >= 48.0 else UiKit.SMALL)
 	for state in UiKit.STATES:
-		button.add_theme_stylebox_override(state, UiKit.solid(state, fill, UiKit.LEAN, height))
+		button.add_theme_stylebox_override(state, UiKit.solid(state, fill, lean, height))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, ink)
 	button.add_theme_color_override("font_disabled_color", UiKit.FADED)
@@ -101,6 +101,12 @@ static func pill(text: String, fill: Color, ink: Color, action: Callable, height
 ## The big accent button, and the dark one that sits beside it.
 static func main_pill(text: String, action: Callable, scrolls := false) -> Button:
 	return pill(text, Color(UiKit.ACCENT, 0.9), ON_ACCENT, action, 56.0, scrolls)
+
+
+static func race_button(action: Callable) -> Button:
+	var button := pill("Race", Color(UiKit.ACCENT, 0.9), ON_ACCENT, action, 56.0, false, UiKit.LEAN)
+	button.set_meta("sound", "race")
+	return button
 
 
 static func dark_pill(text: String, action: Callable) -> Button:
@@ -203,12 +209,12 @@ static func stats_chip() -> Button:
 ## The chip under the toolbar with the part in hand on it, tinted with the
 ## accent.
 static func held_box() -> SlantBox:
-	var box := UiKit.slant(Color(UiKit.ACCENT, 0.22), UiKit.PANEL_LEAN, Color(UiKit.ACCENT, 0.5), 1, false)
-	UiKit.pad(box, 8, 0, UiKit.PANEL_LEAN, 48.0)
+	var box := UiKit.slant(Color(UiKit.ACCENT, 0.22), BUTTON_LEAN, Color(UiKit.ACCENT, 0.5), 1, false)
+	UiKit.pad(box, 8, 0, BUTTON_LEAN, 48.0)
 	return box
 
 
-## Colours a slanted swatch, edged in the accent when it's the one picked, or
+## Colours a swatch, edged in the accent when it's the one picked, or
 ## in white on a colour too close to the accent to show it.
 static func show_swatch(swatch: Button, colour: Color, picked: bool, lean := BUTTON_LEAN) -> void:
 	var height := maxf(swatch.custom_minimum_size.y, 1.0)
@@ -335,19 +341,19 @@ static func add_to(t: Theme) -> void:
 	for colour_name in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		t.set_color(colour_name, "StatsChipButton", DATA)
 
-	# The drawer's handle, a slanted tab at the edge of the screen.
+	# The drawer's handle, a tab at the edge of the screen.
 	t.set_type_variation("DrawerHandleButton", "Button")
 	t.set_font_size("font_size", "DrawerHandleButton", UiKit.HEADING)
-	var tab := UiKit.slant(SCRIM, 0.12, UiKit.EDGE, 1, false)
+	var tab := UiKit.slant(SCRIM, BUTTON_LEAN, UiKit.EDGE, 1, false)
 	tab.content_margin_left = 6
 	tab.content_margin_right = 6
-	var tab_lit := UiKit.slant(Color(SCRIM, 0.75), 0.12, Color(UiKit.ACCENT, 0.5), 1, false)
+	var tab_lit := UiKit.slant(Color(SCRIM, 0.75), BUTTON_LEAN, Color(UiKit.ACCENT, 0.5), 1, false)
 	tab_lit.content_margin_left = 6
 	tab_lit.content_margin_right = 6
 	for state in ["normal", "pressed", "disabled"]:
 		t.set_stylebox(state, "DrawerHandleButton", tab)
 	t.set_stylebox("hover", "DrawerHandleButton", tab_lit)
-	var tab_ring := UiKit.slant(Color.TRANSPARENT, 0.12, UiKit.WHITE, 3, false)
+	var tab_ring := UiKit.slant(Color.TRANSPARENT, BUTTON_LEAN, UiKit.WHITE, 3, false)
 	tab_ring.content_margin_left = 6
 	tab_ring.content_margin_right = 6
 	t.set_stylebox("focus", "DrawerHandleButton", tab_ring)
@@ -413,8 +419,7 @@ static func snug_number(number: SpinBox) -> void:
 	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	edit.add_theme_font_size_override("font_size", UiKit.SMALL)
 	for state in ["normal", "focus", "read_only"]:
-		var box := UiKit.field(state == "focus") as SlantBox
-		box.lean = 0.0
+		var box := UiKit.field(state == "focus")
 		edit.add_theme_stylebox_override(state, UiKit.pad(box, 4, 4, 0.0, 48.0))
 
 

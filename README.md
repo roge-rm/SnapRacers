@@ -69,7 +69,9 @@ Use the x86_64 AppImage. In Desktop Mode, download it, right-click it and turn o
 
 ## Racing
 
-Grand Prix has 24 cups of four races, with points and trophies, on two pages: Classic cups and World cups. Turn the page with the arrows by the title, a swipe or LB and RB. A third page has your own cups. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses.
+On the welcome screen, tap **Race now** to drive Kart Kid at Peach Pit on Easy in clear daylight. Later you can tap the course photo on the main menu or under **Single player** for a quick race on one of the four Baseplate courses. Your usual kart, difficulty and weather settings stay as you left them.
+
+Grand Prix has 24 cups of four races, with points and trophies, on two pages: Classic cups and World cups. Turn the page with the arrows by the title, a swipe or LB and RB. A third page has your own cups. From the second race on, the leader starts at the back. Finish in the top three for a gold, silver or bronze trophy, kept separately for each difficulty. Reverse, mirrored and both have three extra marks on each difficulty medal. You can also make cups of 2 to 8 races from any courses. The cup editor saves a draft as you go. When you come back, choose **Resume** or **Discard draft**.
 
 Single race is one race against the AI, time trial keeps your best times and practice lets you drive on your own for as long as you like. In a time trial a see-through kart drives your best lap, which you can turn off under Ghost in Race options.
 
@@ -77,9 +79,11 @@ There are four AI levels, from Easy drivers who wait for you and make mistakes t
 
 AI drivers watch karts ahead and behind, allowing for their weight, braking distance and the room to pass. Easy and Normal try for clean passes. Hard and Expert can hold a contested line when their kart is heavier and its body or a shield protects the wheels.
 
-Two players can race one course or a whole Grand Prix from the Multiplayer menu. On a phone you can play side by side in landscape, or face to face in portrait with the phone flat between you. Each player picks a kart and enters their name.
+Two players can race one course or a whole Grand Prix under **Multiplayer** › **On this device**. Choose **Online** to race people on other devices. On a phone you can play side by side in landscape, or face to face in portrait with the phone flat between you. Each player picks a kart and enters their name.
 
 There are seven camera views: close chase, far chase, first person, hood, bumper, overhead and TV cameras beside the track. Hold look back to see behind you. First person, hood and bumper have a small rear-view mirror at the top when one person plays on the device, including online races and test drives. Hold the change-view button for half a second to turn it off or on, or tap to change view. The mirror setting is kept for next time. After the finish the AI keeps driving your kart. The camera circles it for a moment, then follows behind. Results slide in after two seconds, beside the kart on a wide screen or below it on a smaller one.
+
+If two or more AI drivers are still racing, tap the button below the results to see their places. The cup standings show how many places each driver gained or lost.
 
 To slide, hold the gas and brake together while steering. On a touch screen you can slide your thumb from GO down onto the brake and back up. Keep the gas on and steer into the bend to hold the slide, then straighten up to grip again. Smoke comes off the drive wheels, and sparks show the turbo charging in blue, then orange, then purple. Hold it for at least half a second and straighten up with the gas still on for a turbo. A longer slide gives a longer turbo, up to one and a half seconds, but loses more speed.
 
@@ -104,7 +108,7 @@ Race options on the cup screen sets the weather, time of day and items. Pick All
 | Bricks and traps | Drop bricks, a wall, marbles or spikes behind you. Bricks and marbles spread across most of the road. Marbles lay a long trail that slows you and leaves your tires slippery for a few seconds. Spikes slow karts and pop a tire. |
 | Shockwave | Shoves nearby karts away and knocks parts off the closest ones. Marbles, spike traps, cannonballs and homing bricks are knocked away too. |
 | Cannonball | Fires ahead, knocks three parts off the kart it hits and shoves it. A shield keeps the parts on but still lets it be shoved. |
-| Homing brick | Follows the road to the kart ahead and knocks one part off, most often a wheel. It beeps for the driver it's after. |
+| Homing brick | Follows the road to the kart ahead and knocks one part off, most often a wheel. A ring closes with each warning beep on the target driver's screen. |
 | Shield | Protects your parts for four seconds. It pushes brick walls, dropped bricks, marbles and spikes aside, and they stay where they land. |
 | Repair kit | Puts back your lost parts without the reset slowdown, then gives a short boost. With nothing to repair it's a turbo. |
 | Ghost | Lets you pass through karts, bricks and traps for three seconds. |
@@ -148,7 +152,7 @@ The kart's shape decides its drag. Flat faces catch the wind, slopes and nose co
 
 ### Stock vehicles
 
-You can pick any of the 40 stock vehicles before a race, even while your garage kart is unfinished. The AI uses them too, picking one at random for a race or a whole Grand Prix. Their lap times are within about ten percent of each other overall.
+You can pick any of the 40 stock vehicles before a race, even while your garage kart is unfinished. The bars on the kart picker compare your choice with the previous kart. The AI picks a stock vehicle at random for a race or a whole Grand Prix. Their lap times are within about ten percent of each other overall.
 
 | Vehicle | How it drives |
 |---|---|
@@ -250,6 +254,8 @@ Close it up tries to join the road back to the start using pieces from the drawe
 
 Join ends previews one smooth connector between ground-level ends on flat ground. Use join adds it, or Cancel leaves the layout as it was. Ends that need a turn tighter than the road can carry need more room first.
 
+On the **Paint** tab, pick **Eraser** and tap a lake or river to remove the whole thing. To remove a river under a lake, pick **River** and tap where the river runs.
+
 Saving puts the start line on the longest straight. Your course then appears in the race lists with its own records.
 
 Set Map rotation on the course card to turn its icon and race map in 15° steps. The road and landmarks stay in place.
@@ -263,6 +269,8 @@ Share a driver, kart, course or whole cup as a code or a file. A course code is 
 Courses with angled bends or 16 m straights need an updated game to import. Everyone in an online race needs the updated game. Existing saved designs still work.
 
 Open Creations from the main menu to edit, rename, duplicate, share or delete your saved courses, cups, karts and drivers, including imports and unfinished designs. Use the play button beside a course to test drive it, then return to the course list. Duplicate suggests a free name you can change before saving the copy. Import accepts a code or file and opens its tab. Deleting a saved design leaves editor drafts and the courses copied into cups alone. Renaming a course or cup changes which records are shown for it.
+
+Choose **Browse online** in **Creations** to see shared designs. After adding a course, choose **Test drive** to try it and come back to the gallery.
 
 In the driver screen or garage, use Share in the file menu. To import one, open Load and choose Add a driver or Add a kart, then paste a code or open a file. Courses and cups have Add buttons on their pages. Share a cup from Your cups or while changing it. Cups include their custom courses in race order, and copies aren't added twice. Online the host sends the course or cup to everyone. Keep in the lobby saves it to yours.
 
@@ -306,11 +314,11 @@ In a browser you can join a server but not host or find games. Web players need 
 
 ## Graphics and sound
 
-Change the graphics in Settings under Display. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. On phones and tablets, High also draws at a slightly lower resolution and leaves out edge smoothing and sky reflections, and Ultra has the full effects. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
+Under **Settings** › **Display**, turn on **Reduce storm flashes** to stop lightning from lighting up the course. You can also change the graphics here. Medium and Low draw at a lower resolution and keep the menus sharp. They reduce shadows, distant scenery, crowds, rain and snow. On phones and tablets, High also draws at a slightly lower resolution and leaves out edge smoothing and sky reflections, and Ultra has the full effects. Low draws headlight beams only for your kart, Medium for nearby karts and High for karts up to 40 metres away. Things you can drive into stay in place at every setting.
 
 The menus play the menu tune once, then shuffle through the 24 race tunes, fading between them and playing each one before any repeat. A race plays its cup's tune first, then shuffles the same way. Moving between menus and editors keeps the current tune playing. The music was made in Acidulous.
 
-Each engine has its own sound. Tires squeal, surfaces rumble, bricks clatter and the wind gets louder as you speed up. Drifts have their own tire sound on asphalt, dirt and snow, and a whoosh when the turbo kicks in. Effects volume is in Settings.
+Each engine has its own sound. Tires squeal, surfaces rumble, bricks clatter and the wind gets louder as you speed up. Drifts have their own tire sound on asphalt, dirt and snow, and a whoosh when the turbo kicks in. Under **Settings** › **Sound**, use **Race cues** for the countdown, lap, finish and podium sounds. The homing brick warning is under **Power-ups**.
 
 ## Building
 
@@ -337,7 +345,7 @@ tools/build-plugin.sh             # Android network plugin
 tools/build-server.sh --run       # build and run a local dedicated server
 ```
 
-The custom engine includes only what the game uses, listed in `tools/engine/profile.py`. Building it needs the Android NDK and `uv` for scons. Build it once, then again when Godot or the profile changes. The Android build uses the stock engine if the custom one isn't there.
+The custom engine includes only what the game uses, listed in `tools/engine/profile.py`. Building it needs the Android NDK and `uv` for scons. The build script applies the patches in `tools/engine` for shader and script loading. Rebuild the engine when Godot, the profile or the patches change. The Android build uses the stock engine if the custom one isn't there.
 
 The browser engine needs [Emscripten](https://emscripten.org) in `~/.local/share/emsdk` or at `EMSDK`. It runs without threads and can be served as static files.
 
@@ -347,7 +355,25 @@ Phone builds use my release key from `../Keys` when it's available, otherwise th
 
 The game code is in `scripts`, and parts, karts, drivers and courses are JSON in `data`. [tools/parts](tools/parts/README.md), [tools/characters](tools/characters/README.md) and [tools/sound](tools/sound/README.md) make the models and sounds. [tools/stock-karts](tools/stock-karts/README.md) builds and compares stock vehicles, and [tools/track-design](tools/track-design/README.md) turns real circuits into track pieces.
 
+### Menu pictures
+
+Run these scenes in Godot with a display. The paths are relative to `tools/shots/`.
+
+| Scene | When to run it |
+|---|---|
+| `boot.tscn` | After changing the splash layout or logo. Keep the import setting for `art/ui/boot.png` on **Skip**. |
+| `cup_outlines.tscn` | After changing a stock course, a cup colour or how outlines are drawn. Reimport `art/ui/cup_outlines.png` afterwards. |
+| `menu_candidates.tscn` | To take three photos per course to choose from. Pass an absolute output folder after `--`, then the course IDs. Without IDs it skips the Baseplate Cup and takes the rest. |
+
 ## Testing
+
+To time startup and a race with a fresh profile on Linux, run this with a display. The last two numbers are seconds of racing and the seed. Use a new data folder for each cold start.
+
+```sh
+XDG_DATA_HOME="$PWD/build/launch-profile" tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . res://tools/perf/launch_perf.tscn -- peach_pit rain day 180 12345
+```
+
+Add `menu` after the seed to stop at the menu or `effects` to try shockwaves and ghosts during the race.
 
 Run the headless tests on the computer:
 

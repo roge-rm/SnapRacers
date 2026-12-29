@@ -604,6 +604,7 @@ func _draw() -> void:
 	var r: float = stick[1]
 	var travel := r * 0.68
 	draw_circle(middle, r, Color(UiKit.WHITE, 0.16))
+	draw_arc(middle, r, 0.0, TAU, 64, Color(UiKit.INK, 0.55), 3.0, true)
 	draw_arc(middle, r - 2.0, 0.0, TAU, 64, Color(UiKit.WHITE, 0.5), 3.0, true)
 	for x in [-0.6, -0.4, 0.4, 0.6]:
 		draw_line(middle + Vector2(r * x, -8.0), middle + Vector2(r * x, 8.0), Color(UiKit.WHITE, 0.35), 3.0)
@@ -648,6 +649,11 @@ func _round_button(centre: Vector2, radius: float, colour: Color, lit: bool, rea
 		alpha = 0.45 if ready else 0.12
 	var face := colour.lightened(0.2) if lit else colour
 	draw_circle(centre, radius, Color(face, alpha))
+	draw_arc(centre, radius, 0.0, TAU, 48, Color(UiKit.INK, 0.6 if ready else 0.35), 3.0, true)
+	if gadget and not ready:
+		var offset := Vector2(0.48, -0.48) * radius
+		draw_line(centre - offset, centre + offset, Color(UiKit.INK, 0.8), 5.0, true)
+		draw_line(centre - offset, centre + offset, Color(UiKit.WHITE, 0.8), 2.0, true)
 	var rim := UiKit.WHITE if lit else colour.lightened(0.5)
 	draw_arc(centre, radius - 1.5, 0.0, TAU, 48, Color(rim, 0.8 if ready else 0.3), 3.0, true)
 

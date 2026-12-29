@@ -126,9 +126,35 @@ func _build() -> void:
 	table.add_theme_constant_override("h_separation", 40)
 	table.add_theme_constant_override("v_separation", 6)
 	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(table)
+	var across := HBoxContainer.new()
+	across.alignment = BoxContainer.ALIGNMENT_CENTER
+	across.add_theme_constant_override("separation", 42)
+	column.add_child(across)
+	across.add_child(table)
+	if not done and not Game.net.is_online() and grand_prix.track_path().begins_with(Tracks.FOLDER):
+		var scene := RaceWindow.new()
+		scene.pick_at_random = false
+		scene.custom_minimum_size = Vector2(370, 244)
+		scene.size_flags_vertical = SIZE_SHRINK_CENTER
+		scene.show_course(Tracks.id_of(grand_prix.track_path()))
+		across.add_child(scene)
+		var fit := func() -> void:
+			scene.visible = get_viewport_rect().size.x >= maxf(980.0, table.get_combined_minimum_size().x + 540.0)
+		resized.connect(fit)
+		fit.call()
+	var previous := []
+	if not done and grand_prix.results.size() >= 2:
+		var earlier := GrandPrix.new(grand_prix.cup)
+		for order in grand_prix.results.slice(0, -1):
+			earlier.add_results(order)
+		previous = earlier.standings().map(func(s): return s[0])
 	for i in standings.size():
-		for text in [RaceHud.ordinal(i + 1), standings[i][0], ("%d point" if standings[i][1] == 1 else "%d points") % standings[i][1]]:
+		var rank := RaceHud.ordinal(i + 1)
+		if previous.has(standings[i][0]):
+			var change := previous.find(standings[i][0]) - i
+			if change != 0:
+				rank += "  %+d" % change
+		for text in [rank, standings[i][0], ("%d point" if standings[i][1] == 1 else "%d points") % standings[i][1]]:
 			var cell := Label.new()
 			cell.text = text
 			cell.theme_type_variation = "LeadLabel"
@@ -138,9 +164,18 @@ func _build() -> void:
 			elif person >= 0:
 				cell.theme_type_variation = "LeadAccentLabel"
 			table.add_child(cell)
+	if not done and place > 1 and place <= standings.size() and not grand_prix.two and not Game.net.is_online():
+		var gap := int(standings[place - 2][1]) - int(standings[place - 1][1])
+		var chase := Label.new()
+		chase.theme_type_variation = "NoteLabel"
+		chase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chase.text = ("Tied with %s" % standings[place - 2][0]) if gap == 0 else (("%d point behind %s" if gap == 1 else "%d points behind %s") % [gap, standings[place - 2][0]])
+		column.add_child(chase)
 	if Game.net.is_online():
 		if Game.net.is_host():
 			var carry_on := MenuStyle.button("Back to the lobby" if done else "Next race", Game.net.back_to_lobby if done else Game.net.next_round)
+			if not done:
+				carry_on.set_meta("sound", "race")
 			carry_on.custom_minimum_size.y = 84.0
 			column.add_child(carry_on)
 		else:
@@ -154,7 +189,8 @@ func _build() -> void:
 		var next := TrackPath.load_file(grand_prix.track_path())
 		next.apply_layout(grand_prix.mirrored, grand_prix.reversed)
 		var button := MenuStyle.button("Next race", Game.next_grand_prix_race, next.name)
-		button.theme_type_variation = "MainButton"
+		button.set_meta("sound", "race")
+		button.theme_type_variation = "RaceButton"
 		button.custom_minimum_size.y = 84.0
 		column.add_child(button)
 

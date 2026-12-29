@@ -199,7 +199,8 @@ const PAINT_GRAIN := {
 ## colour if it's left out. An indoor stadium is roofed like the hall.
 const THEMES := {
 	"orchard": {
-		"ground": "#4b9f4a", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#c4281c",
+		"verge": "blossoms",
+		"ground": "#799d53", "curbs": ["#d8261c", "#f2f2f2"], "wall": "#c4281c",
 		"landmarks": ["barn", "silo", "pond", "barn"],
 		"fillers": {"peach": 6, "broadleaf": 2, "hay": 2, "fence": 2, "bush": 1, "house": 1},
 	},
@@ -246,7 +247,8 @@ const THEMES := {
 		"fillers": {"pine": 6, "maple": 3, "cabin": 1, "rocks": 1},
 	},
 	"frost": {
-		"ground": "#e6edf2", "curbs": ["#0d69ab", "#f2f2f2"], "wall": "#0d69ab",
+		"verge": "firs",
+		"ground": "#c3d6e8", "curbs": ["#0d69ab", "#f2f2f2"], "wall": "#0d69ab",
 		"sky": ["#7ea7d8", "#e6eef6"],
 		"floor": "snow",
 		"landmarks": ["mountain", "cottage", "cottage", "church"],
@@ -568,7 +570,8 @@ const THEMES := {
 		"undergrowth": {"fern": 3, "jungle_sapling": 2, "jungle_bush": 3},
 	},
 	"jungle_swamp": {
-		"ground": "#5a6a34", "curbs": ["#a5ca18", "#694030"], "wall": "#694030",
+		"verge": "rushes",
+		"ground": "#687343", "curbs": ["#a5ca18", "#694030"], "wall": "#694030",
 		"sky": ["#6a8aa8", "#d8e0d8"], "karsts": true, "floor": "mud",
 		"landmarks": ["karst", "jungle_hut", "jungle_hut", "jungle_hut", "karst"],
 		"fillers": {"jungle_tree": 4, "jungle_sapling": 3, "pond": 1, "palm": 1, "bush": 1},
@@ -913,6 +916,8 @@ func _ready() -> void:
 	_build_paint()
 	_paint_lamps()
 	_build_waters()
+	if not only_sea and not only_landmarks and theme.has("verge"):
+		_verge(theme.verge)
 	# Only things near the road need to be solid. And nothing that ended up on
 	# the road itself may be, or karts would pile into it (the walls keep
 	# them off everything else).
@@ -999,26 +1004,42 @@ func _map_distances() -> void:
 				if d < _dist[i]:
 					_dist[i] = d
 					_near[i] = flat
-	# Spread the nearest road point out across the map in two sweeps, one
-	# forwards and one backwards (the usual trick for a distance map).
-	for pass_back in [false, true]:
-		var ys := range(_rows) if not pass_back else range(_rows - 1, -1, -1)
-		var xs := range(_cols) if not pass_back else range(_cols - 1, -1, -1)
-		var step := -1 if not pass_back else 1
-		for y in ys:
-			for x in xs:
-				var i: int = y * _cols + x
-				var here := _centre(x, y)
-				for n in [Vector2i(x + step, y), Vector2i(x, y + step), Vector2i(x + step, y + step), Vector2i(x - step, y + step)]:
-					if n.x < 0 or n.y < 0 or n.x >= _cols or n.y >= _rows:
+	# Sweep forwards and backwards. Keep the neighbour order for ties,
+	# skipping offsets that would wrap around the ends of a row.
+	for step: int in [-1, 1]:
+		var row := step * _cols
+		var offsets := PackedInt32Array([step, row, row + step, row - step])
+		var first := PackedInt32Array([row, row - step])
+		var last := PackedInt32Array([step, row, row + step])
+		var top := PackedInt32Array([step])
+		for r in _rows:
+			var y := r if step < 0 else _rows - 1 - r
+			for t in _cols:
+				var x := t if step < 0 else _cols - 1 - t
+				var neighbours := offsets
+				if r == 0:
+					if t == 0:
 						continue
-					var j: int = n.y * _cols + n.x
+					neighbours = top
+				elif t == 0:
+					neighbours = first
+				elif t == _cols - 1:
+					neighbours = last
+				var i := y * _cols + x
+				var best := i
+				var distance := _dist[i]
+				var here := _origin + Vector2(x + 0.5, y + 0.5) * CELL
+				for offset: int in neighbours:
+					var j := i + offset
 					if _dist[j] == INF:
 						continue
-					var d: float = here.distance_to(_near[j])
-					if d < _dist[i]:
-						_dist[i] = d
-						_near[i] = _near[j]
+					var d := here.distance_to(_near[j])
+					if d < distance:
+						distance = d
+						best = j
+				if best != i:
+					_dist[i] = distance
+					_near[i] = _near[best]
 
 
 func _cell_of(flat: Vector2) -> Vector2i:
@@ -3281,6 +3302,27 @@ func _undergrowth() -> void:
 		if _free(at, Props.ROOM.get(prop, 3.0), runoff) and _inside_hall(at, Props.ROOM.get(prop, 3.0)):
 			_add(prop, at)
 			count += 1
+	_kit.far = false
+
+
+## Small clumps between the curb and the trees. Only draw them, after the
+## breakable scenery, so the same props still have the same numbers online.
+func _verge(kind: String) -> void:
+	var plants := RandomNumberGenerator.new()
+	plants.seed = hash(track.name + " verge")
+	var step := maxf(12.0, track.length / 120.0)
+	var edge := track.width * 0.5 + TrackPath.KERB
+	_kit.far = true
+	for side: float in [-1.0, 1.0]:
+		var distance := plants.randf() * step
+		while distance < track.length:
+			var right := track.right_at(distance)
+			var at: Vector3 = track.point_at(distance) + right * (side * (edge + plants.randf_range(5.0, 9.0)))
+			distance += step * plants.randf_range(0.8, 1.2)
+			var size := plants.randf_range(0.75, 1.2)
+			if not Graphics.draws_far(at) or not _free(at, 1.7, 2.0):
+				continue
+			Props.verge(_kit, _grounded(at), kind, size)
 	_kit.far = false
 
 

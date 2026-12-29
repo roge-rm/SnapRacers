@@ -41,15 +41,22 @@ func _ready() -> void:
 	get_tree().quit(1 if failures > 0 else 0)
 
 
-## A race with its own clock stopped, so the kart stays where it's put.
-func _start(course: String) -> void:
+func _load_course(mode: String, course: String) -> void:
 	var before := Game._screen
-	Game.start_race(Tracks.path_of(course))
+	Game.start_course(mode, Tracks.path_of(course))
 	for i in 600:
 		await get_tree().process_frame
-		if Game._screen is Race and Game._screen != before:
-			break
-	race = Game._screen as Race
+		if not Game.is_loading() and Game._screen is Race and Game._screen != before:
+			race = Game._screen as Race
+			return
+	check(false, "%s on %s finishes loading within 600 frames" % [mode, course])
+	get_tree().quit(1)
+	await get_tree().process_frame
+
+
+## A race with its own clock stopped, so the kart stays where it's put.
+func _start(course: String) -> void:
+	await _load_course(Game.MODE_RACE, course)
 	race.set_physics_process(false)
 	race.started = true
 	for racer in race.racers:
@@ -298,11 +305,7 @@ func _split_screen() -> void:
 ## and then the kart left standing backwards.
 func _live() -> void:
 	print("-- Really racing")
-	var before := Game._screen
-	Game.start_practice(Tracks.path_of("rollercoaster_rush"))
-	while not (Game._screen is Race and Game._screen != before):
-		await get_tree().process_frame
-	race = Game._screen as Race
+	await _load_course(Game.MODE_PRACTICE, "rollercoaster_rush")
 	_use(race.humans[0])
 	arrows.set_physics_process(true)
 	var ai := AIDriver.new()
@@ -332,5 +335,4 @@ func _live() -> void:
 	for i in 60 * 7:
 		await get_tree().physics_frame
 	check(arrows.shown == 1.0, "a kart left backwards on the road has them")
-	Game.start_time_trial(Tracks.path_of("peach_pit"))
-	await get_tree().create_timer(1.0).timeout
+	await _load_course(Game.MODE_TIME_TRIAL, "peach_pit")

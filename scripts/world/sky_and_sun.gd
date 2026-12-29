@@ -13,20 +13,20 @@ extends RefCounted
 ## shadows that don't reach as far.
 const TIMES := {
 	"morning": {"pitch": -24.0, "yaw": 80.0, "colour": "#ffd9b0", "energy": 0.95, "top": "#7fa6d8", "horizon": "#ffd6ae", "mix": 0.55, "ambient": 0.55},
-	"day": {"pitch": -55.0, "yaw": 35.0, "colour": "#ffffff", "energy": 1.1, "top": "#3d7fd6", "horizon": "#b9d6f2", "mix": 0.0, "ambient": 0.6},
+	"day": {"pitch": -55.0, "yaw": 35.0, "colour": "#ffffff", "energy": 0.94, "top": "#3d7fd6", "horizon": "#b9d6f2", "mix": 0.0, "ambient": 0.6},
 	"evening": {"pitch": -18.0, "yaw": -100.0, "colour": "#ffb066", "energy": 1.0, "top": "#4f72b8", "horizon": "#ffb878", "mix": 0.6, "ambient": 0.5},
 	"dusk": {"pitch": -8.0, "yaw": -110.0, "colour": "#ff7a50", "energy": 0.45, "top": "#2c3a66", "horizon": "#e07a5a", "mix": 0.9, "ambient": 0.35},
-	"night": {"pitch": -40.0, "yaw": 150.0, "colour": "#9fb4ff", "energy": 0.25, "top": "#070b1a", "horizon": "#1a2440", "mix": 1.0, "ambient": 0.45, "ambient_colour": "#4a5a80", "shadow_opacity": 0.5, "shadow_reach": 40.0},
+	"night": {"pitch": -40.0, "yaw": 150.0, "colour": "#9fb4ff", "energy": 0.25, "top": "#070b1a", "horizon": "#1a2440", "mix": 1.0, "ambient": 0.57, "ambient_colour": "#647699", "shadow_opacity": 0.5, "shadow_reach": 40.0},
 }
 ## The grey of a cloudy sky, and how far the weather takes the sky to it.
 const OVERCAST := Color("#8a939e")
 const CLOUDY := {"rain": 0.92, "storm": 1.0, "snow": 0.85}
 ## How much darker a cloudy sky is than a clear one.
-const GLOOM := {"rain": 0.8, "storm": 0.6, "snow": 1.05}
+const GLOOM := {"rain": 0.74, "storm": 0.6, "snow": 0.88}
 ## How much of the sun gets through the clouds.
 const SUN_THROUGH := {"rain": 0.3, "storm": 0.2, "snow": 0.45, "fog": 0.6, "dust": 0.5}
 ## How thick the fog is, and its colour, if not the sky's at the horizon.
-const FOG := {"fog": 0.02, "storm": 0.008, "rain": 0.004, "snow": 0.006, "dust": 0.025}
+const FOG := {"fog": 0.02, "storm": 0.008, "rain": 0.0032, "snow": 0.0035, "dust": 0.025}
 const DUST := Color("#c8a070")
 
 
@@ -59,6 +59,7 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	if conditions != null and not conditions.indoor and lights.a <= 0.0:
 		look = TIMES[conditions.time]
 		weather = conditions.weather
+	var outdoors := conditions != null and not conditions.indoor and lights.a <= 0.0 and not space
 	if not space:
 		top = top.lerp(Color(look.top), look.mix)
 		horizon = horizon.lerp(Color(look.horizon), look.mix)
@@ -68,6 +69,13 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 		var gloom: float = GLOOM.get(weather, 1.0)
 		top = top.lerp(OVERCAST * gloom * top.get_luminance() / OVERCAST.get_luminance(), cloudy)
 		horizon = horizon.lerp(OVERCAST * gloom * horizon.get_luminance() / OVERCAST.get_luminance(), cloudy)
+		# Keep the sky cooler than the snow and the rain haze.
+		var cool := Color("#b5d4f3") if weather == "snow" else Color("#9fc4d2")
+		top *= cool
+		horizon *= Color.WHITE.lerp(cool, 0.32)
+	if outdoors and conditions.time == "night":
+		# Lift the horizon and its reflection on dark plastic.
+		horizon = horizon.lerp(Color("#475e83"), 0.48)
 	if weather == "dust":
 		var dust := DUST * clampf(horizon.get_luminance() * 1.4, 0.15, 1.0)
 		top = top.lerp(dust, 0.7)
@@ -86,6 +94,8 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 		sky_material.ground_bottom_color = below.lerp(horizon, cloudy)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	if outdoors and conditions.time == "day" and Graphics.level in ["high", "ultra"] and weather in ["clear", "rain", "snow", "storm"]:
+		sky.sky_material = _cloud_sky(top, horizon, sky_material.ground_bottom_color, cloudy)
 	if aurora and conditions != null and conditions.time == "night" and not conditions.indoor:
 		sky.sky_material = _aurora_sky(top, horizon, sky_material.ground_bottom_color, 1.0 - cloudy)
 		# The bands move, but the light from the sky doesn't need to.
@@ -106,6 +116,10 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	if look.has("ambient_colour"):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(look.ambient_colour)
+	if outdoors and conditions.time == "night":
+		# Blue fill keeps the back of a kart visible against the road under lamps.
+		env.ambient_light_color = Color("#95aed3")
+		env.ambient_light_energy = 0.90
 	if lights.a > 0.0:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = lights
@@ -135,6 +149,16 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	if space and conditions != null and conditions.time != "night":
 		sun.light_color = Color.WHITE
 	sun.light_energy = look.energy * SUN_THROUGH.get(weather, 1.0)
+	if outdoors and conditions.time == "night":
+		sun.light_energy = 0.35 if cloudy == 0.0 else 0.21
+	if outdoors and conditions.time == "day":
+		# Leave the studs and edges visible on white plastic in direct sun.
+		if weather == "clear":
+			env.ambient_light_energy = 0.48
+			sun.light_energy *= 0.53
+			sun.light_color = Color("#fff6eb")
+		elif weather == "snow":
+			sun.light_energy *= 0.8
 	# Heavy cloud leaves no real shadows, which saves drawing them too.
 	sun.shadow_enabled = weather not in ["rain", "storm", "snow"] and Graphics.shadows() > 0.0
 	sun.shadow_opacity = look.get("shadow_opacity", 1.0) * (0.6 if cloudy > 0.0 or weather in ["fog", "dust"] else 1.0)
@@ -171,6 +195,60 @@ static func add_to(parent: Node, shadow_distance := 60.0, backdrop := Color.TRAN
 	made.sun_energy = sun.light_energy
 	made.ambient_energy = env.ambient_light_energy
 	return made
+
+
+## Stepped clouds in a ring around the horizon. Keep the sky lighting smooth
+## so reflections on small bricks don't flicker as the kart turns.
+const CLOUDS := """
+shader_type sky;
+uniform vec4 top : source_color;
+uniform vec4 horizon : source_color;
+uniform vec4 below : source_color;
+uniform float overcast;
+void sky() {
+	float h = EYEDIR.y;
+	vec3 col = mix(horizon.rgb, top.rgb, sqrt(max(h, 0.0)));
+	col = mix(col, below.rgb, clamp(-h * 3.0, 0.0, 1.0));
+	if (!AT_CUBEMAP_PASS && h > 0.04 && h < 0.58) {
+		float u = (atan(EYEDIR.z, EYEDIR.x) / TAU + 0.5) * 15.0;
+		float cell = floor(u);
+		float seed = fract(cell * 0.618 + 0.13);
+		float spread = fract((cell + 2.0) * cell * 0.1357);
+		float base = 0.062 + 0.24 * seed;
+		float width = 2.0 + floor(spread * 4.8) + overcast;
+		float centre = (fract(cell * 0.37) - 0.5) * (16.0 - width * 2.0);
+		float x = (fract(u) - 0.5) * 18.0 - centre;
+		float y = (h - base) * 60.0;
+		float cap = (seed - 0.5) * width;
+		float height = 1.0 + step(abs(x), width - 0.9) + step(abs(x), width - 2.4);
+		height += floor(3.0 * spread) * step(abs(x - cap), width * 0.35);
+		if (spread > 0.12 && abs(x) < width && y > 0.0 && y < height) {
+			vec3 face = mix(horizon.rgb * 1.25, top.rgb, overcast);
+			float shade = y < 1.0 ? 0.85 : 1.0;
+			col = mix(col, face * shade, mix(0.48, 0.22, overcast));
+		}
+	}
+	if (LIGHT0_ENABLED) {
+		float sun = max(0.0, dot(EYEDIR, LIGHT0_DIRECTION));
+		col += vec3(1.0, 0.95, 0.8) * (1.0 - overcast) * (0.35 * pow(sun, 48.0) + 3.0 * smoothstep(0.9998, 0.9999, sun));
+	}
+	COLOR = col;
+}
+"""
+static var _cloud_shader: Shader
+
+
+static func _cloud_sky(top: Color, horizon: Color, below: Color, cloudy: float) -> ShaderMaterial:
+	if _cloud_shader == null:
+		_cloud_shader = Shader.new()
+		_cloud_shader.code = CLOUDS
+	var material := ShaderMaterial.new()
+	material.shader = _cloud_shader
+	material.set_shader_parameter("top", top)
+	material.set_shader_parameter("horizon", horizon)
+	material.set_shader_parameter("below", below)
+	material.set_shader_parameter("overcast", cloudy)
+	return material
 
 
 ## A night sky in the same colours as the plain one, with two curtains of

@@ -573,6 +573,30 @@ static func _roof(kit: SceneryKit, top: Vector3, width: float, depth: float, pit
 
 # Trees and plants.
 
+## Non-solid verge plants. Sink the bottom brick a little on slopes.
+static func verge(kit: SceneryKit, at: Vector3, kind: String, size: float) -> void:
+	at.y -= 0.25
+	match kind:
+		"blossoms":
+			var leaf := Color("#477635") if size < 1.0 else Color("#6a872c")
+			kit.box(at, Vector3(2.2, 0.75, 1.5) * size, leaf, SceneryKit.BRICK, false)
+			kit.box(at + Vector3.UP * 0.75 * size, Vector3(1.5, 0.35, 1.1) * size, leaf.lightened(0.15), SceneryKit.BRICK, false)
+			for side: int in [-1, 1]:
+				kit.box(at + Vector3(0.45, 1.1, 0.18) * Vector3(side, 1, side) * size, Vector3(0.38, 0.25, 0.38) * size, Color("#ffac7d") if side < 0 else Color("#ffe5da"), SceneryKit.SMOOTH, false)
+		"firs":
+			var needles := Color("#215049") if size < 1.0 else Color("#28465a")
+			kit.cone(at, size, size * 2.0, needles)
+			kit.cone(at + Vector3.UP * size, 0.75 * size, 1.6 * size, needles.lightened(0.06))
+			kit.cone(at + Vector3.UP * 1.7 * size, size * 0.48, size * 1.0, WHITE)
+		"rushes":
+			for i in 5:
+				var stem := at + Vector3((i - 2) * 0.35, 0.0, 0.35 * (i % 2)) * size
+				var height: float = (0.85 + 0.32 * ((i * 2) % 3)) * size
+				kit.box(stem, Vector3(0.32, height, 0.32), Color("#a4b433") if i % 2 else Color("#528341"), SceneryKit.SMOOTH, false)
+				if i == 1 or i == 3:
+					kit.box(stem + Vector3.UP * height, Vector3(0.22, 0.42, 0.22), Color("#c77835"), SceneryKit.SMOOTH, false)
+
+
 static func broadleaf(kit: SceneryKit, at: Vector3, rng: RandomNumberGenerator, leaves: Color) -> void:
 	var trunk := 1.2 + rng.randf() * 0.9
 	kit.box(at, Vector3(0.5, trunk, 0.5), BROWN, SceneryKit.BRICK, true)

@@ -28,12 +28,26 @@ func _ready() -> void:
 	var payload := Sharing.data_of(data)
 	column.add_child(MenuStyle.heading("Share %s" % str(payload.get("name", "this"))))
 	var title := "Share %s" % str(payload.get("name", ""))
-	if ShareSheet.can_send_text():
-		column.add_child(MenuStyle.button("Send the code", func() -> void: _say(ShareSheet.send_text(Sharing.message_for(data), title))))
-	column.add_child(MenuStyle.button("Copy the code", func() -> void: _say(ShareSheet.copy(Sharing.message_for(data)))))
-	var file_words := "Send the file" if Game.plugin.has() else "Download the file" if OS.has_feature("web") else "Save the file"
-	column.add_child(MenuStyle.button(file_words, func() -> void:
-		_say(ShareSheet.send_file(Sharing.file_name_for(data), Sharing.file_for(data), title, self))))
+	var output := Sharing.outgoing(data)
+	if output.message != "":
+		if ShareSheet.can_send_text():
+			column.add_child(MenuStyle.button("Send the code", func() -> void: _say(ShareSheet.send_text(output.message, title))))
+		column.add_child(MenuStyle.button("Copy the code", func() -> void: _say(ShareSheet.copy(output.message))))
+	if output.file != "":
+		var file_words := "Send the file" if Game.plugin.has() else "Download the file" if OS.has_feature("web") else "Save the file"
+		column.add_child(MenuStyle.button(file_words, func() -> void:
+			_say(ShareSheet.send_file(Sharing.file_name_for(data), output.file, title, self))))
+	if output.message == "" or output.file == "":
+		var warning := Label.new()
+		warning.theme_type_variation = "DangerLabel"
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if output.message != "":
+			warning.text = "The file is over 3 MB. Share the code instead."
+		elif output.file != "":
+			warning.text = "The code is over 3 MB. Share the file instead."
+		else:
+			warning.text = "Over the 3 MB limit. Try sharing fewer courses." if Sharing.kind_of(data) == Sharing.CUP else "Over the 3 MB limit. Try a smaller design."
+		column.add_child(warning)
 	_said = Label.new()
 	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_said.theme_type_variation = "AccentLabel"

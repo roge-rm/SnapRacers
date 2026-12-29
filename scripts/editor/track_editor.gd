@@ -109,6 +109,9 @@ var _stroke_changed := false
 var _stroke_undo := {}
 ## What the brush showed last (see _update_brush()).
 var _brush_key := []
+var _erase_view: MeshInstance3D
+var _erase_body := -1
+var _erase_water: Waters
 
 ## Sculpting: the ground map drawn straight from its points while it's being
 ## worked on and until the full build, the ring round the brush laid on it,
@@ -798,7 +801,7 @@ func _select(index: int) -> void:
 
 func _update_hint() -> void:
 	if not _holding.is_empty():
-		ui.set_hint("Drag the landmark where you want it, off the road")
+		_update_landmark_hint(_clear_of_road(_holding))
 	elif _copy_after >= 0:
 		ui.set_hint("Tap the piece it goes after")
 	elif copying():
@@ -966,6 +969,10 @@ func drop_landmark() -> void:
 	_refresh()
 
 
+func _update_landmark_hint(clear: bool) -> void:
+	ui.set_hint("" if clear else _refusal(_holding))
+
+
 ## Why a landmark can't go where it is.
 func _refusal(mark: Dictionary) -> String:
 	if not Props.AFLOAT.has(mark.prop) or _afloat_ok(mark):
@@ -1122,6 +1129,7 @@ func _show_ghost() -> void:
 	_ghost_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_look.albedo_color = _ring_colour(ok)
+	_update_landmark_hint(ok)
 	ring.material_override = _ghost_look
 	_ghost.add_child(ring)
 	_rebuild_landmarks()
@@ -1184,6 +1192,8 @@ func rotate_map(by: float) -> void:
 
 
 func _refresh(immediate := false) -> void:
+	_erase_water = null
+	_show_erase_target(-1)
 	cancel_join(false)
 	track = course.track()
 	# A ground map grows to cover new road.
@@ -1306,6 +1316,8 @@ func _process(delta: float) -> void:
 		_update_brush()
 	elif _brush_view.visible:
 		_brush_view.visible = false
+		_show_erase_target(-1)
+		_brush_key.clear()
 	if ui.sculpting():
 		if _stroke:
 			sculpt_for(delta)
@@ -1465,6 +1477,8 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 		_fingers[event.index] = event.position
 		if _fingers.size() == 1:
 			_press_at = event.position
+			if ui.painting():
+				move_brush(_ground_point(event.position))
 			_dragging = false
 			_several_fingers = false
 		else:
@@ -1557,7 +1571,9 @@ func _on_drag(event: InputEventScreenDrag) -> void:
 		var at := _ground_point(event.position)
 		_holding.at = [at.x, at.z]
 		_ghost.position = Vector3(at.x, _mark_height(_holding), at.z)
-		_ghost_look.albedo_color = _ring_colour(_clear_of_road(_holding))
+		var clear := _clear_of_road(_holding)
+		_ghost_look.albedo_color = _ring_colour(clear)
+		_update_landmark_hint(clear)
 		_press_at = event.position
 		return
 	_orbit(event.relative)
@@ -1656,10 +1672,43 @@ func refused_squares(at: Vector3) -> Array[Vector2i]:
 	return out
 
 
+## Tint the whole body a tap would take out. Cache the shoreline while
+## the pointer moves over it. Dragging always leaves the water alone.
+func _show_erase_target(body: int) -> void:
+	if body == _erase_body:
+		return
+	_erase_body = body
+	if body == -1:
+		_erase_view.hide()
+		_erase_view.mesh = null
+		return
+	if _erase_view == null:
+		_erase_view = MeshInstance3D.new()
+		var look := StandardMaterial3D.new()
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_color = Color(UiKit.DANGER, 0.65)
+		look.cull_mode = BaseMaterial3D.CULL_DISABLED
+		look.no_depth_test = true
+		look.render_priority = 2
+		_erase_view.material_override = look
+		_erase_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_erase_view)
+	_erase_view.mesh = _erase_water.lake_mesh(body) if _erase_water.bodies[body].kind == "lake" else _erase_water.river_mesh(body)
+	_erase_view.show()
+
+
 ## Shows the squares under the brush: the type's colour, or red where it
 ## won't paint. It's only worked out again when what it shows can change.
 func _update_brush() -> void:
-	var key := [PaintedAreas.square_at(_brush_at.x, _brush_at.z), _brush_type(), ui.paint_brush, _stroke_erases, track, course.paint.full()]
+	var target := -1
+	var eraser := _brush_type() == "" and not _stroke and _fingers.size() <= 1
+	if eraser and course.waters.has_real():
+		if _erase_water == null:
+			_settle_preview()
+			_erase_water = _water_preview
+		target = _erase_water.body_at(_brush_at.x, _brush_at.z)
+	var key := [PaintedAreas.square_at(_brush_at.x, _brush_at.z), _brush_type(), ui.paint_brush, _stroke_erases, track, course.paint.full(), eraser, target]
 	_brush_view.visible = true
 	if key == _brush_key:
 		return
@@ -1669,7 +1718,15 @@ func _update_brush() -> void:
 	var type := _brush_type()
 	var erasing := type == "" or _stroke_erases
 	var colour := Color(1, 1, 1, 0.55) if erasing else Color(PaintedAreas.TYPES[type].colour, 0.6)
-	for square in _brush_squares(_brush_at):
+	var brush := _brush_squares(_brush_at)
+	if eraser:
+		var painted := brush.filter(func(square: Vector2i) -> bool: return course.paint.squares.has(square))
+		if not painted.is_empty():
+			brush.assign(painted)
+			target = -1
+			colour = Color(UiKit.DANGER, 0.7)
+	_show_erase_target(target)
+	for square in brush:
 		squares.append([square, Color(1.0, 0.2, 0.2, 0.7) if refused.has(square) else colour])
 	_fill_squares(_brush_view, squares)
 

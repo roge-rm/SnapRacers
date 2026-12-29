@@ -295,6 +295,7 @@ func set_mode(mode: Mode, what: String, moves := {}) -> void:
 	_slide.disabled = not moves.get("slide", false)
 	_held_chip.visible = mode == Mode.PLACING
 	_placing.visible = mode == Mode.PLACING
+	_race.get_parent().visible = mode != Mode.PLACING
 	_actions.visible = mode == Mode.SELECTED
 	_suspension.visible = mode == Mode.SELECTED and moves.has("suspension")
 	for i in _suspension_buttons.size():
@@ -1044,7 +1045,7 @@ func _build_bottom() -> void:
 	_bottom.add_child(row)
 	_drive = BuilderStyle.dark_pill("Test drive", func() -> void: drive_pressed.emit())
 	row.add_child(_drive)
-	_race = BuilderStyle.main_pill("Race", func() -> void: race_pressed.emit())
+	_race = BuilderStyle.race_button(func() -> void: race_pressed.emit())
 	_race.custom_minimum_size.x = 220.0
 	row.add_child(_race)
 
@@ -1054,6 +1055,7 @@ func for_new_kart() -> void:
 	_new_kart = true
 	_drive.visible = false
 	_race.text = "Done"
+	_race.set_meta("sound", "fx/snap")
 	_race.disabled = false
 
 

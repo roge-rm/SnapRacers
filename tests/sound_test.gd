@@ -65,6 +65,7 @@ class Runner:
 		check(AudioServer.get_bus_volume_db(music) < AudioServer.get_bus_volume_db(effects), "and half volume is quieter than full")
 		Sounds.set_volume(Sounds.MUSIC_BUS, 0.0)
 		check(AudioServer.is_bus_mute(music), "and nothing at all is muted")
+		await check_race_button()
 		await check_menu_music()
 
 		check_engine_revs()
@@ -75,6 +76,8 @@ class Runner:
 		check(Sounds.bus_for("fx/hit", true) == Sounds.POWERUPS_BUS and Sounds.bus_for("fx/crash", true) == Sounds.CRASHES_BUS and Sounds.bus_for("fx/bump", true) == Sounds.CRASHES_BUS, "gadget sounds play on Power-ups and crashes on Crashes")
 		check(Sounds.bus_for("fx/homing_warning", false) == Sounds.POWERUPS_BUS and Sounds.bus_for("fx/bricks", true) == Sounds.CRASHES_BUS and Sounds.bus_for("fx/bricks", false) == Sounds.CRASHES_BUS, "the homing warning plays on Power-ups and bricks on Crashes")
 		check(Sounds.bus_for("fx/boost_roar_1", true) == Sounds.BOOSTS_BUS and Sounds.bus_for("fx/click", false) == Sounds.MENUS_BUS, "boosts play on Boosts and clicks on Menus")
+		for cue in ["beep", "go", "lap", "final_lap", "finish", "win", "podium", "cheer"]:
+			check(Sounds.bus_for("fx/" + cue, false) == Sounds.CUES_BUS, cue + " stays audible with Menus muted")
 		var menu_source := FileAccess.get_file_as_string("res://scripts/race/race_menu.gd")
 		check(not menu_source.contains("SUB_BUSES"), "the race menu has no group sliders")
 
@@ -89,6 +92,13 @@ class Runner:
 		check(sound != null and sound._engine.stream == Sounds.stream("engine/engine_small_low") and sound._engine_off.stream == Sounds.stream("engine/engine_small_off"), "the starter kart sounds like a small engine")
 		check(sound._engine.bus == Sounds.ENGINES_BUS and sound._jet.bus == Sounds.ENGINES_BUS and sound._drift_soft.bus == Sounds.SLIDING_BUS and sound._skid.bus == Sounds.SLIDING_BUS, "a kart's engine and sliding players are on their buses")
 		check(sound._wind.bus == Sounds.WIND_BUS and sound._rumble.bus == Sounds.ROAD_BUS and sound._splash.bus == Sounds.ROAD_BUS, "and its wind and road players too")
+		sound.warn()
+		sound._process(0.04)
+		check(is_equal_approx(sound._warning_db, -3.0), "the closest warning softens the engine and wind")
+		for i in 40:
+			sound._process(0.02)
+		check(is_zero_approx(sound._warning_db), "the kart returns to its usual level after a warning")
+		check_driving(kart)
 		var one: Array[int] = [kart.design.parts.size() - 1]
 		kart.lose_parts(one)
 		check(kart.sound == sound and sound.is_inside_tree(), "and keeps its sound when a part comes off")
@@ -103,6 +113,47 @@ class Runner:
 
 		print("All sound checks passed." if failures == 0 else "%d sound checks failed." % failures)
 		get_tree().quit(1 if failures > 0 else 0)
+
+
+	func check_driving(kart: Kart) -> void:
+		var sound := kart.sound
+		sound.wind = true
+		var landings := []
+		sound.landed.connect(func(speed: float) -> void: landings.append(speed))
+		var falling := -kart.global_basis.y * 8.0
+		sound._landing(0.1, false, falling)
+		sound._landing(0.02, true, Vector3.ZERO)
+		sound._landing(0.4, false, falling * 0.25)
+		sound._landing(0.02, true, Vector3.ZERO)
+		check(landings.is_empty(), "a short hop and a soft landing stay quiet")
+		sound._landing(0.4, false, falling)
+		sound._landing(0.02, true, Vector3.ZERO)
+		sound._landing(0.02, true, Vector3.ZERO)
+		check(landings.size() == 1 and is_equal_approx(landings[0], 8.0), "one landing uses the speed before the springs caught the kart")
+		sound._landing(0.4, false, falling)
+		kart.resets += 1
+		sound._landing(0.02, true, Vector3.ZERO)
+		check(landings.size() == 1, "a reset cancels the fall")
+
+		kart.sliding = true
+		var sideways := kart.global_basis.x * 3.5
+		sound._drift(0.2, sideways, 20.0, true, false)
+		var low := sound._drift_soft.pitch_scale
+		kart._slide_steps = Kart.slide_steps_of(Kart.SLIDE_LEVELS[-1])
+		sound._drift(0.2, sideways, 20.0, true, false)
+		check(sound._drift_soft.pitch_scale > low and is_equal_approx(sound._drift_soft.volume_db, sound._drift_hard.volume_db), "the tires climb with charge and the loops meet in the middle")
+		kart.sliding = false
+		kart._slide_steps = 0
+		sound._drift(0.4, Vector3.ZERO, 0.0, true, false)
+		check(is_zero_approx(sound._charge), "the next slide starts at the usual pitch")
+		kart.start_boost(1.5, 3)
+		sound._play_engine(0.2, 1.0, true, false)
+		check(is_equal_approx(sound._boost_pitch, 1.09), "a full boost lifts the engine pitch")
+		kart.boost_left = 0.0
+		sound._play_engine(0.1, 1.0, true, false)
+		check(sound._boost_pitch > 1.0 and sound._boost_pitch < 1.09, "the pitch eases back down")
+		sound._play_engine(0.3, 1.0, true, false)
+		check(is_equal_approx(sound._boost_pitch, 1.0), "the engine returns to its usual pitch")
 
 
 	## The engine runs through its gears, eases off the throttle onto its off
@@ -140,6 +191,25 @@ class Runner:
 		check(KartSound.AI_ENGINE_LEVEL < KartSound.ENGINE_LEVEL, "the AI's engines are quieter than yours")
 
 
+	func check_race_button() -> void:
+		await get_tree().process_frame
+		var heard := []
+		var listen := func(node: Node) -> void:
+			if node is AudioStreamPlayer:
+				heard.append([node.stream, node.bus, node.volume_db, node.pitch_scale])
+		Sounds._host.child_entered_tree.connect(listen)
+		var button := BuilderStyle.race_button(func() -> void: pass)
+		add_child(button)
+		button.pressed.emit()
+		button.queue_free()
+		check(heard.size() == 1 and heard[0][0] == Sounds.stream("fx/click") and heard[0][1] == Sounds.MENUS_BUS
+			and heard[0][2] < 0.0 and heard[0][3] < 1.0, "Race starts with one soft, low click on Menus")
+		await get_tree().create_timer(0.15).timeout
+		Sounds._host.child_entered_tree.disconnect(listen)
+		check(heard.size() == 2 and heard[1][0] == Sounds.stream("fx/snap") and heard[1][1] == Sounds.MENUS_BUS
+			and heard[1][2] < 0.0 and heard[1][3] > 1.0, "the snap follows on Menus after the button has gone")
+
+
 	func check_menu_music() -> void:
 		Sounds.music("menu")
 		await get_tree().process_frame
@@ -156,7 +226,7 @@ class Runner:
 		await get_tree().create_timer(Sounds.CROSSFADE + 0.1).timeout
 		var full := intro.volume_linear
 
-		var race_count := Sounds.TUNES.size() - 1
+		var race_count := Sounds.MENU_TUNES.size()
 		var unique := true
 		var continuous := true
 		var last := ""
@@ -174,7 +244,7 @@ class Runner:
 				else:
 					Sounds._music.finished.emit()
 				var name := Sounds.music_playing()
-				unique = unique and name != "menu" and name in Sounds.TUNES and name not in heard
+				unique = unique and name != "menu" and name in Sounds.MENU_TUNES and name not in heard
 				if cycle == 1 and i == 0:
 					boundary_repeat = name == last
 				heard.append(name)
@@ -182,7 +252,7 @@ class Runner:
 				var player := Sounds._music
 				Sounds.music("menu")
 				continuous = continuous and Sounds._music == player and Sounds.music_playing() == name
-		check(unique, "finishing tunes plays every race song once in each of two shuffles")
+		check(unique, "finishing tunes plays every menu selection once in each of two shuffles")
 		check(not boundary_repeat, "a new shuffle doesn't repeat the last tune")
 		check(continuous, "changing menu and editor screens keeps the current race song playing")
 		var playlist := Sounds._music
@@ -211,20 +281,16 @@ class Runner:
 		Sounds._menu_near_end(0.5)
 		Sounds._menu_near_end(length - fade - 0.5)
 		check(Sounds._music == looped, "it loops round and plays again")
-		Sounds._menu_near_end(length - fade * 0.5)
-		check(Sounds._music == looped and is_equal_approx(looped.volume_linear, lerpf(0.001, race_level, 0.5)),
-			"the race tune fades on its own during the second play")
-		Sounds._menu_near_end(length - Sounds.RACE_OVERLAP + 0.01)
+		Sounds._menu_near_end(length - fade + 0.01)
 		var next := Sounds._music
 		check(next != looped and Sounds.music_playing() != name, "after two plays it moves on to another tune")
-		await get_tree().create_timer(0.5).timeout
-		check(is_instance_valid(looped) and looped.volume_linear < race_level * 0.1 and next.volume_linear > 0.001,
-			"both race tunes fade during the one-second overlap")
-		await get_tree().create_timer(0.6).timeout
-		check(not is_instance_valid(looped) and next.volume_linear < race_level * 0.2,
-			"the next tune keeps fading in after the overlap")
-		await get_tree().create_timer(9.0).timeout
-		check(is_equal_approx(next.volume_linear, race_level), "the next tune reaches full volume after ten seconds")
+		await get_tree().create_timer(fade * 0.5).timeout
+		var power := looped.volume_linear ** 2 + next.volume_linear ** 2
+		check(absf(power / (race_level ** 2) - 1.0) < 0.03 and next.volume_linear > race_level * 0.65,
+			"the tunes share the level through the crossfade")
+		await get_tree().create_timer(fade * 0.5 + 0.1).timeout
+		check(not is_instance_valid(looped) and is_equal_approx(next.volume_linear, race_level),
+			"the new track takes over at full volume")
 
 		Sounds.music("menu")
 		check(Sounds.music_playing() != "menu" and Sounds.music_playing() != last, "returning from a race continues the shuffle")

@@ -1,7 +1,7 @@
 class_name IconButton
 extends Button
 
-## A small slanted button with a picture drawn on it. The pictures are drawn
+## A small button with a picture drawn on it. The pictures are drawn
 ## with lines instead of coming from an icon font, so they look the same
 ## everywhere the game runs.
 ##
@@ -50,6 +50,8 @@ var rail_lean := 0.0:
 
 func _init(what: String, tip := "") -> void:
 	picture = what
+	if what == "close":
+		set_meta("sound", "fx/back")
 	tooltip_text = tip
 	custom_minimum_size = Vector2(SIZE, SIZE)
 	focus_mode = FOCUS_ALL

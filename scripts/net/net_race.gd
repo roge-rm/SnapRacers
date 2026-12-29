@@ -111,7 +111,7 @@ func _ready() -> void:
 	if session.is_host():
 		race.dropped.send = func(changes: PackedInt32Array) -> void: session.drops_changed.rpc(changes)
 		race.dropped.send_place = func(key: int, place: Transform3D, falling: bool) -> void: session.drop_placed.rpc(key, place, falling)
-	session.race_ready(self)
+	session.bind_race(self)
 
 
 ## Tells everyone what a kart driven here knocked away with a shockwave or

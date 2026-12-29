@@ -329,8 +329,10 @@ const THINK_EVERY := 0.3 # seconds between looking at its gadgets
 ## from its own, besides hugging either edge. Along each line it looks at
 ## the water and snow every PATCH_STEP metres.
 const SEE_PATCH := 30.0
-const SEE_PATCH_TIME := 2.5
 const PATCH_EVERY := 0.2
+## Allow 2.5 seconds to steer clear even if a patch is just beyond this
+## scan and has to wait for the next one.
+const SEE_PATCH_TIME := 2.5 + PATCH_EVERY
 const PATCH_LINES := [0.0, -1.5, 1.5, -3.0, 3.0, -4.5, 4.5, -6.0, 6.0]
 const PATCH_STEP := 3.0
 ## It moves out to a new line at once, but back toward its own line at

@@ -140,6 +140,7 @@ var _spread: Array[float] = [0.0, 0.0]
 var _grip_local: Array[Vector3] = []
 
 static var _materials := {}
+const FACE_CACHE_LIMIT := 80
 ## Face materials by face, skin, facial hair and mood.
 static var _faces := {}
 ## _face_key() for each mood, kept since it's asked for every frame. A new
@@ -1078,12 +1079,40 @@ func _face_material(mood := "") -> StandardMaterial3D:
 
 func _face_key(mood: String) -> String:
 	if not _face_keys.has(mood):
-		_face_keys[mood] = _make_face_key(mood)
+		_face_keys[mood] = _make_face_key(design, mood)
 	return _face_keys[mood]
 
 
-func _make_face_key(mood: String) -> String:
-	return "%s %s %s %s %s" % [str(design.face()), design.skin().to_html(), design.style_of("facial_hair"), design.color_of("facial_hair").to_html(), mood]
+static func _make_face_key(who: CharacterDesign, mood: String) -> String:
+	return "%s %s %s %s %s" % [str(who.face()), who.skin().to_html(), who.style_of("facial_hair"), who.color_of("facial_hair").to_html(), mood]
+
+
+## Paint the grid's faces together before the first kart needs one.
+static func prepare_faces(drivers: Array) -> void:
+	if OS.has_feature("web") or drivers.size() < 2:
+		return
+	var cached := {}
+	var jobs := {}
+	for who: CharacterDesign in drivers:
+		var key := _make_face_key(who, "")
+		if _faces.has(key):
+			cached[key] = _faces[key]
+			continue
+		if jobs.has(key):
+			continue
+		var layers: Array[Image] = []
+		var paint := _paint_grid_face.bind(layers, who.face(), who.skin(), who.style_of("facial_hair"), who.color_of("facial_hair"))
+		jobs[key] = { "task": WorkerThreadPool.add_task(paint, true, "grid face"), "layers": layers }
+	# Keep the grid's faces if the cache would fill up while building the karts.
+	if _faces.size() + jobs.size() > FACE_CACHE_LIMIT:
+		_faces = cached
+	for key in jobs:
+		WorkerThreadPool.wait_for_task_completion(jobs[key].task)
+		_faces[key] = _new_face_material(jobs[key].layers)
+
+
+static func _paint_grid_face(layers: Array[Image], style: Array, skin: Color, beard: String, beard_colour: Color) -> void:
+	layers.append_array(FacePrint.paint_layers(style, skin, HEAD_RADIUS, HEAD_HEIGHT, beard, beard_colour))
 
 
 func _paint(mood: String) -> Array[Image]:
@@ -1128,7 +1157,7 @@ static func _no_eyes() -> ImageTexture:
 func _paint_moods() -> void:
 	# The cache only grows while people try on faces, so now and then it's
 	# emptied. Rigs that are showing a face keep their own hold on it.
-	if _faces.size() > 80:
+	if _faces.size() > FACE_CACHE_LIMIT:
 		_faces.clear()
 	var style := design.face()
 	for mood in FacePrint.MOODS:

@@ -24,8 +24,29 @@ func scenery_at(level: String, holder: Node) -> SceneryKit:
 	var kit: SceneryKit = dressing._kit
 	if level == "high":
 		check_cells(dressing, kit)
+		check_verges(dressing)
 	dressing.free()
 	return kit
+
+
+## Keep the same track and clearances for each planting.
+func check_verges(dressing: Scenery) -> void:
+	var old := dressing._kit
+	var state := dressing._rng.state
+	for theme in ["orchard", "frost", "jungle_swamp"]:
+		var plants := SceneryKit.new()
+		dressing._kit = plants
+		dressing._verge(Scenery.theme_named(theme).verge)
+		var shapes := plants.cones + plants.boxes
+		var clear := not shapes.is_empty()
+		for piece in shapes:
+			var at: Vector3 = piece[0].origin
+			if dressing._on_road(at, dressing.track.width * 0.5 + TrackPath.KERB) or dressing._painted(at, 0.0):
+				clear = false
+				break
+		check(clear, "%s planting stays clear of roads and water (%d pieces)" % [theme, shapes.size()])
+		check(plants.solids.is_empty() and plants.groups.is_empty() and state == dressing._rng.state, "%s leaves collisions, breakable groups and random draws alone" % theme)
+	dressing._kit = old
 
 
 func check_cells(dressing: Node, kit: SceneryKit) -> void:

@@ -22,13 +22,15 @@ var _without_list: VBoxContainer
 ## The port of the Wi-Fi Direct game being joined.
 var _direct_port := NetSession.PORT
 
-static var _switches := {}
+var _cards := {}
+var _search: Label
 
 
 func _ready() -> void:
-	var parts := MenuStyle.menu_parts(self, "Online")
+	var parts := MenuStyle.menu_parts(self, "Multiplayer")
 	var steps: Container = parts.steps
 	var top: HBoxContainer = parts.top
+	steps.add_child(MultiplayerMenu.tabs(true))
 
 	if Game.plugin.has():
 		var without := MenuStyle.button("Without Wi-Fi", _open_without)
@@ -38,15 +40,11 @@ func _ready() -> void:
 		without.size_flags_vertical = SIZE_SHRINK_CENTER
 		top.add_child(without)
 		_build_without()
-	_two = MenuStyle.button("Two of us on this phone", _toggle_two)
+	_two = MenuStyle.button("Local players  1", _toggle_two)
 	_two.theme_type_variation = "SmallButton"
 	MenuStyle.snug(_two, false, 52.0)
 	_two.custom_minimum_size.y = 52.0
 	_two.size_flags_vertical = SIZE_SHRINK_CENTER
-	_two.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_two.add_theme_constant_override("h_separation", 10)
-	for colour in ["icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_hover_pressed_color"]:
-		_two.add_theme_color_override(colour, UiKit.WHITE)
 	top.add_child(_two)
 	top.add_child(MenuStyle.link("Back", go_back, "back"))
 	_show_two()
@@ -70,6 +68,10 @@ func _ready() -> void:
 	_games = MenuStyle.Steps.new()
 	_games.size_flags_horizontal = SIZE_EXPAND_FILL
 	_games_scroll.add_child(_games)
+	_search = Label.new()
+	_search.theme_type_variation = "NoteLabel"
+	_search.text = "Looking for games on this network…"
+	steps.add_child(_search)
 	_looking = Label.new()
 	_looking.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_looking.theme_type_variation = "DataLabel"
@@ -103,6 +105,12 @@ func _ready() -> void:
 	_finder.found_changed.connect(_show_found)
 	_finder.look()
 	_show_found()
+	if not OS.has_feature("web"):
+		get_tree().create_timer(GameFinder.EVERY * 2.0).timeout.connect(_search_started)
+
+
+func _search_started() -> void:
+	_search.text = "No games found on this network yet"
 
 
 func _toggle_two() -> void:
@@ -112,17 +120,9 @@ func _toggle_two() -> void:
 	_show_two()
 
 
-## The two of us pill, with a switch showing on or off.
 func _show_two() -> void:
-	_two.icon = _switch(Game.online_two)
-
-
-static func _switch(on: bool) -> Texture2D:
-	if not _switches.has(on):
-		var image := UiKit.switch_picture(on, 1.0).get_image()
-		image.resize(46, 22, Image.INTERPOLATE_LANCZOS)
-		_switches[on] = ImageTexture.create_from_image(image)
-	return _switches[on]
+	_two.text = "Local players  2" if Game.online_two else "Local players  1"
+	MenuStyle.mark(_two, Game.online_two)
 
 
 ## The window with hosting and finding over Wi-Fi Direct and Bluetooth. It
@@ -175,32 +175,44 @@ func _from_without(action: Callable) -> void:
 
 ## Every game found, on this network and nearby, as a card each.
 func _show_found() -> void:
-	for child in _games.get_children():
-		_games.remove_child(child)
-		child.queue_free()
-	for address in _found_sorted():
-		var game: Dictionary = _finder.found[address]
-		var line := str(address)
-		if game.has("players"):
-			line += ", %d of %d" % [int(game.players), int(game.get("most", NetSession.MOST_KARTS))]
-		var card := MenuStyle.big_button(str(game.get("name", "A game")), "race", _join.bind(address, int(game.get("port", NetSession.PORT))), line)
-		card.set_meta("address", address)
-		_games.add_child(card)
-	for key in _nearby_found:
-		var game: Dictionary = _nearby_found[key]
-		var card: BigButton
-		if game.how == NetSession.DIRECT:
-			card = MenuStyle.big_button(str(game.name), "race", _join_direct.bind(str(game.device), int(game.port)), "Wi-Fi Direct")
+	var keys := _found_sorted() + _nearby_found.keys()
+	var refocus := false
+	for key in _cards.keys():
+		if not keys.has(key):
+			var card: BigButton = _cards[key]
+			refocus = refocus or card.has_focus()
+			_games.remove_child(card)
+			card.queue_free()
+			_cards.erase(key)
+	for i in keys.size():
+		var key: String = keys[i]
+		var card: BigButton = _cards.get(key)
+		if card == null:
+			card = MenuStyle.big_button("", "race", _join_found.bind(key))
+			_cards[key] = card
+			_games.add_child(card)
+		var game: Dictionary
+		var line: String
+		if _finder.found.has(key):
+			game = _finder.found[key]
+			card.set_meta("address", key)
+			line = key
+			if _different_version(game):
+				line += " • Different game version"
+			elif game.has("players"):
+				line += ", %d of %d" % [int(game.players), int(game.get("most", NetSession.MOST_KARTS))]
 		else:
-			card = MenuStyle.big_button(str(game.name), "race", _join_bluetooth.bind(str(game.device)), "Bluetooth, paired" if game.get("paired", false) else "Bluetooth")
-		_games.add_child(card)
-	var count := _games.get_child_count()
-	if count == 0 and not OS.has_feature("web"):
-		var none := Label.new()
-		none.text = "No games found yet"
-		none.theme_type_variation = "NoteLabel"
-		_games.add_child(none)
-	_games_scroll.visible = _games.get_child_count() > 0
+			game = _nearby_found[key]
+			line = "Wi-Fi Direct" if game.how == NetSession.DIRECT else ("Bluetooth, paired" if game.get("paired", false) else "Bluetooth")
+		card.set_words(str(game.get("name", "A game")), line)
+		_games.move_child(card, i)
+	_games_scroll.visible = not keys.is_empty()
+	_search.visible = keys.is_empty() and not OS.has_feature("web")
+	if refocus:
+		if keys.is_empty():
+			_address.grab_focus()
+		else:
+			_games.get_child(0).grab_focus()
 	# Room for two games, and the rest scroll.
 	var high := 0.0
 	var shown := 0
@@ -210,6 +222,26 @@ func _show_found() -> void:
 		high += child.get_combined_minimum_size().y + (UiKit.GAP_M if shown > 0 else 0.0)
 		shown += 1
 	_games_scroll.custom_minimum_size.y = high
+
+
+## Only broadcasts include the host's protocol. Other games check on joining.
+static func _different_version(game: Dictionary) -> bool:
+	return game.has("version") and int(game.version) != NetSession.VERSION
+
+
+func _join_found(key: String) -> void:
+	if _finder.found.has(key):
+		var game: Dictionary = _finder.found[key]
+		if _different_version(game):
+			_show_problem("Both players need the same version of SnapRacers.")
+			return
+		_join(key, int(game.get("port", NetSession.PORT)))
+	elif _nearby_found.has(key):
+		var game: Dictionary = _nearby_found[key]
+		if game.how == NetSession.DIRECT:
+			_join_direct(str(game.device), int(game.port))
+		else:
+			_join_bluetooth(str(game.device))
 
 
 func _show_nearby() -> void:

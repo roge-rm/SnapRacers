@@ -39,6 +39,9 @@ var _back: Callable
 ## Each kart's card, as key -> card.
 var _cards := {}
 var _chosen := ""
+var _previous := ""
+var _kart_name: Label
+var destination := ""
 var _race: Button
 var _pictures: KartThumbnails
 ## Who drives the karts in the pictures, the driver this player picked.
@@ -112,13 +115,15 @@ func _ready() -> void:
 	if player > 0:
 		_top.add_child(_player_tag())
 	driver_card = DriverCard.new()
+	driver_card.set_caption("Change driver")
 	driver_card.tapped.connect(open_drivers)
 	_top.add_child(driver_card)
 	driver_card.show_driver(_driver)
 	_top.add_child(_stats_panel())
 	_race = MenuStyle.button("Race" if player == 0 else "Next", func() -> void: _go.call())
+	_race.set_meta("sound", "race" if player == 0 else "fx/pick")
 	_race.custom_minimum_size.x = 220.0 if player == 0 else 170.0
-	_race.theme_type_variation = "MainButton"
+	_race.theme_type_variation = "RaceButton" if player == 0 else "MainButton"
 	_top.add_child(_race)
 	# Up from Race goes to Back above it.
 	var header: HBoxContainer = outer.get_child(0)
@@ -272,6 +277,8 @@ func _show_level(level: String) -> void:
 
 
 func _choose(key: String) -> void:
+	if key != _chosen:
+		_previous = _chosen
 	_chosen = key
 	if player == 2:
 		Game.set_setting("race", "player_two", key)
@@ -355,7 +362,13 @@ func show_stats(key: String) -> void:
 	if _bars.is_empty() or not _designs.has(key) or not is_inside_tree():
 		return
 	var amounts := amounts_for(_designs[key], _measures.get(key, {}))
+	var other := _chosen if key != _chosen else _previous
+	var reference := amounts_for(_designs[other], _measures[other]) if _designs.has(other) else {}
+	_kart_name.text = _designs[key].name
+	if destination != "":
+		_kart_name.text += "   ·   " + destination
 	for bar in BARS:
+		_bars[bar[1]].reference = reference.get(bar[1], -1.0)
 		_bars[bar[1]].amount = amounts[bar[1]]
 		_bars[bar[1]].queue_redraw()
 	_stats_grid.set_meta("kart", key)
@@ -374,7 +387,16 @@ func _stats_panel() -> PanelContainer:
 	_stats_grid.add_theme_constant_override("h_separation", 16)
 	_stats_grid.add_theme_constant_override("v_separation", 0)
 	_stats_grid.size_flags_vertical = SIZE_SHRINK_CENTER
-	panel.add_child(_stats_grid)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 0)
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(stack)
+	_kart_name = Label.new()
+	_kart_name.theme_type_variation = "SmallLabel"
+	_kart_name.add_theme_color_override("font_color", UiKit.BLUE)
+	_kart_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	stack.add_child(_kart_name)
+	stack.add_child(_stats_grid)
 	for bar in BARS:
 		var stat := VBoxContainer.new()
 		stat.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -404,7 +426,7 @@ func _fit() -> void:
 ## the panel's squeezed and on two lines when that's not enough, like two
 ## players' tag beside it with the camera hole.
 func _fit_stats(room: float) -> void:
-	var panel := _stats_grid.get_parent() as PanelContainer
+	var panel := _stats_grid.get_parent().get_parent() as PanelContainer
 	for child in _top.get_children():
 		if child is Control and child.visible and child != panel:
 			room -= child.get_combined_minimum_size().x
@@ -413,6 +435,7 @@ func _fit_stats(room: float) -> void:
 	var gap := _stats_grid.get_theme_constant("h_separation")
 	var each := (room - gap * (BARS.size() - 1)) / BARS.size()
 	var one_line := each >= STAT
+	_kart_name.visible = one_line
 	_stats_grid.columns = BARS.size() if one_line else 3
 	for stat in _stats_grid.get_children():
 		stat.get_node("Name").theme_type_variation = "" if each >= STAT_BIG else "NoteLabel"
@@ -444,6 +467,7 @@ func _card(key: String, design: KartDesign) -> ScrollButton:
 		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	card.get_node("Box").add_child(line)
 	card.disabled = not problems.is_empty()
+	card.set_meta("sound", "fx/pick")
 	card.tapped.connect(_choose.bind(key))
 	card.focus_entered.connect(show_stats.bind(key))
 	card.focus_exited.connect(func() -> void: show_stats(_chosen))
@@ -571,6 +595,7 @@ class StatBar:
 	extends Control
 
 	var amount := 0.5
+	var reference := -1.0
 
 	func _init(value: float) -> void:
 		amount = value
@@ -581,3 +606,7 @@ class StatBar:
 		var bar := Rect2(Vector2.ZERO, size)
 		UiKit.draw_slant(self, bar, UiKit.EDGE)
 		UiKit.draw_slant(self, Rect2(bar.position, Vector2(bar.size.x * amount, bar.size.y)), UiKit.BLUE)
+		if reference >= 0.0 and not is_equal_approx(reference, amount):
+			var x := clampf(roundf(size.x * reference), 2.0, size.x - 2.0)
+			draw_line(Vector2(x, 0), Vector2(x, size.y), UiKit.INK, 4.0)
+			draw_line(Vector2(x, 0), Vector2(x, size.y), UiKit.WHITE, 2.0)

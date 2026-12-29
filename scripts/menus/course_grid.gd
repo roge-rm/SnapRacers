@@ -96,7 +96,14 @@ func _fit() -> void:
 
 func _course_card(path: String, colour: Color) -> MenuCard:
 	var card := course_card(path, colour, mode, alone, Game.show_course_grid.bind(mode, alone, cup))
-	card.content.get_child(0).custom_minimum_size.y = 400.0
+	var map := card.content.get_child(0) as Control
+	map.custom_minimum_size.y = 400.0
+	var still := RaceWindow.still_path(Tracks.id_of(path))
+	if path.begins_with(Tracks.FOLDER) and ResourceLoader.exists(still):
+		var scene := card.picture(load(still), 132.0)
+		scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		card.content.move_child(scene, 0)
+		map.custom_minimum_size.y = 262.0
 	return card
 
 
@@ -105,6 +112,7 @@ static func preview_card(path: String, colour: Color) -> MenuCard:
 	var outline := CourseOutline.of(path)
 	var card := MenuCard.new(colour)
 	card.set_meta("track", path)
+	card.set_meta("sound", "fx/pick")
 	var view := CourseOutlineView.new(path, colour)
 	view.thickness = 4.0
 	card.content.add_child(view)
@@ -126,6 +134,8 @@ static func course_card(path: String, colour: Color, for_mode: String, for_one: 
 	# A race from the Multiplayer menu is for two on this phone, who have
 	# picked their drivers and karts already, so it starts at once.
 	var two := for_mode == Game.MODE_RACE and not for_one
+	if two:
+		card.set_meta("quiet", true)
 	# The picker shows what random weather means for this mode.
 	card.tapped.connect(func() -> void:
 		if checked.is_valid() and not checked.call():
@@ -133,9 +143,10 @@ static func course_card(path: String, colour: Color, for_mode: String, for_one: 
 		Game.mode = for_mode
 		var start := _starter(for_mode, path, for_one)
 		if two:
+			Sounds.confirm_race()
 			start.call()
 		else:
-			Game.show_race_setup(start, back, for_mode == Game.MODE_RACE, false))
+			Game.show_race_setup(start, back, for_mode == Game.MODE_RACE, false, false, CourseOutline.of(path).name))
 	return card
 
 

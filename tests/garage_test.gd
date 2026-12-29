@@ -263,11 +263,14 @@ func _loose_and_new(parts: int) -> void:
 	garage.ui.new_pressed.emit()
 	await frames(2)
 	check(garage.design.parts.is_empty(), "a new kart starts empty")
+	check(garage._outline.visible and not garage._shade.visible, "the empty worktop shows its edges without a shadow")
+	check(garage._front_box().end.z < 0.0, "the FRONT marker leaves the first row clear")
 	check(garage._holding == "" and garage._ghost == null, "with nothing in hand")
 	garage.start_placing("p_plate_6x10", Basis.IDENTITY, null, Vector3i.ZERO)
 	garage.place()
 	garage.cancel()
 	check(garage.design.parts.size() == 1, "and it goes down")
+	check(not garage._outline.visible and garage._shade.visible, "the first plate casts a shadow and the outline goes away")
 	garage.undo()
 	garage.start_placing("engine_small", Basis.IDENTITY, null, Vector3i(0, 0, 0))
 	garage.place()
@@ -368,6 +371,7 @@ func _wheel_on_bike(parts: int) -> void:
 
 func _placing(parts: int) -> void:
 	garage.ui.part_chosen.emit("brick_2x2")
+	check(not garage.ui._race.is_visible_in_tree(), "Place takes priority while holding a brick")
 	check(garage._mode == GarageUI.Mode.PLACING and garage._ghost.visible, "tapping a part in the bank shows it on the kart")
 	garage.start_placing("brick_2x2", Basis.IDENTITY, null, SPOT)
 	check(garage._ghost_ok, "it fits in the free spot on the chassis")

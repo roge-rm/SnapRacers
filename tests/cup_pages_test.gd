@@ -105,6 +105,7 @@ func _ready() -> void:
 	Game.start(host, false)
 	await frames(2)
 	_split()
+	await _stock_outlines()
 	await _most_on_a_page()
 	await _turning()
 	await _back_to_the_page()
@@ -120,6 +121,33 @@ func _split() -> void:
 	print("-- Pages from the cups file")
 	check(GrandPrix.cups_on("classic").map(func(c): return c.id) == CLASSIC_IDS, "Classic has the first twelve cups in order")
 	check(GrandPrix.cups_on("world").map(func(c): return c.id) == WORLD_IDS, "World has the other twelve in order")
+
+
+## Check before even one frame or a chance for background work.
+func _stock_outlines() -> void:
+	CourseOutlineView.warm_cups()
+	var sheet := CourseOutlineView._cup_sheet
+	var index := CourseOutlineView._cup_index
+	var bounds := Rect2(Vector2.ZERO, sheet.get_size())
+	var used := {}
+	var grid := CupGrid.new()
+	add_child(grid)
+	for page in [CupGrid.CLASSIC, CupGrid.WORLD]:
+		grid._turn(page)
+		var maps := grid._grid.find_children("*", "CourseOutlineView", true, false)
+		var missing := []
+		for view: CourseOutlineView in maps:
+			var id := Tracks.id_of(view.path)
+			var entry: Array = index.courses.get(id, [])
+			if not view._tile.has_area() or not bounds.encloses(view._tile) or used.has(view._tile) or view.is_processing():
+				missing.append(id)
+			elif entry[2] != FileAccess.get_md5(view.path) or entry[3] != view.colour.to_html():
+				missing.append(id)
+			used[view._tile] = true
+		check(maps.size() == 48 and missing.is_empty(), "%s has 48 current outlines before the first frame. Rebuild tools/shots/cup_outlines.tscn if stale %s" % [page, missing])
+	grid._turn(CupGrid.CLASSIC)
+	await frames(2)
+	grid.free()
 
 
 func _most_on_a_page() -> void:
@@ -197,7 +225,13 @@ func _card_fits(grid: CupGrid, label: String) -> void:
 		var medals: CupGrid.Medals = card.get_meta("medals")
 		if not inside.encloses(medals.get_global_rect()) or medals.colours.size() != Difficulty.LEVELS.size() or medals.size.x < 80.0:
 			outside.append("%s's medals" % words.text)
-		for view: Control in card.find_children("*", "CourseOutlineView", true, false):
+		var trophy: TextureRect = card.get_meta("trophy")
+		if not inside.encloses(trophy.get_global_rect()) or trophy.size.x < 80.0:
+			outside.append("%s's trophy" % words.text)
+		var maps := card.find_children("*", "CourseOutlineView", true, false)
+		if maps.size() != 4:
+			outside.append("%s has %d layouts" % [words.text, maps.size()])
+		for view: Control in maps:
 			smallest = smallest.min(view.size)
 			if not inside.encloses(view.get_global_rect()):
 				outside.append("%s's layouts" % words.text)
@@ -386,6 +420,8 @@ func _not_ready() -> void:
 	from = Time.get_ticks_msec()
 	while views.any(func(v): return v._outline.is_empty()) and Time.get_ticks_msec() - from < 30000:
 		await frames(1)
+	await frames(3)
+	check(views.size() == 2 and views[0].get_parent().modulate.a == 1.0 and (screen() as CupGrid)._waiting_maps.is_empty(), "the saved cup shows both layouts together")
 	check(views.size() == 2 and not views.any(func(v): return v._outline.is_empty()), "a course that's only in the cup has its outline too")
 	Game.show_menu()
 	await frames(2)

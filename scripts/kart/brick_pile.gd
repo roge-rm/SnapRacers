@@ -129,7 +129,9 @@ func _init(size := Vector3(0.5, BRICK_HIGH, 1.0), colour := Color("#c4281c")) ->
 ## every other brick its size.
 static func studs(size: Vector3, colour: Color) -> MultiMeshInstance3D:
 	if not _studs.has(size):
-		_studs[size] = PartVisuals.make_studs(size, colour).multimesh
+		var made := PartVisuals.make_studs(size, colour)
+		_studs[size] = made.multimesh
+		return made
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _studs[size]
 	node.material_override = PartVisuals.material(colour)

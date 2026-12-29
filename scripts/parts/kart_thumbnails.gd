@@ -295,6 +295,8 @@ func _save_used() -> void:
 
 
 func _process(_delta: float) -> void:
+	if Game.pictures_paused():
+		return
 	var from := Time.get_ticks_msec()
 	for i in _views.size():
 		if _taking[i].is_empty():
@@ -313,9 +315,8 @@ func _process(_delta: float) -> void:
 	# Saved every few seconds too, so a game that's closed midway keeps them.
 	if _used_changed and Time.get_ticks_msec() - _used_written > 5000:
 		_save_used()
-	var racing := Game._screen is Race or Game._screen is TestDrive
 	var started := false
-	while not racing and not _queue.is_empty() and (not started or Time.get_ticks_msec() - from < BUDGET):
+	while not _queue.is_empty() and (not started or Time.get_ticks_msec() - from < BUDGET):
 		var job: Array = _queue.front()
 		if _used.has(job[3]):
 			_queue.pop_front()
@@ -337,7 +338,7 @@ func _process(_delta: float) -> void:
 		_set_up(free, job)
 		started = true
 	# One background picture at a time, only while nothing else is waiting.
-	if not racing and _queue.is_empty() and not _later.is_empty():
+	if _queue.is_empty() and not _later.is_empty():
 		_later_wait -= 1
 		# A lifted finger can go unseen, say under a popup, so nothing down means none.
 		if not Input.is_anything_pressed():
@@ -348,7 +349,7 @@ func _process(_delta: float) -> void:
 			if not _later.is_empty():
 				_queue.append(_later.pop_front())
 				_later_wait = LATER_GAP
-	if not racing and not busy():
+	if not busy():
 		set_process(false)
 		if _used_changed:
 			_save_used()

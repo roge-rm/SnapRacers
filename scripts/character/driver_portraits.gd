@@ -113,6 +113,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if PictureStudio.paused(self):
+		return
 	var busy := false
 	for studio in _views:
 		var done := studio.taken()

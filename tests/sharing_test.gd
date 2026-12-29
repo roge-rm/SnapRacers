@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 
 ## Sharing courses, cups, racers and karts. A design goes to a share code and
 ## back the same, the code's found in a chat message even split over lines,
@@ -8,7 +8,7 @@ extends SceneTree
 ## courses with it, the game's courses in it are raced from the game, and one
 ## sent online can be kept the same way.
 ##
-##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s tests/sharing_test.gd
+##   tools/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . res://tests/sharing_test.tscn
 
 var failures := 0
 var made: Array[String] = []
@@ -30,7 +30,7 @@ static func same(a, b) -> bool:
 	return JSON.stringify(JSON.parse_string(JSON.stringify(a))) == JSON.stringify(JSON.parse_string(JSON.stringify(b)))
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	for kind in Sharing.KINDS:
 		for path in Sharing.saved_paths(kind):
 			before[path] = true
@@ -51,6 +51,20 @@ func _initialize() -> void:
 	check(back.get("kind") == Sharing.COURSE and same(back.data, data), "and reads back as the same course")
 	var message := Sharing.message_for(data)
 	check(message.contains("Sharing test course") and message.contains("by Tester"), "the message says what it is and who made it")
+	var outgoing := Sharing.outgoing(data)
+	check(outgoing.file == Sharing.file_for(data) and outgoing.message == message, "sharing offers both forms for a small course")
+	var padded := {"pieces": [], "name": ""}
+	var room := Sharing.MOST_BYTES - JSON.stringify(padded).to_utf8_buffer().size()
+	padded.name = "é".repeat((room - 256) >> 1)
+	outgoing = Sharing.outgoing(padded)
+	check(outgoing.message == "" and outgoing.file != "", "the whole message must fit even when its file does")
+	padded.name = ""
+	padded.extra = "é".repeat((Sharing.MOST_BYTES - JSON.stringify({"pieces": [], "name": "", "extra": ""}).to_utf8_buffer().size()) >> 1)
+	outgoing = Sharing.outgoing(padded)
+	check(outgoing.message != "" and outgoing.file == "", "indentation can put just the file over the limit")
+	padded.extra += "é"
+	outgoing = Sharing.outgoing(padded)
+	check(outgoing.message == "" and outgoing.file == "", "a short code cannot expand past the limit")
 	var cut := message.find(Sharing.CODE_START) + Sharing.CODE_START.length() + 40
 	var wrapped := "Try this one!\n" + message.substr(0, cut) + "\n" + message.substr(cut, 50) + " \n" + message.substr(cut + 50) + "\nsee you"
 	check(same(Sharing.read(wrapped).get("data"), data), "a code's found in a chat message, even split over lines")
@@ -153,7 +167,7 @@ func _initialize() -> void:
 		if path != "" and not before.has(path):
 			DirAccess.remove_absolute(path)
 	print("All %d sharing checks passed." % checks if failures == 0 else "%d of %d sharing checks failed." % [failures, checks])
-	quit(1 if failures > 0 else 0)
+	get_tree().quit(1 if failures > 0 else 0)
 
 
 ## Courses with splits go through codes and files, and broken splits don't.

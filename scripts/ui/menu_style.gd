@@ -278,14 +278,14 @@ static func snug(b: Button, on: bool, high := 48.0) -> void:
 	for state in UiKit.STATES:
 		var key := "%s %s %d" % [state, on, high]
 		if not _snug_boxes.has(key):
-			var box := UiKit.pill(state, UiKit.LEAN, high) as SlantBox
+			var box := UiKit.pill(state, 0.0, high) as SlantBox
 			if on and (state == "normal" or state == "hover"):
 				box.edge = ACCENT
 				box.edge_width = 3
 			elif on and state == "disabled":
 				box.edge = Color(ACCENT, 0.45)
 				box.edge_width = 2
-			_snug_boxes[key] = UiKit.pad(box, 8 if high < 50.0 else 24, 6, UiKit.LEAN, high)
+			_snug_boxes[key] = UiKit.pad(box, 8 if high < 50.0 else 24, 6, 0.0, high)
 		b.add_theme_stylebox_override(state, _snug_boxes[key])
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		if on:
@@ -318,6 +318,7 @@ static func back_at_bottom(column: Container, action: Callable, text := "Back") 
 	gap.custom_minimum_size = Vector2(0.0, 6.0)
 	column.add_child(gap)
 	var b := link(text, action, "close" if text == "Quit" else "back")
+	b.theme_type_variation = "MenuLinkButton"
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(b)
 	return b
@@ -332,6 +333,8 @@ static func link(text: String, action: Callable, icon := "") -> Button:
 	b.focus_mode = Control.FOCUS_ALL
 	if icon != "":
 		b.icon = _icon(icon)
+		if icon in ["back", "close"]:
+			b.set_meta("sound", "fx/back")
 	b.pressed.connect(action)
 	return b
 
@@ -357,7 +360,7 @@ static func _icon(what: String) -> Texture2D:
 
 
 ## A slider for a setting, big enough for a thumb, with a thick track filled in
-## the accent colour up to a slanted handle (see UiKit).
+## the accent colour up to a handle (see UiKit).
 static func slider(value: float, changed: Callable, low := 0.0, high := 1.0, step := 0.1) -> HSlider:
 	var s := HSlider.new()
 	s.min_value = low

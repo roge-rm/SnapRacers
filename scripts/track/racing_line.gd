@@ -304,8 +304,8 @@ func _bounds(track: TrackPath, side: int, low_of: PackedFloat32Array, high_of: P
 		low_of[k] += base[k]
 		high_of[k] += base[k]
 	# Where a split's branches join, a branch's outer edge can sweep in faster
-	# than a kart can follow. Beside a drop it moves over ahead of that, even
-	# if it then cuts closer to the island's nose.
+	# than a kart can follow. Beside a drop it moves over early, leaving
+	# room for the kart on the island side.
 	if side < 0 or not track.has_splits:
 		return
 	for n in count * 2:
@@ -313,12 +313,22 @@ func _bounds(track: TrackPath, side: int, low_of: PackedFloat32Array, high_of: P
 		var ahead := (k + 1) % count
 		if not drop[k] or not track.split_sample(k):
 			continue
+		var branch := track.branch_lefts[k] if side == 0 else track.branch_rights[k]
+		var room := branch.y * 0.5 - MARGIN
 		if side == 0:
-			low_of[k] = maxf(low_of[k], low_of[ahead] - steps[k])
+			low_of[k] = maxf(low_of[k], -_clear_island(steps[k] - low_of[ahead], -branch.x - room))
 			high_of[k] = maxf(high_of[k], low_of[k])
 		else:
-			high_of[k] = minf(high_of[k], high_of[ahead] + steps[k])
+			high_of[k] = minf(high_of[k], _clear_island(high_of[ahead] + steps[k], branch.x - room))
 			low_of[k] = minf(low_of[k], high_of[k])
+
+
+## Take the larger distance from the middle, rounding the turn where the
+## two limits come within half a metre of each other.
+func _clear_island(eased: float, edge: float) -> float:
+	const BLEND := 0.5
+	var overlap := maxf(BLEND - absf(eased - edge), 0.0)
+	return maxf(eased, edge) + overlap * overlap / (4.0 * BLEND)
 
 
 ## The pieces of split where branch `side` swings across faster than EASE.
@@ -497,6 +507,14 @@ func _solve(track: TrackPath, low_of: PackedFloat32Array, high_of: PackedFloat32
 		var p3 := level_offsets[(a + 2) % level_size]
 		var smooth := 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
 		out[k] = clampf(smooth, low_of[k], high_of[k])
+	# A branch can swing across between nodes, clipping the curve on one
+	# side then the other. Round the turn within the branch's bounds.
+	if track.has_splits:
+		var raw := out.duplicate()
+		for k in count:
+			if track.split_sample(k):
+				var mean := (raw[(k - 1 + count) % count] + raw[k] + raw[(k + 1) % count]) / 3.0
+				out[k] = clampf(mean, low_of[k], high_of[k])
 	return out
 
 

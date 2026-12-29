@@ -15,14 +15,22 @@ var _more := ""
 
 func _init(words := "", what := "", more := "") -> void:
 	super()
-	text = words if more == "" else "%s\n%s" % [words, more]
-	_words = words.to_upper()
-	_more = more
+	set_words(words, more)
 	picture = what
 	theme_type_variation = "BigButton"
 	focus_mode = FOCUS_ALL
 	# The words are drawn by hand, so the text only sizes the button by its clipped width.
 	clip_text = true
+
+
+## Update a live game card without moving focus away from it.
+func set_words(words: String, more: String) -> void:
+	text = words if more == "" else "%s\n%s" % [words, more]
+	_words = words.to_upper()
+	_more = more
+	if is_inside_tree():
+		_size_up()
+		queue_redraw()
 
 
 func _notification(what: int) -> void:

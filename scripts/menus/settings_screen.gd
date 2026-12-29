@@ -225,33 +225,29 @@ func _sound_page() -> Control:
 	var buses := [[Sounds.MUSIC_BUS, "Music", ""], [Sounds.EFFECTS_BUS, "Effects", ""]]
 	for bus in Sounds.SUB_BUSES:
 		buses.append([bus, bus, ""])
+	var groups := VBoxContainer.new()
+	groups.add_theme_constant_override("separation", 10)
+	groups.hide()
 	for bus in buses:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 20)
-		page.add_child(row)
+		var parent := groups if Sounds.SUB_BUSES.has(bus[0]) else page
+		parent.add_child(row)
 		var heading := MenuStyle.heading(bus[1], bus[2])
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(heading)
 		var name: String = bus[0]
 		row.add_child(MenuStyle.slider(Game.volume(name), func(value: float) -> void:
 			Game.set_volume(name, value)
-			# A short sample at the new level, one at a time while dragging.
-			if name == Sounds.EFFECTS_BUS:
-				Sounds.play("fx/click")
-			elif Sounds.SUB_BUSES.has(name):
-				_sample(name)))
+			if name != Sounds.MUSIC_BUS:
+				Sounds.sample(name)))
+	var more := MenuStyle.button("Show effect levels", Callable()) as ScrollButton
+	more.tapped.connect(func() -> void:
+		groups.visible = not groups.visible
+		more.text = "Hide effect levels" if groups.visible else "Show effect levels")
+	page.add_child(more)
+	page.add_child(groups)
 	return page
-
-
-var _sample_at := 0
-
-## Plays the sample sound for a group's slider, at most four times a second.
-func _sample(bus: String) -> void:
-	var now := Time.get_ticks_msec()
-	if now - _sample_at < 250:
-		return
-	_sample_at = now
-	Sounds.sample(bus)
 
 
 func _display_page() -> Control:
@@ -286,17 +282,22 @@ func _display_page() -> Control:
 		MenuStyle.mark(button, level == Game.graphics())
 		buttons[level] = button
 		levels.add_child(button)
+	_display_toggle(page, "Show frame rate", "show_fps", Game.show_fps())
+	_display_toggle(page, "Reduce storm flashes", "reduce_flashes", Game.settings.get_value("display", "reduce_flashes", false))
+	return page
+
+
+func _display_toggle(page: Control, title: String, key: String, on: bool) -> void:
 	var row := HBoxContainer.new()
 	page.add_child(row)
-	var heading := MenuStyle.heading("Show frame rate")
+	var heading := MenuStyle.heading(title)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(heading)
 	var toggle := CheckButton.new()
 	toggle.focus_mode = Control.FOCUS_ALL
-	toggle.button_pressed = Game.show_fps()
-	toggle.toggled.connect(func(on: bool) -> void: Game.set_setting("display", "show_fps", on))
+	toggle.button_pressed = on
+	toggle.toggled.connect(func(value: bool) -> void: Game.set_setting("display", key, value))
 	row.add_child(toggle)
-	return page
 
 
 func go_back() -> void:

@@ -1,9 +1,9 @@
 class_name DriverGrid
 extends VBoxContainer
 
-## The cards to pick a driver from, in two parts. Your drivers: your own (the
+## One grid of drivers, starting with your own (the
 ## one on the driver screen), the ones you've saved and a last card to make a
-## new one. Then the stock drivers. Each card has a picture of the driver
+## new one. Stock drivers fill the rest of the row. Each card has a picture of the driver
 ## standing and their name. It's on the driver picker's page, and goes in a
 ## popup too.
 
@@ -23,9 +23,8 @@ const BAR := 16.0
 ## Room above the picture and under the words.
 const EDGE := 8.0
 ## How tall a card is with its name on one line. A longer name makes its card
-## taller, so every picture is the same size. A row of your own and a row of
-## stock ones fit on the page together.
-const HIGH := 246.0
+## taller, so every picture is the same size.
+const HIGH := 184.0
 
 ## The pick key each card is for, as key -> card.
 var cards := {}
@@ -36,8 +35,8 @@ var _can_make := true
 var _portraits: DriverPortraits
 ## Which cards show which picture, as look key -> [card, ...].
 var _waiting := {}
-var _yours: GridContainer
-var _stock: GridContainer
+var _grid: GridContainer
+var _stock_twin := ""
 
 
 ## `current` is the pick marked as yours, and on player 2's grid
@@ -119,24 +118,35 @@ static func _fit_words(label: Label, wide: float) -> float:
 ## height. The page or popup calls it, and again when its room changes.
 func fit(room: float, lower := 0.0) -> void:
 	custom_minimum_size.x = width(room)
-	fit_section(_yours, room, HIGH - lower)
-	fit_section(_stock, room, HIGH - lower)
+	fit_section(_grid, room, HIGH - lower)
 
 
 func _ready() -> void:
 	_portraits = DriverPortraits.new()
 	_portraits.ready_for.connect(_show_picture)
 	add_child(_portraits)
-	add_child(MenuStyle.heading("Your drivers"))
-	_yours = _section()
-	add_child(MenuStyle.heading("Stock drivers"))
-	_stock = _section()
+	_grid = _section()
+	# A fresh driver is also in the roster as Racer. Keep the stock pick
+	# independent if it was already selected, even with just one card.
+	var own := Game.character.to_dict()
+	var designs := {}
 	for key in CharacterDesign.pick_keys():
 		var design := CharacterDesign.for_key(key)
-		_add(key, design, _stock if key.begins_with(CharacterDesign.STOCK_KEY) else _yours)
-	if _can_make:
-		_yours.add_child(_new_card())
-	mark(_current if cards.has(_current) else CharacterDesign.OWN_KEY)
+		if key.begins_with(CharacterDesign.STOCK_KEY) and design.to_dict() == own:
+			_stock_twin = key
+			continue
+		designs[key] = design
+	if _stock_twin != "" and _taken_by_p1 == _stock_twin:
+		_taken_by_p1 = CharacterDesign.OWN_KEY
+	var make := _can_make
+	for key in designs:
+		if make and key.begins_with(CharacterDesign.STOCK_KEY):
+			_grid.add_child(_new_card())
+			make = false
+		_add(key, designs[key])
+	if make:
+		_grid.add_child(_new_card())
+	mark(_current if cards.has(_current) or _current == _stock_twin else CharacterDesign.OWN_KEY)
 	_scroll_to_marked()
 
 
@@ -144,7 +154,7 @@ func _ready() -> void:
 func mark(key: String) -> void:
 	_current = key
 	for other in cards:
-		MenuStyle.mark(cards[other], other == key)
+		MenuStyle.mark(cards[other], cards[other] == marked_card())
 
 
 ## Scrolls the page or popup this is in to the marked card, once it's laid
@@ -162,7 +172,7 @@ func _scroll_to_marked() -> void:
 
 ## The card for the marked pick, for a pad to start on.
 func marked_card() -> Control:
-	return cards.get(_current)
+	return cards.get(CharacterDesign.OWN_KEY if _current == _stock_twin else _current)
 
 
 func _section() -> GridContainer:
@@ -173,9 +183,10 @@ func _section() -> GridContainer:
 	return grid
 
 
-func _add(key: String, design: CharacterDesign, section: GridContainer) -> void:
+func _add(key: String, design: CharacterDesign) -> void:
 	var card := _card(design.name)
 	card.set_meta("driver", key)
+	card.set_meta("sound", "fx/pick")
 	var picture: TextureRect = card.get_node("Box/Picture")
 	var look := DriverPortraits.key_of(design)
 	picture.texture = DriverPortraits.picture(design)
@@ -184,13 +195,19 @@ func _add(key: String, design: CharacterDesign, section: GridContainer) -> void:
 			_waiting[look] = []
 		_waiting[look].append(card)
 		_portraits.take(design)
-	card.get_node("Box").add_child(weight_label(design.weight_class()))
+	var weight := design.weight_class()
+	if key == CharacterDesign.OWN_KEY:
+		weight = "Yours · " + weight
+	elif key.begins_with(CharacterDesign.SAVED_KEY):
+		weight = "Saved · " + weight
+	card.get_node("Box").add_child(weight_label(weight))
 	if key == _taken_by_p1 and _player == 2:
 		card.add_child(_p1_tag())
 	card.tapped.connect(func() -> void:
-		mark(key)
-		picked.emit(key))
-	section.add_child(card)
+		var pick := _stock_twin if key == CharacterDesign.OWN_KEY and _stock_twin != "" and _current == _stock_twin else key
+		mark(pick)
+		picked.emit(pick))
+	_grid.add_child(card)
 	cards[key] = card
 
 

@@ -540,8 +540,10 @@ func _show_start(host: bool) -> void:
 	_start.size_flags_horizontal = SIZE_SHRINK_END if host else SIZE_FILL
 	if host:
 		_start.text = "Start"
+		_start.set_meta("sound", "race")
 		_start.disabled = not Game.net.can_start()
 	else:
+		_start.set_meta("sound", "fx/click")
 		_start.text = "Waiting for the host" if waiting else "I'm ready"
 		_start.disabled = Game.net.members.is_empty()
 	for state in ["normal", "hover", "pressed"]:

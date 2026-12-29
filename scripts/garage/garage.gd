@@ -33,7 +33,7 @@ const DOT_COLOURS := {
 	"hinge_a": Color("#da8540"), "hinge_b": Color("#da8540"), "ball": Color("#da8540"), "cup": Color("#da8540"),
 }
 ## How far ahead of the kart the middle of the FRONT marker is, in metres.
-const FRONT_GAP := 0.32
+const FRONT_GAP := 0.25
 ## How much further back than usual the camera goes to fit between the panels.
 const MOST_BACK := 1.15
 const MIN_DISTANCE := 2.0
@@ -80,6 +80,7 @@ var _focus := Vector3.ZERO
 ## panels, as a share of _distance.
 var _moved_over := Vector2.ZERO
 var _front: Label3D
+var _shade: MeshInstance3D
 
 var _parts_root: Node3D
 ## A faint outline of the build area, shown while the kart's empty.
@@ -190,7 +191,7 @@ func _ready() -> void:
 			child.environment.ambient_light_energy = 0.45
 			child.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_add_front_label()
-	_add_outline()
+	_add_worktop()
 	_parts_root = Node3D.new()
 	add_child(_parts_root)
 	_air = AirView.new()
@@ -1255,31 +1256,88 @@ func _screen_to_grid(direction: Vector2i) -> Vector3i:
 	return Vector3i(0, 0, signi(roundi(ground.z * 10.0)))
 
 
-## The kart floats with nothing under it, so a word level with its bottom
-## just ahead of it says which way it faces.
+## The marker sits just ahead of the kart.
 func _add_front_label() -> void:
 	var front := Label3D.new()
 	front.text = "FRONT"
-	front.font_size = 96
-	front.pixel_size = 0.0032
-	front.modulate = Color("#f2cd37")
-	front.outline_size = 16
+	front.font_size = 60
+	front.pixel_size = 0.0023
+	front.modulate = UiKit.YELLOW
+	front.outline_size = 8
 	front.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	add_child(front)
 	_front = front
+
+	# One soft footprint under the build, clear of the placement dots.
+	var texture := GradientTexture2D.new()
+	texture.width = 128
+	texture.height = 128
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1, 0.5)
+	texture.gradient = Gradient.new()
+	texture.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	texture.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.72), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0)])
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = texture
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shade = MeshInstance3D.new()
+	_shade.mesh = PlaneMesh.new()
+	_shade.material_override = look
+	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shade)
 
 
 ## Ahead of the frontmost part, or of the build area with no parts.
 func _place_front_label() -> void:
 	var extent := Grid.to_metres(Vector3(KartDesign.BUILD_SIZE))
-	var ahead := 0.0 if design.parts.is_empty() else extent.z
-	for i in design.parts.size():
-		ahead = minf(ahead, Grid.to_metres(design.box_of(i).position).z)
-	_front.position = Vector3(extent.x * 0.5, 0.06, ahead - FRONT_GAP)
+	_shade.visible = not design.parts.is_empty()
+	if design.parts.is_empty():
+		_front.position = Vector3(extent.x * 0.5, 0.06, -FRONT_GAP)
+		return
+	var bounds := design.box_of(0)
+	for i in range(1, design.parts.size()):
+		bounds = bounds.merge(design.box_of(i))
+	var centre := Grid.to_metres(bounds.get_center())
+	var low := Grid.to_metres(bounds.position)
+	var size := Grid.to_metres(bounds.size)
+	_front.position = Vector3(centre.x, 0.06, low.z - FRONT_GAP)
+	_shade.position = Vector3(centre.x, low.y - 0.01, centre.z)
+	(_shade.mesh as PlaneMesh).size = Vector2(size.x, size.z) * 1.6
 
 
-func _add_outline() -> void:
+## Repeat one stud per cell. Draw the worktop behind the preview so you can
+## see a part that will lift the kart when it goes on.
+func _add_worktop() -> void:
 	var extent := Grid.to_metres(Vector3(KartDesign.BUILD_SIZE))
+	var tile := Image.create_empty(32, 32, false, Image.FORMAT_RGB8)
+	tile.fill(Color("#344250"))
+	for y in 32:
+		for x in 32:
+			var p := Vector2(x - 15.5, y - 15.5)
+			if p.length() < 8.5:
+				tile.set_pixel(x, y, Color("#414f5e"))
+			elif p.length() < 9.5:
+				tile.set_pixel(x, y, Color("#536475"))
+			elif (p - Vector2(1, 2)).length() < 9.5:
+				tile.set_pixel(x, y, Color("#202b39"))
+	tile.generate_mipmaps()
+	var surface := StandardMaterial3D.new()
+	surface.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	surface.albedo_texture = ImageTexture.create_from_image(tile)
+	surface.uv1_scale = Vector3(KartDesign.BUILD_SIZE.x, KartDesign.BUILD_SIZE.z, 1)
+	surface.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	surface.render_priority = -2
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(extent.x, extent.z)
+	var worktop := MeshInstance3D.new()
+	worktop.mesh = plane
+	worktop.material_override = surface
+	worktop.position = Vector3(extent.x * 0.5, -0.02, extent.z * 0.5)
+	worktop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(worktop)
+
 	var lines := ImmediateMesh.new()
 	lines.surface_begin(Mesh.PRIMITIVE_LINES)
 	var corners := [Vector3.ZERO, Vector3(extent.x, 0.0, 0.0), Vector3(extent.x, 0.0, extent.z), Vector3(0.0, 0.0, extent.z)]

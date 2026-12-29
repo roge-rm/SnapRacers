@@ -36,6 +36,7 @@ func _clear() -> void:
 
 
 func _ready() -> void:
+	var saved_settings := Game.settings.encode_to_text()
 	LapGhost.folder = FOLDER
 	_clear()
 	host = Node.new()
@@ -47,6 +48,7 @@ func _ready() -> void:
 	Game.settings.set_value("race", "time", "random")
 	Game.settings.set_value("race", "reversed", false)
 	Game.settings.set_value("race", "mirrored", false)
+	Game.settings.set_value("race", "ghost", true)
 	await _drive()
 	await _files()
 	await _backing()
@@ -54,6 +56,9 @@ func _ready() -> void:
 	await _options()
 	_clear()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FOLDER))
+	Game.settings.clear()
+	Game.settings.parse(saved_settings)
+	Game.save_settings()
 	print("All ghost checks passed." if failures == 0 else "%d ghost checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -63,10 +68,12 @@ func _start(mode: String, course := COURSE) -> Race:
 	Game.start_course(mode, Tracks.path_of(course))
 	for i in 600:
 		await get_tree().process_frame
-		if Game._screen is Race and Game._screen != before:
-			break
-	race = Game._screen as Race
-	return race
+		if not Game.is_loading() and Game._screen is Race and Game._screen != before:
+			race = Game._screen as Race
+			return race
+	check(false, "%s finishes loading within 600 frames" % mode)
+	race = null
+	return null
 
 
 ## Has the AI drive the player's kart for this many laps.

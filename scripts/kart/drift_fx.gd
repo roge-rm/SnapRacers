@@ -238,13 +238,13 @@ func _init(kart: Kart) -> void:
 	add_child(_glow)
 
 
-## Puts a few of each kind of dot behind the kart, so the splash screen gets
-## their shaders compiled (see SplashScreen).
-func show_sample() -> void:
-	var back := _kart.to_global(_exhaust_point())
+## Draws both kinds of dot while the race loads.
+func show_sample(back: Vector3) -> void:
 	for i in 3:
 		_smoke.add(back + Vector3(i - 1.0, 0.0, 0.5), Vector3.ZERO, 2.0, 0.6, 0.8, SMOKE.grey, SMOKE.grey)
 		_glow.add(back + Vector3(i - 1.0, 0.3, 0.3), Vector3.ZERO, 2.0, 0.3, 0.3, LEVEL_COLOURS[i], LEVEL_COLOURS[i])
+	_smoke.show_around(back)
+	_glow.show_around(back)
 
 
 func _process(delta: float) -> void:

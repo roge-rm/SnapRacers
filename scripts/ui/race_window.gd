@@ -2,8 +2,7 @@ class_name RaceWindow
 extends Control
 
 ## The slanted window beside the main menu's buttons, with a still of a race
-## on that course and its name on a red ribbon. Each visit picks a course at
-## random from the ones that come with the game. MenuCluster sizes it.
+## on that course and its name on a red ribbon. MenuCluster sizes it.
 
 const STILLS := "res://art/ui/menu_races"
 ## Screenshot tools can set this so the menu always shows the same course.
@@ -41,6 +40,46 @@ var _whole := false
 static var _bag: Array[String] = []
 static var _last_id := ""
 static var _rng: RandomNumberGenerator
+
+
+## A tap anywhere on the picture starts the course shown on the ribbon.
+static func shortcut() -> RaceWindow:
+	var window := RaceWindow.new()
+	window.pick_at_random = false
+	window.show_course(Game.quick_course)
+	var button := PictureButton.new()
+	button.set_meta("sound", "race")
+	button.tapped.connect(Game.race_now)
+	window.add_child(button)
+	button.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	return window
+
+
+class PictureButton extends ScrollButton:
+	func _init() -> void:
+		super()
+		# Keep the first big menu button first in controller order.
+		theme_type_variation = "SmallButton"
+		focus_mode = FOCUS_ALL
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		accessibility_name = "Race now"
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+
+	func _has_point(point: Vector2) -> bool:
+		var area := Rect2(Vector2.ZERO, Vector2(size.x, size.y - 16.0))
+		return Geometry2D.is_point_in_polygon(point, UiKit.slant_points(area)) or (get_parent() as RaceWindow)._ribbon(area).has_point(point)
+
+	func _draw() -> void:
+		var window := get_parent() as RaceWindow
+		var active := has_focus() or get_draw_mode() != DRAW_NORMAL
+		if window.lit != active:
+			window.lit = active
+		var label := Rect2((size.x - 200.0) * 0.5, 0.0, 200.0, 50.0)
+		var font := UiKit.font("heading")
+		UiKit.draw_slant(self, label, UiKit.WHITE if active else UiKit.YELLOW)
+		var base := label.get_center().y + (font.get_ascent(26) - font.get_descent(26)) * 0.5
+		draw_string(font, Vector2(label.position.x, base), "RACE NOW", HORIZONTAL_ALIGNMENT_CENTER, label.size.x, 26, UiKit.INK)
 
 
 func _init() -> void:

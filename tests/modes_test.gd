@@ -33,13 +33,14 @@ func screen() -> Node:
 	return null
 
 
-## Waits for a new screen of this kind (not the one showing now).
+## A new race ignores Back and further race starts until loading ends.
 func wait_for(kind: Variant) -> Node:
 	var before := screen()
 	for i in 300:
 		await frames(1)
-		if is_instance_of(screen(), kind) and screen() != before:
+		if not Game.is_loading() and is_instance_of(screen(), kind) and screen() != before:
 			return screen()
+	check(false, "a new screen finishes loading within 300 frames")
 	return null
 
 
@@ -262,8 +263,8 @@ func _grand_prix_for_two() -> void:
 	screen()._go.call()
 	await frames(2)
 	screen().find_children("*", "Button", true, false).filter(func(b): return b.get_meta("cup", "") == "gearbox")[0].pressed.emit()
-	await frames(2)
-	check(screen() is Race and Game.grand_prix != null and Game.grand_prix.two, "picking a cup starts the race at once")
+	var cup_race := await wait_for(Race)
+	check(cup_race != null and Game.grand_prix != null and Game.grand_prix.two, "picking a cup starts the race at once")
 	Game.grand_prix = null
 	Game.show_cups()
 	await frames(2)
@@ -271,8 +272,8 @@ func _grand_prix_for_two() -> void:
 	Game.show_course_grid(Game.MODE_RACE, false, "baseplate")
 	await frames(2)
 	screen().find_children("*", "Button", true, false).filter(func(b): return b.has_meta("track"))[0].pressed.emit()
-	await frames(2)
-	check(screen() is Race and not Game.racing_alone, "tapping a course for two starts the race at once")
+	var course_race := await wait_for(Race)
+	check(course_race != null and not Game.racing_alone, "tapping a course for two starts the race at once")
 	Game.show_multiplayer()
 	await frames(2)
 
@@ -475,7 +476,11 @@ func _time_trial() -> void:
 	var cells := race.player.hud._results_list.get_children().map(func(c): return c.text)
 	check(cells.has("Best lap") and cells.has("Course record"), "the results show your laps and the record %s" % [cells.slice(0, 6)])
 	var again := race.player.hud._results.find_children("*", "Button", true, false).map(func(b): return b.text)
-	check(again == ["Try again", "Other course", "Menu"], "with the right choices %s" % [again])
+	check(again == ["Try again", "Courses", "Main menu"], "with the right choices %s" % [again])
+
+	race.previous_time = 122.0
+	race.player.hud._fill_results()
+	check(race.player.hud._results_title.text == "1.25 s faster", "a personal best shows the improvement")
 
 	for weather in Conditions.WEATHERS:
 		for time in Conditions.TIMES:

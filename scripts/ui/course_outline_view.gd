@@ -6,7 +6,8 @@ extends Control
 ## crosses over what's under it. There's a tick for the start line and a ring
 ## where there's a loop or a corkscrew.
 ##
-## Outlines are read from where they're saved for up to WORK_BUDGET a frame,
+## The game's cup cards have a sheet of their own, made by tools/shots/cup_outlines.gd.
+## Other outlines are read from where they're saved for up to WORK_BUDGET a frame,
 ## so a screen full of them never stalls, and one that has to be worked out
 ## goes to another thread (see CourseOutline.soon()). The view shows nothing
 ## till it's back. With no threads, one built from scratch takes its own frame.
@@ -16,8 +17,7 @@ extends Control
 ## The pictures wanted each frame are drawn together onto one sheet, a
 ## viewport that draws once and is kept on the GPU, so nothing is read back.
 ## An outline shows nothing until its picture's ready, a few frames at most,
-## while the screen fades in. The splash makes the cup screen's (see
-## SplashScreen._warm_cups()).
+## while the screen fades in.
 
 const EDGE := Color(0.0, 0.0, 0.0, 0.5)
 const ROAD := Color(1.0, 1.0, 1.0, 0.9)
@@ -45,6 +45,10 @@ varying vec4 tint;
 void vertex() { tint = COLOR; }
 void fragment() { COLOR = texture(TEXTURE, UV) * vec4(tint.rgb * tint.a, tint.a); }
 """
+
+static var _cup_sheet: Texture2D
+static var _cup_index := {}
+var _tile := Rect2()
 
 var path := ""
 ## The colour for the start line and the loops.
@@ -88,6 +92,22 @@ func _init(course := "", tint := MenuStyle.ACCENT) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+## One sheet for both pages, including the first visit on a new install.
+static func warm_cups() -> void:
+	if _cup_sheet == null:
+		_cup_sheet = load("res://art/ui/cup_outlines.png")
+		_cup_index = JSON.parse_string(FileAccess.get_file_as_string("res://data/cup_outlines.json"))
+
+
+static func for_cup(course: String, tint: Color) -> CourseOutlineView:
+	warm_cups()
+	var view := CourseOutlineView.new(course, tint)
+	var entry: Array = _cup_index.courses.get(Tracks.id_of(course), [])
+	if not entry.is_empty():
+		view._tile = Rect2(entry[0], entry[1], _cup_index.width, _cup_index.height)
+	return view
+
+
 ## A view of a course that's only data, like one in a cup.
 static func of_data(data: Dictionary, tint := MenuStyle.ACCENT) -> CourseOutlineView:
 	var view := CourseOutlineView.new("", tint)
@@ -97,6 +117,11 @@ static func of_data(data: Dictionary, tint := MenuStyle.ACCENT) -> CourseOutline
 
 
 func _ready() -> void:
+	if _tile.has_area():
+		material = _material()
+		texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		set_process(false)
+		return
 	resized.connect(_changed)
 	# With the canvas_items stretch the screen's pixels per control pixel can
 	# change without the control changing size.
@@ -255,6 +280,10 @@ func _hold(key: String) -> void:
 
 
 func _draw() -> void:
+	if _tile.has_area():
+		var extent := _tile.size * minf(size.x / _tile.size.x, size.y / _tile.size.y)
+		draw_texture_rect_region(_cup_sheet, Rect2((size - extent) / 2.0, extent), _tile)
+		return
 	if _outline.is_empty():
 		_hold("")
 		return
@@ -262,6 +291,9 @@ func _draw() -> void:
 	if key == "":
 		_hold("")
 		return
+	# Keep the last picture through a resize until the new size is ready.
+	if not _pictures.has(key) and _held.begins_with(_course_key + " ") and not _failed.has(key):
+		key = _held
 	var picture: Texture2D = _pictures.get(key)
 	if picture != null:
 		# Last used goes last, so it's the last to go.

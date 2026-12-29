@@ -72,9 +72,11 @@ func _ready() -> void:
 	main.add_child(title)
 	var restart: Button = null
 	_resume = BuilderStyle.main_pill("Resume", func() -> void: resume_pressed.emit())
+	_resume.set_meta("sound", "fx/back")
 	main.add_child(_resume)
 	if can_restart:
 		restart = BuilderStyle.dark_pill("Restart", func() -> void: restart_pressed.emit())
+		restart.set_meta("sound", "race")
 		main.add_child(restart)
 
 	for bus in [[Sounds.MUSIC_BUS, "Music"], [Sounds.EFFECTS_BUS, "Effects"]]:
@@ -98,7 +100,7 @@ func _ready() -> void:
 		choices.add_theme_constant_override("separation", UiKit.GAP_S)
 		var buttons := {}
 		for how in TouchControls.STEERING:
-			var button := MenuStyle.button(TouchControls.STEERING[how], func() -> void:
+			var button := MenuStyle.option(TouchControls.STEERING[how], func() -> void:
 				Game.set_steering(person, how)
 				racer.hud.touch.steering = how
 				for other in buttons:
@@ -113,7 +115,7 @@ func _ready() -> void:
 		sizes.add_theme_constant_override("separation", UiKit.GAP_S)
 		var size_buttons := {}
 		for pick in TouchControls.SIZES:
-			var button := MenuStyle.button(TouchControls.SIZES[pick], func() -> void:
+			var button := MenuStyle.option(TouchControls.SIZES[pick], func() -> void:
 				Game.set_touch_size(pick)
 				for touch in _touches():
 					touch.control_size = pick
@@ -150,6 +152,7 @@ func _ready() -> void:
 	column.add_child(_row("Frame rate", fps))
 
 	var quit := BuilderStyle.dark_pill("Quit the race", func() -> void: quit_pressed.emit())
+	quit.set_meta("sound", "fx/back")
 	main.add_child(quit)
 
 	# Two columns when the view is wide enough for them, else one.

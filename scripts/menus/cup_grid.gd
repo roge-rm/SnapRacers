@@ -87,6 +87,8 @@ var _bodies: Array[Control] = []
 ## Your cups or courses shown while they're checked on another thread, as
 ## card -> [KeptChecks, file text, key], till its soon() has the answer.
 var _unchecked := {}
+## Custom cups show their layouts together once every picture is ready.
+var _waiting_maps := {}
 ## Where a finger went down, for a swipe, or INF.
 var _swipe_from := Vector2.INF
 
@@ -183,6 +185,7 @@ func _show_page(which: String) -> void:
 	_bodies.clear()
 	_trophies.clear()
 	_unchecked.clear()
+	_waiting_maps.clear()
 	var scroll := _column.get_parent().get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 	# Your cups grows down from the top as cups are added.
@@ -203,7 +206,6 @@ func _show_page(which: String) -> void:
 				var card := _your_cup(CupDesign.from_dict(data), path, text, key)
 				if problem == null:
 					_unchecked[card] = [CupDesign.checks(), text, key]
-		set_process(not _unchecked.is_empty())
 		var make := _card_with_words("Make a cup", "", Game.show_cup_builder.bind(""))
 		make.set_meta("make", true)
 		var add := _card_with_words("Add a cup", "From a code or a file", func() -> void:
@@ -218,6 +220,7 @@ func _show_page(which: String) -> void:
 			number += 1
 			card.number = "%02d" % number
 			card.tapped.connect(_pick.bind(cup.id))
+	set_process(not _unchecked.is_empty() or not _waiting_maps.is_empty())
 	_fit()
 	# Again once the new cards are laid out, as the trophies go by their size.
 	_fit.call_deferred()
@@ -352,9 +355,10 @@ func _pick(id: String) -> void:
 		var two := Game.cups_for_two
 		Game.mode = Game.MODE_GRAND_PRIX
 		if two:
+			Sounds.confirm_race()
 			Game.start_grand_prix(id, true)
 		else:
-			Game.show_race_setup(Game.start_grand_prix.bind(id, false), Game.show_cups.bind(false), true, false)
+			Game.show_race_setup(Game.start_grand_prix.bind(id, false), Game.show_cups.bind(false), true, false, false, GrandPrix.cup_by_id(id).name)
 	else:
 		Game.show_course_grid(mode, alone, id)
 
@@ -362,6 +366,10 @@ func _pick(id: String) -> void:
 ## `courses` has a path for each of the game's courses and the data of any other.
 func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, courses: Array, numbered := false) -> MenuCard:
 	var card := MenuCard.new(colour)
+	if _for_two():
+		card.set_meta("quiet", true)
+	else:
+		card.set_meta("sound", "fx/pick")
 	card.set_meta("cup", id)
 	card.set_meta("trophy_spec", spec)
 	card.set_meta("trophy_colour", colour)
@@ -417,11 +425,20 @@ func _cup_card(id: String, cup_name: String, spec: Dictionary, colour: Color, co
 	body.add_child(layouts)
 	for course in courses:
 		var tint := colour.lightened(0.3)
-		var view := CourseOutlineView.of_data(course, tint) if course is Dictionary else CourseOutlineView.new(course, tint)
+		var view: CourseOutlineView
+		if numbered:
+			view = CourseOutlineView.for_cup(course, tint)
+		elif course is Dictionary:
+			view = CourseOutlineView.of_data(course, tint)
+		else:
+			view = CourseOutlineView.new(course, tint)
 		view.thickness = ROAD
 		view.size_flags_horizontal = SIZE_EXPAND_FILL
 		view.size_flags_vertical = SIZE_EXPAND_FILL
 		layouts.add_child(view)
+	if not numbered:
+		layouts.modulate.a = 0.0
+		_waiting_maps[card] = layouts
 	_grid.add_child(card)
 	return card
 
@@ -439,6 +456,7 @@ func _your_cup(mine: CupDesign, path: String, text: String, key: String) -> Menu
 			return
 		Game.mode = Game.MODE_GRAND_PRIX
 		if Game.cups_for_two:
+			Sounds.confirm_race()
 			_starter(mine, id, true).call()
 		else:
 			Game.show_race_setup(_starter(mine, id, false), Game.show_your_cups, true, false))
@@ -455,12 +473,22 @@ func _process(_delta: float) -> void:
 			_unchecked.erase(card)
 			if problem != "":
 				_drop(card)
-	set_process(not _unchecked.is_empty())
+	for card in _waiting_maps.keys():
+		var layouts: GridContainer = _waiting_maps[card]
+		if layouts.get_children().any(func(view): return view.is_processing()):
+			continue
+		_waiting_maps.erase(card)
+		if UiMotion.enabled(layouts):
+			layouts.create_tween().tween_property(layouts, "modulate:a", 1.0, UiMotion.FADE)
+		else:
+			layouts.modulate.a = 1.0
+	set_process(not _unchecked.is_empty() or not _waiting_maps.is_empty())
 
 
 ## Takes a cup or course that isn't ready off the page.
 func _drop(card: MenuCard) -> void:
 	_unchecked.erase(card)
+	_waiting_maps.erase(card)
 	if card.get_parent() != _grid:
 		return
 	var focused := card.has_focus()
@@ -499,7 +527,6 @@ func _your_courses() -> void:
 		_grid.add_child(card)
 		if problem == null:
 			_unchecked[card] = [CourseDesign.checks(), text, key]
-	set_process(not _unchecked.is_empty())
 	var add := _card_with_words("Add a course", "From a code or a file", func() -> void:
 		AddWindow.open(self, "Add a course").done.connect(func(any_added: bool) -> void:
 			if any_added:

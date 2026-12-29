@@ -23,6 +23,7 @@ var _flashing := -1.0
 var _thunder_in := -1.0
 ## Only a storm has lightning.
 var _storm := false
+var _reduce_flashes := false
 
 
 func _init(conditions: Conditions, lights: SkyAndSun.Lights) -> void:
@@ -36,7 +37,11 @@ func _init(conditions: Conditions, lights: SkyAndSun.Lights) -> void:
 	if SOUNDS.has(conditions.weather) and Sounds.audible() and not Sounds.hushed:
 		var sound := AudioStreamPlayer.new()
 		sound.stream = Sounds.stream(SOUNDS[conditions.weather])
-		sound.volume_db = VOLUME[conditions.weather]
+		# The loops start mid-wave. Ease them in as the track appears.
+		sound.volume_db = -60.0
+		var level := db_to_linear(VOLUME[conditions.weather])
+		sound.ready.connect(func() -> void:
+			sound.create_tween().tween_property(sound, "volume_linear", level, 0.4), CONNECT_ONE_SHOT)
 		sound.bus = Sounds.WIND_BUS
 		sound.autoplay = true
 		sound.finished.connect(sound.play)
@@ -49,6 +54,9 @@ func _init(conditions: Conditions, lights: SkyAndSun.Lights) -> void:
 ## Godot turns processing on when the node joins the tree, so it's turned off
 ## here rather than in _init.
 func _ready() -> void:
+	var game := get_node_or_null("/root/Game")
+	if game != null:
+		_reduce_flashes = game.settings.get_value("display", "reduce_flashes", false)
 	set_process(_storm)
 
 
@@ -71,7 +79,7 @@ func _process(delta: float) -> void:
 			bright = 0.8 * (1.0 - (_flashing - 0.22) / 0.38)
 		else:
 			_flashing = -1.0
-		_light(bright)
+		_light(0.0 if _reduce_flashes else bright)
 		return
 	_next_flash -= delta
 	if _next_flash <= 0.0:

@@ -228,6 +228,8 @@ var _run_row: PackedFloat32Array = []
 var _slot: PackedInt32Array = []
 var _offset: PackedFloat32Array = []
 var _look: ShaderMaterial
+var _grid_task := -1
+var _arrays: Array
 ## For factor_at(), kept so it doesn't make new ones each time: the puddles
 ## near the point, and where it is in each.
 var _close := PackedFloat64Array()
@@ -237,12 +239,30 @@ var _close_ids := PackedInt32Array()
 func _init(track: TrackPath = null, chance_seed := 0, amount := 0.0) -> void:
 	if track == null:
 		return
+	_place_spots(track, chance_seed, amount)
+	_draw()
+
+
+func _place_spots(track: TrackPath, chance_seed: int, amount: float) -> void:
 	_track = track
 	_edge = track.width * 0.5 - EDGE
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(_seed_key(chance_seed, track))
 	_scatter(rng, track, amount)
 	_level_sizes()
+
+
+## Keep this node out of the tree until finish_grid() joins the worker.
+func start_grid(track: TrackPath, chance_seed: int, amount: float) -> void:
+	_place_spots(track, chance_seed, amount)
+	if not OS.has_feature("web") and not spots.is_empty():
+		_grid_task = WorkerThreadPool.add_task(_build_grid, false, "puddles")
+
+
+func finish_grid() -> void:
+	if _grid_task != -1:
+		WorkerThreadPool.wait_for_task_completion(_grid_task)
+		_grid_task = -1
 	_draw()
 
 
@@ -790,7 +810,7 @@ static func _cell(point: Vector3) -> Vector2i:
 ## The water, as one mesh over the road wherever there could be a puddle,
 ## in a grid laid along the road. Each run of road with puddles on it gets
 ## a strip of grid, and only the squares that could hold water are kept.
-func _draw() -> void:
+func _build_grid() -> void:
 	if spots.is_empty():
 		return
 	var length := _track.length
@@ -814,11 +834,18 @@ func _draw() -> void:
 		runs[0][1] = maxf(runs[0][1], runs[-1][1] - length)
 		runs[0][2].append_array(runs[-1][2])
 		runs.pop_back()
-	var arrays := _empty_arrays()
+	_arrays = _empty_arrays()
 	var edge := _track.width * 0.5 - EDGE
 	for run in runs:
-		_add_run(arrays, run[0], run[1], run[2], edge)
-	if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+		_add_run(_arrays, run[0], run[1], run[2], edge)
+
+
+func _draw() -> void:
+	if _arrays.is_empty():
+		_build_grid()
+	var arrays := _arrays
+	_arrays = []
+	if arrays.is_empty() or (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
 		return
 	var draw := MeshInstance3D.new()
 	draw.mesh = _mesh_of(arrays)
@@ -873,10 +900,16 @@ func _add_run(arrays: Array, from: float, to: float, which: Array, edge: float) 
 	var near_enough := {}
 	var mids := PackedVector3Array()
 	var rights := PackedVector3Array()
+	var row_ups := PackedVector3Array()
+	# Sample directly so the worker leaves TrackPath's shared lookup cache alone.
 	for a in along:
 		var s := fposmod(from + step * a, length)
-		mids.append(_track.point_at(s))
-		rights.append(_track.right_at(s))
+		var i := _track._index_before(s)
+		var j := (i + 1) % _track.points.size()
+		var blend := _track._blend(s, i, j)
+		mids.append(_track.points[i].lerp(_track.points[j], blend))
+		rights.append(_track.rights[i].lerp(_track.rights[j], blend).normalized())
+		row_ups.append(_track.ups[i].lerp(_track.ups[j], blend).normalized())
 	_runs.append([step, mids, rights])
 	for i in which:
 		var middle := _offset[i] - from
@@ -899,7 +932,7 @@ func _add_run(arrays: Array, from: float, to: float, which: Array, edge: float) 
 			continue
 		var middle := mids[a]
 		var right := rights[a]
-		var up := _track.up_at(fposmod(from + step * a, length))
+		var up := row_ups[a]
 		for b in across:
 			var t := -edge + edge * 2.0 * b / (across - 1)
 			var c := a * across + b

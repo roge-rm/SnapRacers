@@ -8,7 +8,8 @@ extends Control
 
 
 func _ready() -> void:
-	var column := MenuStyle.menu_screen(self, "Single player")
+	var parts := MenuStyle.menu_parts(self, "Single player", RaceWindow.shortcut())
+	var column: Container = parts.steps
 	for item in [
 		["Grand Prix", Game.show_cups, "Cups of four races each, for points and trophies", "trophy"],
 		["Single race", Game.show_tracks.bind(Game.MODE_RACE, true), "One race against the AI on any course, yours too", "race"],
@@ -16,7 +17,7 @@ func _ready() -> void:
 		["Practice", Game.show_tracks.bind(Game.MODE_PRACTICE), "Drive any course on your own, for as long as you like", "loop"],
 	]:
 		column.add_child(MenuStyle.big_button(item[0], item[3], item[1], item[2]))
-	MenuStyle.back_at_bottom(column, Game.show_menu)
+	parts.top.add_child(MenuStyle.link("Back", go_back, "back"))
 
 
 func go_back() -> void:

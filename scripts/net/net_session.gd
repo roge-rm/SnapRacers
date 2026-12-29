@@ -30,10 +30,9 @@ const VERSION := 38
 const PORT := 27280
 const MOST_KARTS := 8
 ## How long in ms an ENet connection can go quiet before it's dropped.
-## Building a race holds up the whole game for several seconds on a slow
-## phone, longer than ENet's own 5 s minimum.
-const QUIET_LEAST := 15000
-const QUIET_MOST := 15000
+## Compiling the first race's shaders can block a single draw for tens of seconds.
+const QUIET := 15000
+const LOADING_QUIET := 120000
 ## What a host can put on.
 const SINGLE := "race"
 const CUP := "cup"
@@ -60,6 +59,7 @@ var last_problem := ""
 ## internet), DIRECT (Wi-Fi Direct) or BLUETOOTH.
 var over := WIFI
 var _loaded := {}
+var _loading := false
 
 
 func _ready() -> void:
@@ -128,6 +128,8 @@ func leave() -> void:
 	over = WIFI
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	role = Role.NONE
+	race = null
+	_loading = false
 	members.clear()
 	setup = {}
 	_loaded.clear()
@@ -179,10 +181,21 @@ func player_count() -> int:
 
 # The host.
 
-## Gives a new ENet connection room for the other end to load a race. Each
-## end sets its own side, the host for each joiner and a joiner for the host.
-## (A joiner hears of the other joiners too, but only talks to the host.)
+## Give both ends longer to poll ENet until everyone has drawn the grid.
+func _set_loading(on: bool) -> void:
+	if _loading == on:
+		return
+	_loading = on
+	for peer in multiplayer.get_peers():
+		_set_timeout(peer)
+
+
 func _on_peer_connected(peer: int) -> void:
+	_set_timeout(peer)
+
+
+## A joiner hears of the other joiners too, but only talks to the host.
+func _set_timeout(peer: int) -> void:
 	var transport := multiplayer.multiplayer_peer
 	if transport is MergedPeer:
 		transport = transport._owner.get(peer)
@@ -191,7 +204,8 @@ func _on_peer_connected(peer: int) -> void:
 	if transport is ENetMultiplayerPeer:
 		var link: ENetPacketPeer = transport.get_peer(peer)
 		if link != null:
-			link.set_timeout(32, QUIET_LEAST, QUIET_MOST)
+			var quiet := LOADING_QUIET if _loading else QUIET
+			link.set_timeout(32, quiet, quiet)
 
 
 func _on_peer_disconnected(peer: int) -> void:
@@ -368,7 +382,8 @@ func _race_loaded() -> void:
 
 
 func _maybe_go() -> void:
-	if setup.is_empty() or race == null:
+	# The dedicated server has no entry in members, but it counts down too.
+	if not _loading or race == null or not _loaded.has(NetRace.HOST):
 		return
 	for peer in members:
 		if not _loaded.has(peer):
@@ -500,6 +515,7 @@ func _begin(race_setup: Dictionary) -> void:
 	race_setup = race_setup.duplicate(true)
 	race_setup.course = checked.data
 	setup = race_setup
+	_set_loading(true)
 	DirAccess.make_dir_recursive_absolute("user://net")
 	# Named for this copy of the game, since two copies on one computer (the
 	# network tests) share the same folder.
@@ -538,6 +554,7 @@ func _begin(race_setup: Dictionary) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _go() -> void:
+	_set_loading(false)
 	if race != null:
 		race.go()
 
@@ -550,6 +567,7 @@ func _gone(peer: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _race_over(order: Array) -> void:
+	_set_loading(false)
 	race = null
 	if setup.get("mode", SINGLE) == CUP and Game.grand_prix != null:
 		Game.grand_prix.add_results(order)
@@ -567,6 +585,7 @@ func _race_over(order: Array) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _to_lobby(everyone: Dictionary, what: Dictionary) -> void:
+	_set_loading(false)
 	members = everyone
 	settings = what
 	setup = {}
@@ -576,8 +595,8 @@ func _to_lobby(everyone: Dictionary, what: Dictionary) -> void:
 		Game.show_lobby()
 
 
-## The race tells us it's loaded and ready to count down.
-func race_ready(net_race: NetRace) -> void:
+## Register straight away so updates and disconnects reach the new grid.
+func bind_race(net_race: NetRace) -> void:
 	race = net_race
 	# Anyone who left while it was loading. It's done once the race has set
 	# itself up. The host stands in for the AI, and isn't a member on a server.
@@ -587,8 +606,14 @@ func race_ready(net_race: NetRace) -> void:
 		for peer: int in net_race.owners.values():
 			if peer != NetRace.HOST and not members.has(peer):
 				net_race.forget(peer)).call_deferred()
+
+
+## The grid has drawn and the countdown can start here.
+func race_ready(net_race: NetRace) -> void:
+	if race != net_race or not _loading:
+		return
 	if is_host():
-		_loaded[1] = true
+		_loaded[NetRace.HOST] = true
 		_maybe_go()
 	else:
 		_race_loaded.rpc_id(1)

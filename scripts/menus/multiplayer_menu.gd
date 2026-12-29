@@ -28,10 +28,24 @@ var _names: Array[LineEdit] = []
 var _waiting := -1
 
 
+## Both pages keep the same two tabs above their choices.
+static func tabs(online: bool) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.x = 470.0
+	row.add_theme_constant_override("separation", UiKit.GAP_M)
+	for item in [["On this device", Game.show_multiplayer, not online], ["Online", Game.show_online, online]]:
+		var selected: bool = item[2]
+		var tab := MenuStyle.option(item[0], Callable() if selected else item[1])
+		tab.theme_type_variation = "SmallButton"
+		if selected:
+			tab.focus_mode = FOCUS_NONE
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		MenuStyle.mark(tab, selected)
+		row.add_child(tab)
+	return row
+
+
 func _ready() -> void:
-	# Two players always share the screen one way or the other.
-	if Game.split() == Game.SOLO:
-		Game.set_setting("race", "split", Game.SIDE_BY_SIDE)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", UiKit.GAP_M)
 	_window = RaceWindow.new()
@@ -57,12 +71,12 @@ func _ready() -> void:
 		row.add_child(_name_box(person))
 		rows.add_child(row)
 
-	var parts := MenuStyle.menu_parts(self, "Two players", right)
+	var parts := MenuStyle.menu_parts(self, "Multiplayer", right)
 	var steps: Container = parts.steps
+	steps.add_child(tabs(false))
 	steps.add_child(MenuStyle.big_button("Grand Prix", "trophy", _pick_cups, "Cups of four races, for two"))
 	steps.add_child(MenuStyle.big_button("Single race", "race", _pick_courses, "Any course, for two"))
 	steps.add_child(MenuStyle.big_button("Versus", "two", _pick_versus, "Just the two of you, no AI"))
-	steps.add_child(MenuStyle.big_button("Online", "two", Game.show_online, "Host or join a game"))
 	parts.top.add_child(MenuStyle.link("Back", go_back, "back"))
 	if Game.controllers != null:
 		Game.controllers.changed.connect(_show_chips)
@@ -123,9 +137,10 @@ func _set_layout(layout: String) -> void:
 
 ## Lights up the chosen layout and draws it.
 func _show() -> void:
+	var layout := Game.SIDE_BY_SIDE if Game.split() == Game.SOLO else Game.split()
 	for button in _layout_buttons:
-		MenuStyle.mark(button, button.get_meta("mode") == Game.split())
-	_window.split = Game.split()
+		MenuStyle.mark(button, button.get_meta("mode") == layout)
+	_window.split = layout
 
 
 ## Each player's controller, or what to do while one's being given.
@@ -165,23 +180,29 @@ func _input(event: InputEvent) -> void:
 		_show_chips()
 
 
+func _start_local(go: Callable) -> void:
+	if Game.split() == Game.SOLO:
+		Game.set_setting("race", "split", Game.SIDE_BY_SIDE)
+	Game.show_two_setup(go)
+
+
 func _pick_cups() -> void:
 	Game.versus = false
 	Game.cups_for_two = true
-	Game.show_two_setup(Game.show_cups.bind(true))
+	_start_local(Game.show_cups.bind(true))
 
 
 func _pick_courses() -> void:
 	Game.versus = false
 	Game.cups_for_two = false
-	Game.show_two_setup(Game.show_tracks.bind(Game.MODE_RACE))
+	_start_local(Game.show_tracks.bind(Game.MODE_RACE))
 
 
 ## A single race for just the two of you.
 func _pick_versus() -> void:
 	Game.versus = true
 	Game.cups_for_two = false
-	Game.show_two_setup(Game.show_tracks.bind(Game.MODE_RACE))
+	_start_local(Game.show_tracks.bind(Game.MODE_RACE))
 
 
 func go_back() -> void:

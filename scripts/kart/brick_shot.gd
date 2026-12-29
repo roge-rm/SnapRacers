@@ -315,6 +315,13 @@ func _homing_on() -> Vector3:
 	return track.point_at(aim) + track.right_at(aim) * track.branch_centre_at(aim, side) + track.up_at(aim) * 0.9
 
 
+## Seconds to the next beep for this kart, or negative when it isn't a target.
+func warning_for(kart: Kart) -> float:
+	if chasing != kart or _spent or is_queued_for_deletion() or not kart.hears_warnings or kart.remote:
+		return -1.0
+	return maxf(0.0, _beep_wait)
+
+
 ## A soft beep for the person this brick's after, quicker and higher the
 ## closer it gets.
 func _warn(delta: float, far: float) -> void:
@@ -324,6 +331,10 @@ func _warn(delta: float, far: float) -> void:
 	var near := 1.0 - clampf(far / BEEP_CLOSE, 0.0, 1.0)
 	_beep_wait = lerpf(BEEP_FAR, BEEP_NEAR, near)
 	beeps += 1
+	if near >= 0.6 and chasing.sound != null and Sounds.audible() and not Sounds.hushed:
+		var bus := AudioServer.get_bus_index(Sounds.bus_for("fx/homing_warning", false))
+		if bus >= 0 and not AudioServer.is_bus_mute(bus):
+			chasing.sound.warn()
 	Sounds.play("fx/homing_warning", BEEP_LEVEL, lerpf(1.0, 1.3, near))
 
 

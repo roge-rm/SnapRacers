@@ -141,6 +141,15 @@ func _ready() -> void:
 		Game.controllers._on_connection(23, true)
 		Game.controllers.give(23, 1)
 		await frames(2)
+		check(second.hud._pause_mark.modulate.a > 0.0, "the pause symbol shows on the lap panel")
+		var shot := BrickShot.new()
+		shot.homing = true
+		shot.chasing = second.kart
+		race.add_child(shot)
+		check(second.hud._warning_active() and not first.hud._warning_active(), "only the targeted player sees the incoming brick")
+		shot.knock_away(second.kart, shot.global_position, Vector3.UP)
+		check(not second.hud._warning_active(), "a deflected brick clears the warning")
+		shot.queue_free()
 		await tap(second.hud._menu)
 		check(race.menu_open(second) and get_tree().paused and not race._shared_map.visible, "tapping player 2's place pauses it, and the map between the halves goes")
 		race.go_back()

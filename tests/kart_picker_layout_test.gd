@@ -48,6 +48,7 @@ func _ready() -> void:
 	for path in KartDesign.saved_paths():
 		DirAccess.remove_absolute(path)
 	await _sections()
+	await _starting_driver()
 	await _layout()
 	get_tree().root.size = Vector2i(1280, 720)
 	await frames(2)
@@ -83,6 +84,7 @@ func _sections() -> void:
 	var other: String = Game.stock_keys().filter(func(k): return k != "scrambler" and not is_equal_approx(picker.amounts_for(Game.stock_kart(k)).speed, picked.speed))[0]
 	picker._cards[other].grab_focus()
 	await frames(1)
+	check(is_equal_approx(picker._bars["speed"].reference, picked.speed) and picker._kart_name.text == Game.stock_kart(other).name, "the preview names the kart and compares it to the selected one")
 	check(is_equal_approx(picker._bars["speed"].amount, picker.amounts_for(Game.stock_kart(other)).speed), "moving onto a card shows its bars")
 	picker._race.grab_focus()
 	await frames(1)
@@ -95,6 +97,27 @@ func _sections() -> void:
 	picker = screen() as KartPicker
 	check(picker.yours.get_child_count() == 2 and picker.chosen() == Game.OWN_KART, "a saved copy of the garage kart isn't shown twice (%d cards, %s)" % [picker.yours.get_child_count(), picker.chosen()])
 	DirAccess.remove_absolute(copy_path)
+
+
+func _starting_driver() -> void:
+	var original := Game.character
+	Game.character = Game.roster_driver("racer")
+	var picked := []
+	Game._swap(DriverPicker.new(func(k): picked.append(k), Game.show_menu, "stock:racer", "stock:racer", 2))
+	await frames(4)
+	var grid := (screen() as DriverPicker).grid
+	var own: Button = grid.cards[CharacterDesign.OWN_KEY]
+	check(not grid.cards.has("stock:racer") and grid.marked_card() == own, "the unchanged Racer has one card, marked for either pick")
+	check(own.find_children("*", "Label", true, false).any(func(l): return l.text == "P1"), "both keys share the P1 tag")
+	own.pressed.emit()
+	check(picked == ["stock:racer"], "confirming the same driver keeps the stock pick")
+	Game.character = Game.character.duplicate_design()
+	Game.character.name = "Custom"
+	Game._swap(DriverPicker.new(func(_k): pass, Game.show_menu))
+	await frames(4)
+	grid = (screen() as DriverPicker).grid
+	check(grid.cards.has("stock:racer") and grid.cards.has(CharacterDesign.OWN_KEY), "a renamed driver and Racer both have cards")
+	Game.character = original
 
 
 func _layout() -> void:
@@ -130,7 +153,7 @@ func _kart_layout(size: Vector2i, holes: int, setup: Array) -> void:
 	var words := title.get_theme_font("font").get_string_size(title.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
 	check(title.size.x >= words, "the whole title shows, %s (%d of %d)" % [what, title.size.x, words])
 	check(picker.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back").size() == 1, "with one Back, %s" % what)
-	var panel: Control = picker._stats_grid.get_parent()
+	var panel: Control = picker._stats_grid.get_parent().get_parent()
 	var inside := panel.get_global_rect()
 	var fits := true
 	for bar in picker._bars.values():
@@ -150,7 +173,11 @@ func _driver_layout(size: Vector2i, holes: int, player: int) -> void:
 	var picker := screen() as DriverPicker
 	var what := "driver picker, player %d, %d holes at %s" % [player, holes, size]
 	_cards_fit(picker.grid.find_children("*", "ScrollButton", true, false), what)
-	_rows_show(picker, picker.grid._yours, picker.grid._stock, what, size.x)
+	var grid := picker.grid._grid
+	var scroll: ScrollContainer = picker.find_children("*", "ScrollContainer", true, false)[0]
+	var seen := scroll.get_global_rect().grow(0.5)
+	check(grid.columns == DriverGrid.across(MenuStyle.page_room(picker.grid.get_parent())), "as many driver cards as fit, %s" % what)
+	check(grid.get_children().slice(0, grid.columns * 3).all(func(c): return seen.encloses(c.get_global_rect())), "three rows of drivers in view, %s" % what)
 
 
 ## A whole row of stock cards is on screen, with the top of the next.

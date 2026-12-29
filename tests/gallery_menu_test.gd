@@ -267,12 +267,29 @@ func _run() -> void:
 	check(not menu._things[0].download.disabled and menu._preview_name.text.contains("Gallery course") and menu._preview_text.text.contains("About 1"), "Download is ready and the course says what it is")
 	check(menu._preview_text.text.contains("pieces  About 1"), "with its size ahead of its about text, which can be cut short")
 	check(has_picture(menu._things[0].card, "CourseOutlineView") and not has_picture(menu._things[1].card, "CourseOutlineView"), "the course has its outline and the too-new one stays blank")
+	check(not menu._test_drive.visible, "a course must be added before driving")
 	var before := Sharing.saved_paths(Sharing.COURSE).size()
 	menu._things[0].download.pressed.emit()
 	await until(func(): return menu._things[0].download.text == "You have this")
 	check(Sharing.saved_paths(Sharing.COURSE).size() == before + 1, "Download on a card adds the course once")
 	check(menu._things[0].download.disabled, "and it then says You have this")
 	check(menu._download_all.disabled, "Download all has nothing left in the course post")
+	check(menu._test_drive.visible and menu._drive_path != "", "the downloaded course offers Test drive")
+	if menu._test_drive.visible:
+		var drive_path := menu._drive_path
+		menu._test_drive.pressed.emit()
+		await frames(6)
+		var race := screen() as Race
+		check(race != null and race.mode == Game.MODE_PRACTICE and Game.track_path == drive_path, "Test drive starts practice on the downloaded copy")
+		if race == null:
+			return
+		race.leave()
+		await frames()
+		menu = screen() as GalleryMenu
+		check(menu != null and await until(func(): return menu._loaded), "leaving practice opens the gallery again")
+		if menu == null:
+			return
+		check(menu.opened and menu.selected == "p1" and menu.selected_file == "items/1.json" and menu._test_drive.visible, "the same post and course stay selected")
 	# Download all.
 	menu._tab(Sharing.DRIVER)
 	menu._pick("p3")

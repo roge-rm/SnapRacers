@@ -38,6 +38,9 @@ const NAMES := {
 ## How far behind the back of the kart and how far above it each chase view
 ## sits, in metres.
 const CHASE := { "chase": [1.9, 1.5], "far": [4.4, 2.7] }
+const CHASE_FOV := 70.0
+## Leave room either side of the tail for the road in a narrow view.
+const FRAME_WIDTH := 0.68
 const FOLLOW := 6.0
 ## How quickly the chase cameras swing around behind the kart as it turns.
 ## Too slow and the kart seems late to turn in and late to straighten up.
@@ -83,6 +86,10 @@ var finished := false
 var _up := Vector3.UP
 ## Where the chase camera sits around the kart, eased toward where it wants to be.
 var _chase_offset := Vector3.ZERO
+## A single dip on landing and a push forward on impact, in metres.
+var _dip := 0.0
+var _push := 0.0
+var _resets := 0
 var _looking_back := false
 var _orbit_left := 0.0
 var _orbit_angle := 0.0
@@ -105,6 +112,10 @@ func _ready() -> void:
 	near = 0.05
 	if track != null:
 		_place_tv_cameras()
+	if target != null:
+		target.parts_lost.connect(_hit)
+		if target.sound != null:
+			target.sound.landed.connect(_landed)
 	_show_view()
 
 
@@ -141,7 +152,7 @@ func _show_view() -> void:
 	if head_layer > 0:
 		var inside := view == "driver" and _orbit_left <= 0.0 and not _looking_back
 		set_cull_mask_value(head_layer, not inside)
-	fov = 75.0 if view in ["driver", "hood", "bumper"] else 70.0
+	fov = 75.0 if view in ["driver", "hood", "bumper"] else CHASE_FOV
 
 
 func _physics_process(delta: float) -> void:
@@ -161,6 +172,10 @@ func _physics_process(delta: float) -> void:
 		_orbit(delta)
 		if _orbit_left <= 0.0:
 			set_view(_after_orbit)
+		return
+	if _resets != target.resets:
+		snap()
+		reset_physics_interpolation()
 		return
 	if not _fixed_to_kart():
 		_move(delta)
@@ -184,6 +199,9 @@ func snap() -> void:
 	_show_view()
 	if target == null:
 		return
+	_resets = target.resets
+	_dip = 0.0
+	_push = 0.0
 	_move(0.0, true)
 
 
@@ -230,7 +248,35 @@ func _heading(up: Vector3) -> Vector3:
 	return facing.normalized()
 
 
+## The chase camera keeps its vertical field of view. Work out the distance
+## to the tail from the width of the view at that depth.
+static func setback(width: float, aspect: float) -> float:
+	var across := 2.0 * tan(deg_to_rad(CHASE_FOV * 0.5)) * maxf(aspect, 0.55)
+	return clampf(width / (FRAME_WIDTH * across) - float(CHASE.chase[0]), 0.0, 2.4)
+
+
+func _landed(speed: float) -> void:
+	_dip = clampf(speed * 0.018, 0.0, 0.22)
+
+
+func _hit(_parts: Array[int]) -> void:
+	_push = 0.20
+
+
 func _chase(distance: float, height: float, delta: float, instantly: bool) -> void:
+	var room := setback(target.width(), get_viewport().get_visible_rect().size.aspect())
+	distance += room
+	height += room * 0.52
+	if not _looking_back and not finished:
+		# Open up gently from 30 to 120 km/h, with a little more for a turbo.
+		var angle := CHASE_FOV + 3.0 * smoothstep(8.0, 33.0, target.forward_speed)
+		if target.boost_left > 0.0 and target.forward_speed > 0.0:
+			angle += 3.0
+		fov = angle if instantly else lerpf(fov, angle, 1.0 - exp(-6.0 * delta))
+		height -= _dip
+		distance -= _push
+		_dip *= exp(-9.0 * delta)
+		_push *= exp(-9.0 * delta)
 	var wanted_up := Vector3.UP
 	if target.sticking:
 		wanted_up = target.global_basis.y.normalized()

@@ -27,7 +27,8 @@ var _frames_drawn := 0
 
 
 func _ready() -> void:
-	track = TrackPath.load_file(COURSE)
+	if track == null:
+		track = TrackPath.load_file(COURSE)
 	builder = TrackBuilder.new(track)
 	add_child(builder)
 	var pile_from := track.piece_starts[PILE_PIECE]
@@ -81,6 +82,7 @@ func _ready() -> void:
 
 	var garage := Button.new()
 	garage.text = "Garage"
+	garage.set_meta("sound", "fx/back")
 	garage.custom_minimum_size = Vector2(150, 56)
 	garage.focus_mode = Control.FOCUS_NONE
 	hud_root.add_child(garage)
@@ -88,13 +90,7 @@ func _ready() -> void:
 	garage.position.y = 12
 	garage.pressed.connect(Game.show_garage)
 
-	var view := IconButton.new("camera", "Change the view")
-	hud_root.add_child(view)
-	view.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	view.offset_left = -190.0
-	view.offset_right = -190.0 + IconButton.SIZE
-	view.offset_top = 16.0
-	view.offset_bottom = 16.0 + IconButton.SIZE
+	var view := RaceHud.add_camera_button(hud_root)
 	player.bind_camera_button(view)
 
 	var touch := TouchControls.new()
@@ -123,10 +119,6 @@ func own_controls() -> bool:
 
 func go_back() -> void:
 	Game.show_garage()
-
-
-func _exit_tree() -> void:
-	Game.show_loading(false)
 
 
 ## Back on the road if it's fallen off or wandered a long way from it, the
@@ -173,8 +165,8 @@ func _loop_coming(at: float) -> bool:
 
 func _process(_delta: float) -> void:
 	_frames_drawn += 1
-	if _frames_drawn == Race.FRAMES_BEFORE_COUNTDOWN:
-		Game.show_loading(false)
+	if _frames_drawn <= Race.FRAMES_BEFORE_COUNTDOWN:
+		Game.loading_frame(self, _frames_drawn)
 	var kmh := absf(kart.forward_speed) * 3.6
 	var text := "%d km/h" % roundi(kmh)
 	if kart.slowdown_left > 0.0:

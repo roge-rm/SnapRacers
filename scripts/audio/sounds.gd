@@ -21,6 +21,7 @@ const WIND_BUS := "Wind"
 const ROAD_BUS := "Road"
 const CRASHES_BUS := "Crashes"
 const POWERUPS_BUS := "Power-ups"
+const CUES_BUS := "Race cues"
 const MENUS_BUS := "Menus"
 ## The buses under Effects, in the order the Sound page lists them, each with
 ## a sound of its own kind for the slider to play.
@@ -32,15 +33,15 @@ const SUB_BUSES := {
 	"Road": "loop/rumble",
 	"Crashes": "fx/crash",
 	"Power-ups": "fx/powerup",
+	CUES_BUS: "fx/lap",
 	"Menus": "fx/click",
 }
 ## How long one tune takes to fade into the next.
 const CROSSFADE := 1.2
-## Race tunes loop without a fade between plays. On the last play, the
-## next tune starts during the final second of the fade out.
+## Each race tune plays twice, then both tunes share one crossfade.
 const RACE_PLAYS := 2
-const RACE_FADE := 10.0
-const RACE_OVERLAP := 1.0
+const RACE_FADE := 3.0
+const MENU_TUNES := ["race_farm", "race_beach", "race_harbour", "race_alpine", "race_sky"]
 ## How loud the music plays at full volume. The tunes are mixed loud, and
 ## under the karts they want to sit back a little.
 const MUSIC_LEVEL := -6.0
@@ -79,6 +80,7 @@ const ALL := [
 ]
 const TUNES := ["menu", "race_one", "race_two", "race_three", "race_four", "race_indoor", "race_rally", "race_coaster", "race_legends", "race_beach", "race_alpine", "race_canyon", "race_jungle", "race_city", "race_sky", "race_sprocket", "race_flywheel", "race_chicane", "race_turbo", "race_farm", "race_harbour", "race_polar", "race_fairground", "race_volcano", "race_moon"]
 
+static var _preview: AudioStreamPlayer
 static var _music: AudioStreamPlayer
 static var _music_fade: Tween
 static var _music_name := ""
@@ -92,7 +94,9 @@ static var _race_last_position := 0.0
 static var _asked := ""
 static var _menu_started := false
 static var _menu_bag: Array[String] = []
+static var _race_bag: Array[String] = []
 static var _menu_last := ""
+static var _last_browse := ""
 static var _menu_rng := RandomNumberGenerator.new()
 static var _host: SoundHost
 
@@ -112,8 +116,11 @@ static func forget() -> void:
 	_shuffling = false
 	_asked = ""
 	_menu_started = false
+	_preview = null
 	_menu_bag.clear()
+	_race_bag.clear()
 	_menu_last = ""
+	_last_browse = ""
 	_host = null
 
 
@@ -159,6 +166,8 @@ static func bus_for(name: String, in_world: bool) -> String:
 	if name.begins_with("fx/boost_"):
 		return BOOSTS_BUS
 	match name:
+		"fx/beep", "fx/go", "fx/lap", "fx/final_lap", "fx/finish", "fx/win", "fx/podium", "fx/cheer":
+			return CUES_BUS
 		"fx/homing_warning":
 			return POWERUPS_BUS
 		"fx/crash", "fx/bump", "fx/reset", "fx/bricks":
@@ -190,8 +199,24 @@ static func play(name: String, volume_db := 0.0, pitch := 1.0, bus := "") -> voi
 		player.queue_free()
 
 
+## A low latch then a sharper snap. The menu can close between them.
+static func confirm_race() -> void:
+	var host := _host_node()
+	if host == null or hushed:
+		return
+	play("fx/click", -6.0, 0.78, MENUS_BUS)
+	var cue := host.create_tween().set_ignore_time_scale(true)
+	cue.tween_interval(0.065)
+	cue.tween_callback(func() -> void: play("fx/snap", -3.0, 1.08, MENUS_BUS))
+
+
 ## Plays a bus's sample sound on that bus for under a second, for its slider.
 static func sample(bus: String) -> void:
+	if is_instance_valid(_preview):
+		if _preview.bus == bus and _preview.playing:
+			return
+		_preview.stop()
+		_preview.queue_free()
 	var sound := stream(SUB_BUSES.get(bus, "fx/click"))
 	var host := _host_node()
 	if sound == null or host == null or hushed or not audible():
@@ -199,10 +224,12 @@ static func sample(bus: String) -> void:
 	var player := AudioStreamPlayer.new()
 	player.stream = sound
 	player.bus = bus
-	player.finished.connect(player.queue_free)
+	_preview = player
 	player.autoplay = true
 	host.add_child(player)
-	host.get_tree().create_timer(0.8).timeout.connect(player.queue_free)
+	host.get_tree().create_timer(0.8).timeout.connect(func() -> void:
+		if is_instance_valid(player):
+			player.queue_free())
 
 
 ## Plays a sound once out in the world, following `where` around, so it's
@@ -264,7 +291,7 @@ static func _start_music(name: String, host: SoundHost, fade_out := CROSSFADE, f
 	var tree := host.get_tree() if host.is_inside_tree() else Engine.get_main_loop() as SceneTree
 	if old != null:
 		var out := tree.create_tween().bind_node(old)
-		out.tween_property(old, "volume_linear", 0.001, fade_out)
+		out.tween_property(old, "volume_linear", 0.001, fade_out).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		out.tween_callback(old.queue_free)
 	var tune := stream("music/" + name) if name != "" else null
 	if tune == null:
@@ -282,7 +309,7 @@ static func _start_music(name: String, host: SoundHost, fade_out := CROSSFADE, f
 		_music.finished.connect(_menu_finished.bind(_music))
 	host.add_child(_music)
 	_music_fade = tree.create_tween().bind_node(_music)
-	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL), fade_in)
+	_music_fade.tween_property(_music, "volume_linear", db_to_linear(MUSIC_LEVEL if _racing else MUSIC_LEVEL - 2.0), fade_in).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	host.set_process(_shuffling and _music.autoplay)
 
 
@@ -305,15 +332,10 @@ static func _menu_near_end(position: float) -> void:
 		var remaining := length - position
 		if _race_loops < RACE_PLAYS - 1 or remaining > fade or fade <= 0.0:
 			return
-		if _music_fade != null:
-			_music_fade.kill()
-			_music_fade = null
-		var level := lerpf(0.001, db_to_linear(MUSIC_LEVEL), maxf(remaining / fade, 0.0))
-		_music.volume_linear = minf(_music.volume_linear, level)
-		if remaining <= RACE_OVERLAP:
-			var host := _host_node()
-			if host != null:
-				_start_music(_next_menu_tune(), host, maxf(remaining, 0.0), RACE_FADE)
+		var host := _host_node()
+		if host != null:
+			var overlap := maxf(remaining, 0.01)
+			_start_music(_next_menu_tune(), host, overlap, overlap)
 		return
 	if length > CROSSFADE and position >= length - CROSSFADE:
 		_menu_finished(_music)
@@ -328,24 +350,29 @@ static func _menu_finished(player: AudioStreamPlayer) -> void:
 
 
 static func _next_menu_tune() -> String:
-	if _menu_bag.is_empty():
-		for name in TUNES:
+	var bag := _race_bag if _racing else _menu_bag
+	if bag.is_empty():
+		for name in (TUNES if _racing else MENU_TUNES):
 			if name != "menu":
-				_menu_bag.append(name)
-		for i in range(_menu_bag.size() - 1, 0, -1):
+				bag.append(name)
+		for i in range(bag.size() - 1, 0, -1):
 			var j := _menu_rng.randi_range(0, i)
-			var swap := _menu_bag[i]
-			_menu_bag[i] = _menu_bag[j]
-			_menu_bag[j] = swap
-		# The first tune in a new shuffle differs from the last one played.
-		if _menu_bag.size() > 1 and _menu_bag.back() == _menu_last:
-			var last := _menu_bag.size() - 1
-			_menu_bag[last] = _menu_bag[0]
-			_menu_bag[0] = _menu_last
-	var name: String = _menu_bag.pop_back()
-	if name == _menu_last and not _menu_bag.is_empty():
-		_menu_bag.push_front(name)
-		name = _menu_bag.pop_back()
+			var swap := bag[i]
+			bag[i] = bag[j]
+			bag[j] = swap
+		# Keep a different tune first when coming back from a race.
+		for i in range(bag.size() - 1, -1, -1):
+			if bag[i] != _menu_last and (_racing or bag[i] != _last_browse):
+				var first := bag[i]
+				bag[i] = bag.back()
+				bag[-1] = first
+				break
+	var name: String = bag.pop_back()
+	if name == _menu_last and not bag.is_empty():
+		bag.push_front(name)
+		name = bag.pop_back()
+	if not _racing:
+		_last_browse = name
 	_menu_last = name
 	return name
 

@@ -83,8 +83,7 @@ const GAP_L := 18
 const GAP_XL := 24
 const GAP_XXL := 40
 
-# Slant, as how far the top moves right per pixel of height. Buttons and
-# chips lean like the type, cards less so they don't look squashed.
+# How far the top moves right per pixel of height on titles and race controls.
 const LEAN := 0.35
 const CARD_LEAN := 0.0
 const PANEL_LEAN := 0.3
@@ -169,7 +168,7 @@ static func focus_ring(lean := LEAN, gap := 5.0) -> SlantBox:
 
 ## A button: dark with a light edge, lit up when hovered, yellow edged when
 ## held.
-static func pill(state: String, lean := LEAN, height := BUTTON_HEIGHT) -> StyleBox:
+static func pill(state: String, lean := 0.0, height := BUTTON_HEIGHT) -> StyleBox:
 	var box: SlantBox
 	match state:
 		"hover":
@@ -208,7 +207,7 @@ static func solid(state: String, colour: Color, lean := LEAN, height := 56.0) ->
 
 
 ## A small tinted button for the smaller controls.
-static func chip(state: String, lean := LEAN, height := 48.0) -> StyleBox:
+static func chip(state: String, lean := 0.0, height := 48.0) -> StyleBox:
 	var box: SlantBox
 	match state:
 		"hover":
@@ -302,8 +301,8 @@ static func window_frame() -> StyleBoxFlat:
 
 ## A text field.
 static func field(focused := false) -> StyleBox:
-	var box := slant(Color(1, 1, 1, 0.05), 0.15, YELLOW if focused else Color(1, 1, 1, 0.45), 2, false)
-	return pad(box, 16, 10, 0.15, 50.0)
+	var box := slant(Color(1, 1, 1, 0.05), 0.0, YELLOW if focused else Color(1, 1, 1, 0.45), 2, false)
+	return pad(box, 16, 10)
 
 
 # ----------------------------------------------------------------- theme
@@ -437,10 +436,13 @@ static func theme() -> Theme:
 ## Kinds of button, picked with theme_type_variation.
 static func _add_button_kinds(t: Theme) -> void:
 	var text_states := ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]
-	# Back, Close and the like: a small dark slanted box.
+	# Back and Close. Keep the lean under the main menu's big buttons.
 	t.set_type_variation("SmallButton", "Button")
 	for state in STATES:
-		t.set_stylebox(state, "SmallButton", pad(pill(state, LEAN, 48.0), 18, 6, LEAN, 48.0))
+		t.set_stylebox(state, "SmallButton", pad(pill(state), 18, 6))
+	t.set_type_variation("MenuLinkButton", "SmallButton")
+	for state in STATES:
+		t.set_stylebox(state, "MenuLinkButton", pad(pill(state, LEAN, 48.0), 18, 6, LEAN, 48.0))
 	t.set_font_size("font_size", "SmallButton", WORD_SIZE)
 	t.set_color("font_hover_color", "SmallButton", YELLOW)
 	t.set_color("icon_normal_color", "SmallButton", YELLOW)
@@ -450,14 +452,17 @@ static func _add_button_kinds(t: Theme) -> void:
 	# Change, Share and the like, on a card or in a row: a yellow chip.
 	t.set_type_variation("ChipButton", "Button")
 	for state in STATES:
-		t.set_stylebox(state, "ChipButton", chip(state, LEAN, 40.0))
+		t.set_stylebox(state, "ChipButton", chip(state, 0.0, 40.0))
 	t.set_font_size("font_size", "ChipButton", NOTE)
 	for name in text_states:
 		t.set_color(name, "ChipButton", YELLOW)
 	# The one to press next, like Race or Save: solid yellow.
 	t.set_type_variation("MainButton", "Button")
 	for state in STATES:
-		t.set_stylebox(state, "MainButton", solid(state, YELLOW, LEAN, BUTTON_HEIGHT))
+		t.set_stylebox(state, "MainButton", solid(state, YELLOW, 0.0, BUTTON_HEIGHT))
+	t.set_type_variation("RaceButton", "MainButton")
+	for state in STATES:
+		t.set_stylebox(state, "RaceButton", solid(state, YELLOW, LEAN, BUTTON_HEIGHT))
 	for name in text_states:
 		t.set_color(name, "MainButton", ON_ACCENT)
 	# A big card with things on it, like a kart to pick.
@@ -467,7 +472,7 @@ static func _add_button_kinds(t: Theme) -> void:
 	# A key on the on-screen keyboard.
 	t.set_type_variation("KeyButton", "Button")
 	for state in STATES:
-		t.set_stylebox(state, "KeyButton", pad(pill(state, 0.2, 48.0), 8, 4, 0.2, 48.0))
+		t.set_stylebox(state, "KeyButton", cell(state))
 	t.set_font_size("font_size", "KeyButton", BODY)
 	# A small cell in a table, like a binding in Settings > Controls.
 	t.set_type_variation("CellButton", "KeyButton")
@@ -495,7 +500,7 @@ static func _add_button_kinds(t: Theme) -> void:
 			"pressed":
 				box = slant(YELLOW.lightened(0.3), LEAN)
 			_:
-				box = pill(state)
+				box = pill(state, LEAN)
 		t.set_stylebox(state, "BigButton", box)
 	for name in text_states + ["font_disabled_color"]:
 		t.set_color(name, "BigButton", Color.TRANSPARENT)
@@ -513,7 +518,6 @@ static func _add_sliders(t: Theme) -> void:
 	track.bg_color = Color(1, 1, 1, 0.15)
 	track.content_margin_top = 5.0
 	track.content_margin_bottom = 5.0
-	track.skew = Vector2(LEAN, 0)
 	var filled := track.duplicate() as StyleBoxFlat
 	filled.bg_color = YELLOW
 	t.set_stylebox("slider", "HSlider", track)
@@ -616,26 +620,26 @@ static func _blank(width: int, height: int) -> Image:
 	return Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
 
 
-## A switch: a slanted track with a block at one end, yellow when it's on.
+## A switch: a track with a block at one end, yellow when it's on.
 static func switch_picture(on: bool, alpha: float) -> ImageTexture:
 	var image := _blank(66, 32)
 	var whole := Rect2(1, 2, 64, 28)
-	_paint(image, whole, LEAN, Color(YELLOW, alpha) if on else Color(1, 1, 1, 0.22 * alpha))
+	_paint(image, whole, 0.0, Color(YELLOW, alpha) if on else Color(1, 1, 1, 0.22 * alpha))
 	var block := Rect2(whole.end.x - 30, 6, 26, 20) if on else Rect2(whole.position.x + 4, 6, 26, 20)
-	_paint(image, block, LEAN, Color(INK, alpha) if on else Color(1, 1, 1, alpha))
+	_paint(image, block, 0.0, Color(INK, alpha) if on else Color(1, 1, 1, alpha))
 	return ImageTexture.create_from_image(image)
 
 
-## A slanted tick box, yellow with a dark tick when it's ticked.
+## A tick box, yellow with a dark tick when it's ticked.
 static func tick_picture(ticked: bool, alpha: float) -> ImageTexture:
 	var image := _blank(34, 30)
 	var whole := Rect2(1, 1, 32, 28)
 	if ticked:
-		_paint(image, whole, LEAN * 0.6, Color(YELLOW, alpha))
+		_paint(image, whole, 0.0, Color(YELLOW, alpha))
 		_line_on(image, [Vector2(9, 15), Vector2(15, 21), Vector2(25, 8)], 3.5, Color(INK, alpha))
 	else:
-		_paint(image, whole, LEAN * 0.6, Color(1, 1, 1, 0.6 * alpha))
-		_paint(image, whole.grow(-3.0), LEAN * 0.6, Color(INK, 0.92))
+		_paint(image, whole, 0.0, Color(1, 1, 1, 0.6 * alpha))
+		_paint(image, whole.grow(-3.0), 0.0, Color(INK, 0.92))
 	return ImageTexture.create_from_image(image)
 
 
@@ -799,11 +803,11 @@ static func slant_points(rect: Rect2, lean := LEAN) -> PackedVector2Array:
 		rect.end - Vector2(shift, 0), Vector2(rect.position.x, rect.end.y)])
 
 
-## A slider's handle: a slanted white block.
+## A slider's handle: a white block.
 static func grabber(colour: Color) -> ImageTexture:
 	var image := _blank(26, 32)
-	_paint(image, Rect2(1, 1, 24, 30), LEAN, Color(0, 0, 0, 0.5))
-	_paint(image, Rect2(1, 1, 22, 28), LEAN, colour)
+	_paint(image, Rect2(1, 1, 24, 30), 0.0, Color(0, 0, 0, 0.5))
+	_paint(image, Rect2(1, 1, 22, 28), 0.0, colour)
 	return ImageTexture.create_from_image(image)
 
 

@@ -26,6 +26,8 @@ const HUD_HEIGHT := 720.0
 const SHARED_MAP := 250.0
 const SHARED_MAP_DOWN := 0.42
 const COUNTDOWN := 3.0
+## Leave room for engines and music under the sustained starting tones.
+const COUNTDOWN_DB := -4.0
 ## If you're further below the road than this, you've fallen off.
 const FALLEN := 4.0
 ## If you're further from the middle of the road than this, you're lost.
@@ -122,6 +124,7 @@ var builder: TrackBuilder
 var track_id := ""
 ## After a time trial, whether you set a new best time and a new best lap.
 var new_records := [false, false]
+var previous_time := 0.0
 ## Seconds since the start. It counts up from minus the countdown.
 var time := -COUNTDOWN
 ## The trains' clock, which online follows the host's.
@@ -179,7 +182,8 @@ func _ready() -> void:
 	if not _split_set:
 		split = Game.race_split()
 	var people := 1 if split == Game.SOLO else 2
-	track = TrackPath.load_file(Game.track_path)
+	if track == null:
+		track = TrackPath.load_file(Game.track_path)
 	var gp := mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null
 	var mirrored := false
 	var reversed := false
@@ -200,7 +204,7 @@ func _ready() -> void:
 	laps = 1000000 if mode == Game.MODE_PRACTICE else track.laps
 	difficulty = Game.grand_prix.difficulty if mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null else Game.difficulty()
 	if conditions == null:
-		conditions = _conditions()
+		conditions = conditions_for(track, mode)
 	if items == null:
 		items = _items()
 	builder = TrackBuilder.new(track, conditions)
@@ -258,6 +262,7 @@ func _ready() -> void:
 			return (ia if ia >= 0 else 99) < (ib if ib >= 0 else 99))
 
 	var ai_count := entries.filter(func(entry: Dictionary) -> bool: return not entry.has("human")).size()
+	CharacterRig.prepare_faces(entries.map(func(entry: Dictionary) -> CharacterDesign: return entry.who))
 	for slot in entries.size():
 		var entry: Dictionary = entries[slot]
 		var racer := _add_racer(entry.name, entry.design, slot, entry.who)
@@ -373,14 +378,14 @@ func drop_racer(racer: Racer) -> void:
 ## Otherwise it's the player's pick, then the course's, then chance, except
 ## a course that always has one time of day keeps it. A time
 ## trial left to chance is a clear day, so records stay fair.
-func _conditions() -> Conditions:
+static func conditions_for(course: TrackPath, race_mode: String) -> Conditions:
 	if Game.net.is_online() and Game.net.setup.has("conditions"):
 		return Conditions.from_dict(Game.net.setup.conditions)
-	var gp := mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null
-	return Conditions.for_race(track.theme,
+	var gp := race_mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null
+	return Conditions.for_race(course.theme,
 		Game.grand_prix.weather if gp else Game.weather(),
 		Game.grand_prix.time if gp else Game.time_of_day(),
-		track.weather, track.time, track.fixed_time, randi(), mode == Game.MODE_TIME_TRIAL)
+		course.weather, course.time, course.fixed_time, randi(), race_mode == Game.MODE_TIME_TRIAL)
 
 
 ## Whether this race has power-up boxes to drive through.
@@ -406,10 +411,12 @@ func _ready_online() -> void:
 	var me := Game.net.my_id()
 	var mine: Array[Racer] = []
 	var entries: Array = setup.entries
+	var drivers := entries.map(func(entry: Dictionary) -> CharacterDesign: return CharacterDesign.from_dict(entry.driver))
+	CharacterRig.prepare_faces(drivers)
 	var ai_count := entries.filter(func(entry: Dictionary) -> bool: return entry.get("ai", false)).size()
 	for slot in entries.size():
 		var entry: Dictionary = entries[slot]
-		var racer := _add_racer(entry.name, KartDesign.from_dict(entry.kart), slot, CharacterDesign.from_dict(entry.driver))
+		var racer := _add_racer(entry.name, KartDesign.from_dict(entry.kart), slot, drivers[slot])
 		racer.cpu = bool(entry.get("ai", false))
 		var owner := int(entry.owner)
 		if entry.get("human", false) and owner == me:
@@ -512,6 +519,7 @@ func _add_view(racer: Racer, world_parent: Node, layer: CanvasLayer) -> void:
 			Game.finish_grand_prix_race(standings().map(func(r): return r.name)))
 	racer_hud.courses_pressed.connect(func() -> void: Game.show_tracks(mode, Game.racing_alone, true))
 	input.bind_camera_button(racer_hud._camera)
+	racer_hud.main_menu_pressed.connect(Game.show_menu)
 	racer_hud.pause_pressed.connect(open_menu.bind(racer))
 	input.menu_pressed.connect(func() -> void:
 		# Start that just closed the menu is still down when the race carries on.
@@ -655,8 +663,10 @@ func _process(_delta: float) -> void:
 	# The perflog switch (see Game.show_menu()) logs how it's running.
 	if started and Engine.get_process_frames() % 300 == 0 and FileAccess.file_exists("user://perflog"):
 		print("PERF %s, %s, %s graphics: %.0f fps, %.1f ms process, %.1f ms physics, %.0f draws" % [track.name, conditions.describe(), Graphics.level, Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
-	if _frames_drawn == FRAMES_BEFORE_COUNTDOWN:
-		Game.show_loading(false)
+	if _frames_drawn <= FRAMES_BEFORE_COUNTDOWN:
+		Game.loading_frame(self, _frames_drawn)
+	if _frames_drawn == FRAMES_BEFORE_COUNTDOWN and net != null:
+		net.session.race_ready(net)
 
 
 func _physics_process(delta: float) -> void:
@@ -679,9 +689,9 @@ func _physics_process(delta: float) -> void:
 	# A beep for each number of the countdown, and a higher one for GO.
 	if not started and ceili(-time) < _beeped and ceili(-time) >= 1:
 		_beeped = ceili(-time)
-		Sounds.play("fx/beep")
+		Sounds.play("fx/beep", COUNTDOWN_DB)
 	if not started and time >= 0.0:
-		Sounds.play("fx/go")
+		Sounds.play("fx/go", COUNTDOWN_DB)
 		started = true
 		for racer in racers:
 			racer.kart.locked = false
@@ -990,7 +1000,9 @@ func _loop_coming(offset: float) -> bool:
 func _player_finished(racer: Racer) -> void:
 	if mode == Game.MODE_TIME_TRIAL:
 		var best_lap: float = racer.progress.lap_times.min() if not racer.progress.lap_times.is_empty() else 0.0
-		new_records = Records.add_time(track_id, racer.progress.finish_time, best_lap, conditions, Records.layout_key(track.reversed, track.mirrored))
+		var layout := Records.layout_key(track.reversed, track.mirrored)
+		previous_time = Records.best_time(track_id, layout)
+		new_records = Records.add_time(track_id, racer.progress.finish_time, best_lap, conditions, layout)
 		if ghost_run != null:
 			ghost_run.save()
 	if racer.hud != null:
@@ -1255,6 +1267,9 @@ func can_move_on() -> bool:
 ## can use, with the settings of whoever opened it. Online each player has
 ## their own over their view and the race carries on.
 func open_menu(racer: Racer) -> void:
+	# Pausing under the loading screen would stop the frames that dismiss it.
+	if Game.is_loading():
+		return
 	if racer.hud == null or racer.progress.finished or menu_open(racer):
 		return
 	var menu := RaceMenu.new()

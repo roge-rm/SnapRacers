@@ -43,6 +43,7 @@ func _ready() -> void:
 	column.custom_minimum_size.x = 0.0
 	column.size_flags_vertical = SIZE_EXPAND_FILL
 	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", UiKit.GAP_S)
 	column.add_child(tabs)
 	for i in KINDS.size():
 		var button := MenuStyle.button(TITLES[i], _tab.bind(KINDS[i]))
@@ -63,13 +64,13 @@ func _ready() -> void:
 	_list_scroll.tapped.connect(func(entry: Dictionary) -> void: _select(entry.path))
 	column.add_child(_list_scroll)
 	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 8)
+	actions.add_theme_constant_override("separation", UiKit.GAP_S)
 	column.add_child(actions)
 	for item in [["Edit", _edit], ["Rename", _open_rename], ["Duplicate", _open_duplicate], ["Share", _share], ["Delete", _open_delete]]:
 		var button := MenuStyle.button(item[0], item[1])
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			button.add_theme_stylebox_override(state, UiKit.pad(UiKit.pill(state), 12, 10, UiKit.LEAN))
+			button.add_theme_stylebox_override(state, UiKit.pad(UiKit.pill(state), 12, 10))
 		actions.add_child(button)
 		_actions.append(button)
 		if item[0] == "Delete":
@@ -120,14 +121,14 @@ func refresh() -> void:
 			play.disabled = not entry.readable
 			play.set_meta("test_course", entry.path)
 			var picture := PictureGrid.picture_of(_rows[i])
+			ScrollButton.let_scroll(play, _test_drive.bind(entry.path))
 			picture.add_child(play)
-			# In the picture's bottom right corner, in from the card's slanted edge.
+			# In the bottom right corner of the picture.
 			play.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 			play.offset_left = -IconButton.SIZE - PLAY_INSET
 			play.offset_top = -IconButton.SIZE
 			play.offset_right = -PLAY_INSET
 			play.offset_bottom = 0.0
-			ScrollButton.let_scroll(play, _test_drive.bind(entry.path))
 	_list_scroll.show_pictures.call_deferred()
 	_update_selection()
 

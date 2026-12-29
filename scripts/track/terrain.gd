@@ -182,11 +182,15 @@ func _work_out_heights() -> void:
 	var eased_by := PackedFloat32Array()
 	if mapped:
 		eased_by.resize(cols * rows)
+	var banks := track.has_banks()
+	var splits := track.has_splits
+	var has_rings := not rings.is_empty()
+	var direct_map: GroundMap = track.ground if not track.mirrored else null
 	for z in rows:
 		for x in cols:
 			var i := z * cols + x
 			var at := _point(x, z)
-			var h := track.ground_height(at.x, at.y)
+			var h := direct_map.height_at(at.x, at.y) if direct_map != null else track.ground_height(at.x, at.y)
 			if mapped:
 				var in_from := minf(minf(x, cols - 1 - x), minf(z, rows - 1 - z)) * CELL
 				var eased := lerpf(rim, h, smoothstep(0.0, EDGE, in_from))
@@ -204,16 +208,23 @@ func _work_out_heights() -> void:
 			if not side.is_empty():
 				var from := Scenery.BEACH + 6.0
 				h = lerpf(sea, h, smoothstep(from, from + Scenery.ISLAND_RAMP, Scenery.inland_of(at, side)))
+			# A split's road reaches further out than the road's width.
+			var k := nearest[i]
+			var reach := track.outer_half(k) + TrackPath.KERB if splits and k >= 0 else edge
+			if not has_rings and gap[i] >= reach + BLEND and tilted_gap[i] >= edge + BLEND:
+				# At full blend only rounding in the two lerps can change h.
+				# Allow a nanometre either way before rounding to float32.
+				var bounds := Vector2(h - 1e-9, h + 1e-9)
+				if h == 0.0 or bounds.x == bounds.y:
+					heights[i] = h
+					continue
 			# Beside road on the ground, the ground comes up to meet its lower
 			# edge, which is the road's height unless it's starting to lean.
 			# Beside a banked bend it follows the lean out to each edge, down
 			# to the low one and up to the high one, so there's nothing to
 			# drop off or wedge under.
-			var k := nearest[i]
 			if k >= 0:
-				# A split's road reaches further out than the road's width.
-				var reach := edge if not track.has_splits else track.outer_half(k) + TrackPath.KERB
-				var meet := _leaning_edge(k, reach, at) if _banked(k) else _low_edge(k, reach, at)
+				var meet := _leaning_edge(k, reach, at) if banks and _banked(k) else _low_edge(k, reach, at)
 				h = lerpf(meet, h, smoothstep(reach, reach + BLEND, gap[i]))
 			# Under and beside other road that leans, like a wall ride, the
 			# ground stays below its low edge.
@@ -222,7 +233,7 @@ func _work_out_heights() -> void:
 				h = minf(h, lerpf(_low_edge(k, edge, at), h, smoothstep(edge, edge + BLEND, tilted_gap[i])))
 			# The island's shore comes after the road's blend, since it's
 			# nearer the road than BLEND.
-			if not rings.is_empty():
+			if has_rings:
 				var inside := 0
 				while inside < rings.size() and rings[inside][i] == 1:
 					inside += 1
@@ -444,40 +455,62 @@ func _spread(use: Callable) -> Array:
 	var gap := PackedFloat32Array()
 	gap.resize(count)
 	gap.fill(INF)
+	var samples := PackedVector2Array()
+	samples.resize(track.points.size())
+	var seeded := false
 	for k in track.points.size():
 		if not use.call(k):
 			continue
+		seeded = true
 		var p := Vector2(track.points[k].x, track.points[k].z)
+		samples[k] = p
 		var cx := int(roundf((p.x - origin.x) / CELL))
 		var cz := int(roundf((p.y - origin.y) / CELL))
-		for dx in range(-2, 3):
-			for dz in range(-2, 3):
-				var x := cx + dx
-				var z := cz + dz
-				if x < 0 or z < 0 or x >= cols or z >= rows:
-					continue
-				var d := _point(x, z).distance_to(p)
-				if d < gap[z * cols + x]:
-					gap[z * cols + x] = d
-					nearest[z * cols + x] = k
-	for back in [false, true]:
-		var step := 1 if back else -1
-		var zs := range(rows - 1, -1, -1) if back else range(rows)
-		var xs := range(cols - 1, -1, -1) if back else range(cols)
-		for z in zs:
-			for x in xs:
-				var i: int = z * cols + x
-				var here := _point(x, z)
-				for n in [Vector2i(x + step, z), Vector2i(x, z + step), Vector2i(x + step, z + step), Vector2i(x - step, z + step)]:
-					if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
+		for z in range(maxi(cz - 2, 0), mini(cz + 3, rows)):
+			for x in range(maxi(cx - 2, 0), mini(cx + 3, cols)):
+				var d := (origin + Vector2(x, z) * CELL).distance_to(p)
+				var i := z * cols + x
+				if d < gap[i]:
+					gap[i] = d
+					nearest[i] = k
+	if not seeded:
+		return [nearest, gap]
+	for step: int in [-1, 1]:
+		# Keep the same order for ties. Only the first and last columns
+		# need to skip neighbours across the end of a row.
+		var row: int = step * cols
+		var offsets := PackedInt32Array([step, row, row + step, row - step])
+		var first := PackedInt32Array([row, row - step])
+		var last := PackedInt32Array([step, row, row + step])
+		var top := PackedInt32Array([step])
+		for j in rows:
+			var z := j if step < 0 else rows - 1 - j
+			for t in cols:
+				var x := t if step < 0 else cols - 1 - t
+				var i := z * cols + x
+				var best := nearest[i]
+				var distance := gap[i]
+				var here := origin + Vector2(x, z) * CELL
+				var neighbours := offsets
+				if j == 0:
+					if t == 0:
 						continue
-					var k := nearest[n.y * cols + n.x]
-					if k < 0:
+					neighbours = top
+				elif t == 0:
+					neighbours = first
+				elif t == cols - 1:
+					neighbours = last
+				for offset: int in neighbours:
+					var k := nearest[i + offset]
+					if k < 0 or k == best:
 						continue
-					var d := here.distance_to(Vector2(track.points[k].x, track.points[k].z))
-					if d < gap[i]:
-						gap[i] = d
-						nearest[i] = k
+					var d := here.distance_to(samples[k])
+					if d < distance:
+						distance = d
+						best = k
+				if best != nearest[i]:
+					nearest[i] = best
+					gap[i] = distance
 	return [nearest, gap]
 
 
@@ -496,13 +529,21 @@ func _ready() -> void:
 			var far := heights[mini(z + 1, rows - 1) * cols + x]
 			normals[i] = Vector3(left - right, CELL * 2.0, near - far).normalized()
 	var indices := PackedInt32Array()
+	indices.resize(6 * (cols - 1) * (rows - 1))
+	var index := 0
 	for z in rows - 1:
 		for x in cols - 1:
 			var a := z * cols + x
 			var b := a + 1
 			var c := a + cols
 			var d := c + 1
-			indices.append_array([a, b, c, b, d, c])
+			indices[index] = a
+			indices[index + 1] = b
+			indices[index + 2] = c
+			indices[index + 3] = b
+			indices[index + 4] = d
+			indices[index + 5] = c
+			index += 6
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

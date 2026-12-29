@@ -152,6 +152,8 @@ var _corkscrew := -1
 var grounds := PackedFloat32Array()
 var length := 0.0
 var _noise: FastNoiseLite
+var _noise_origin := Vector3.INF
+var _start_noise := 0.0
 ## See racing_line(). Made when first asked for, dropped by build().
 var _line: RacingLine
 
@@ -335,8 +337,11 @@ func ground_height(x: float, z: float) -> float:
 		# How far apart the hilltops are, so the slopes stay gentle.
 		var half := hills * 0.9
 		_noise.frequency = minf(STEEPEST / (half * 4.4), 1.0 / 150.0)
-	var sample := _laid_out(x, z)
-	return (_noise.get_noise_2d(sample.x, sample.y) - _noise.get_noise_2d(start.origin.x, start.origin.z)) * hills * 0.9
+	if _noise_origin != start.origin:
+		_noise_origin = start.origin
+		_start_noise = _noise.get_noise_2d(start.origin.x, start.origin.z)
+	var sample := _laid_out(x, z) if mirrored else Vector2(x, z)
+	return (_noise.get_noise_2d(sample.x, sample.y) - _start_noise) * hills * 0.9
 
 
 ## The ground the road follows here: the map's smoothed road copy (see

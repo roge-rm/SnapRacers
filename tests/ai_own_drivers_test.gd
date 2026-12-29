@@ -25,8 +25,9 @@ func frames(n: int) -> void:
 func wait_for_race(before: Node) -> Race:
 	for i in 300:
 		await frames(1)
-		if Game._screen is Race and Game._screen != before:
+		if not Game.is_loading() and Game._screen is Race and Game._screen != before:
 			return Game._screen
+	check(false, "the next race finishes loading within 300 frames")
 	return null
 
 
@@ -40,6 +41,9 @@ func _ready() -> void:
 	add_child(host)
 	Game.start(host, false)
 	await frames(5)
+	for key in ["ai_own_drivers", "ai_own_karts"]:
+		if Game.settings.has_section_key("race", key):
+			Game.settings.erase_section_key("race", key)
 	Game.mode = Game.MODE_RACE
 	Game.set_driver_choice(CharacterDesign.STOCK_KEY + "fizz")
 	Game.set_driver_choice(CharacterDesign.STOCK_KEY + "maple", true)

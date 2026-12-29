@@ -92,7 +92,34 @@ func tap(pos: Vector2, touching: bool, wait := 5) -> void:
 	await frames(2)
 
 
+class ClickCounter extends SoundHost:
+	var clicks := 0
+
+	func _pressed(_button: BaseButton) -> void:
+		clicks += 1
+
+
+func check_clicks() -> void:
+	var counter := ClickCounter.new()
+	for b in [ScrollButton.new(), Button.new()]:
+		if not b is ScrollButton:
+			ScrollButton.let_scroll(b, func() -> void: pass)
+		counter._on_node_added(b)
+		add_child(b)
+		var drag := b.get_meta("scroll_drag") as ScrollButton.Drag if b.has_meta("scroll_drag") else (b as ScrollButton)._drag
+		drag.feed(mouse(Vector2.ZERO, true))
+		drag.feed(motion(Vector2(35, 0), Vector2.ZERO))
+		b.pressed.emit()
+		check(counter.clicks == 0, "a drag across a button stays quiet")
+		b.pressed.emit()
+		check(counter.clicks == 1, "a tap plays one click")
+		counter.clicks = 0
+		b.free()
+	counter.free()
+
+
 func _ready() -> void:
+	check_clicks()
 	await frames(2)
 	# The third button spans 160 to 240 in the list, which shows 0 to 200.
 	await build()

@@ -14,6 +14,7 @@ extends Control
 signal again_pressed
 signal garage_pressed
 signal menu_pressed
+signal main_menu_pressed
 ## Your place and lap tapped, for the race's menu (see RaceMenu).
 signal pause_pressed
 ## Moving on to the Grand Prix standings.
@@ -55,6 +56,8 @@ var _safe: SafeArea
 var _face_to_face := false
 var _big: Label
 var _big_was := ""
+var _lit := 0
+var _chequered := false
 ## Quick notes (see flash()), dropping in under the clock and fading.
 var _message: Label
 var _message_left := 0.0
@@ -91,6 +94,9 @@ const BUTTON := Vector2(56.0, 48.0)
 var _menu: Button
 ## The box with your place and lap in it, lighter while it's pressed.
 var _standing: PanelContainer
+var _pause_mark: Control
+var _incoming: Control
+var _ring := 0.0
 var _camera: IconButton
 var mirror: RearViewMirror
 ## Split screen, with smaller words and boxes.
@@ -112,6 +118,8 @@ var _results_column: VBoxContainer
 var _results: ResultsPanel
 var _results_title: Label
 var _results_list: GridContainer
+var _field: VBoxContainer
+var _show_ai: Button
 ## Standings in a Grand Prix, which waits for the other player to finish.
 var _next: Button
 var _waiting: Label
@@ -140,7 +148,17 @@ func _ready() -> void:
 	_standing = standing
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", -6 if not _small else -4)
-	standing.add_child(lines)
+	var row := HBoxContainer.new()
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	standing.add_child(row)
+	row.add_child(lines)
+	_pause_mark = Control.new()
+	_pause_mark.custom_minimum_size.x = 16.0 if _small else 22.0
+	_pause_mark.mouse_filter = MOUSE_FILTER_IGNORE
+	_pause_mark.draw.connect(func() -> void:
+		UiKit.draw_icon(_pause_mark, "pause", _pause_mark.size * 0.5, _pause_mark.size.x, UiKit.WHITE))
+	row.add_child(_pause_mark)
 	_place = _label(_kind("HudPlaceLabel"), lines)
 	_lap = _label(_kind("HudLabel"), lines)
 	# With two on one phone they share one map between them (see Race).
@@ -209,6 +227,7 @@ func _ready() -> void:
 	_message_row = _centred(top)
 	_message = _label(_kind("HudLabel"), _pill(_message_row))
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.draw.connect(_draw_chequers)
 	_message.get_parent().visible = false
 
 	# The power-ups you're holding, at the bottom in the middle between the
@@ -238,6 +257,12 @@ func _ready() -> void:
 	_status_box.mouse_filter = MOUSE_FILTER_IGNORE
 	_status_box.add_theme_constant_override("separation", 2)
 	bottom.add_child(_status_box)
+	_incoming = Control.new()
+	_incoming.mouse_filter = MOUSE_FILTER_IGNORE
+	_incoming.custom_minimum_size = Vector2.ONE * (46.0 if _small else 60.0)
+	_incoming.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_incoming.draw.connect(_draw_warning)
+	_status_box.add_child(_incoming)
 	_status = _label("HudSmallLabel", _status_box)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_bar = ProgressBar.new()
@@ -251,6 +276,10 @@ func _ready() -> void:
 
 	# The countdown and GO!, big in the middle, popping in.
 	_big = _label("CountdownLabel")
+	if _small:
+		_big.add_theme_font_size_override("font_size", 78)
+		_big.add_theme_constant_override("outline_size", 10)
+	_big.draw.connect(_draw_lights)
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_big.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -269,16 +298,7 @@ func _ready() -> void:
 	_menu.pressed.connect(func() -> void: pause_pressed.emit())
 
 	# The camera button, left of where the touch controls put reset.
-	_camera = IconButton.new("camera", "Change the view")
-	_camera.focus_mode = FOCUS_NONE
-	_hud_look(_camera)
-	add_child(_camera)
-	# Its middle stays where a round 48 wide one's was, 166 in from the right.
-	_camera.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
-	_camera.offset_left = -166.0 - BUTTON.x * 0.5
-	_camera.offset_right = -166.0 + BUTTON.x * 0.5
-	_camera.offset_top = 16.0
-	_camera.offset_bottom = 16.0 + BUTTON.y
+	_camera = add_camera_button(self)
 	_camera.pressed.connect(func() -> void: camera_pressed.emit())
 
 	_fps = _label("HudNoteLabel")
@@ -418,11 +438,21 @@ func _pill(parent: Node, underline := false) -> PanelContainer:
 	return pill
 
 
-## The camera button as a small slanted outline.
-static func _hud_look(button: IconButton) -> void:
+## Shared by races and the garage test drive.
+static func add_camera_button(parent: Control) -> IconButton:
+	var button := IconButton.new("camera", "Change the view")
+	button.focus_mode = FOCUS_NONE
 	button.custom_minimum_size = BUTTON
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, UiKit.hud_button(state))
+	parent.add_child(button)
+	# Centre it 166 pixels from the right, clear of reset.
+	button.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	button.offset_left = -166.0 - BUTTON.x * 0.5
+	button.offset_right = -166.0 + BUTTON.x * 0.5
+	button.offset_top = 16.0
+	button.offset_bottom = 16.0 + BUTTON.y
+	return button
 
 
 ## A row across the top that keeps what's put in it in the middle.
@@ -435,12 +465,75 @@ func _centred(top: VBoxContainer) -> HBoxContainer:
 
 
 ## A quick note in a pill under the clock, which fades after a moment.
-func flash(text: String) -> void:
+func flash(text: String, chequered := false) -> void:
+	if _chequered != chequered:
+		_chequered = chequered
+		if chequered:
+			var space := StyleBoxEmpty.new()
+			space.content_margin_left = 18.0 if _small else 28.0
+			space.content_margin_right = space.content_margin_left
+			_message.add_theme_stylebox_override("normal", space)
+			_message.add_theme_color_override("font_color", UiKit.YELLOW)
+		else:
+			_message.remove_theme_stylebox_override("normal")
+			_message.remove_theme_color_override("font_color")
+		_message.queue_redraw()
 	_message.text = text
 	_message_left = MESSAGE_FOR
 	_message.get_parent().visible = true
 	_message.get_parent().modulate.a = 1.0
 	_layout_message()
+
+
+func _draw_chequers() -> void:
+	if not _chequered:
+		return
+	var side := 4 if _small else 6
+	var top := floorf((_message.size.y - side * 3) * 0.5)
+	for left in [0.0, _message.size.x - side * 3]:
+		for row in 3:
+			for col in 3:
+				var at := Vector2(left + col * side, top + row * side)
+				_message.draw_rect(Rect2(at, Vector2.ONE * side), UiKit.WHITE if (row + col) % 2 == 0 else UiKit.INK)
+
+
+## Three studs light up in time with the beeps. Keep the number for anyone
+## who can't tell red from green.
+func _draw_lights() -> void:
+	if _lit == 0:
+		return
+	var r := 8.0 if _small else 12.0
+	var middle := _big.size * 0.5 - Vector2(0, r * 8.0)
+	var tint := UiKit.GREEN if _big_was == "GO!" else UiKit.RED
+	var box := Rect2(middle - Vector2(4.8, 1.5) * r, Vector2(9.6, 3.0) * r)
+	_big.draw_colored_polygon(UiKit.slant_points(box, 0.2), UiKit.INK)
+	for i in 3:
+		var at := middle + Vector2((i - 1) * 2.8 * r, 0)
+		var lit := i < _lit
+		_big.draw_circle(at, r, tint if lit else Color("#373744"), true, -1.0, true)
+		_big.draw_circle(at, r * 0.68, tint.darkened(0.25) if lit else UiKit.INK, false, 2.0, true)
+		if lit:
+			_big.draw_arc(at, r * 0.68, PI * 1.1, PI * 1.8, 10, tint.lightened(0.65), 2.0, true)
+
+
+func _countdown(time: float) -> void:
+	var big := ""
+	if time < 0.0:
+		big = str(ceili(-time))
+		_big.modulate.a = 1.0
+	elif time < 1.0:
+		big = "GO!"
+		_big.modulate.a = 1.0 - time
+	if big == _big_was:
+		return
+	_big_was = big
+	_big.text = big
+	_lit = clampi(4 - ceili(-time), 1, 3) if big != "" else 0
+	_big.add_theme_color_override("font_color", UiKit.GREEN if big == "GO!" else UiKit.YELLOW)
+	_big.queue_redraw()
+	if big != "":
+		_big.scale = Vector2.ONE * 1.22
+		create_tween().tween_property(_big, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _layout_message() -> void:
@@ -510,8 +603,11 @@ func _process(delta: float) -> void:
 		_lap.text = "Lap %d" % me.progress.current_lap()
 	else:
 		_lap.text = "Lap %d / %d" % [me.progress.current_lap(), race.laps]
+	var final_lap := not practice and not me.progress.finished and race.laps > 1 and me.progress.current_lap() == race.laps
 	if me.progress.finished:
 		_lap.text = "Finished"
+	elif final_lap:
+		_lap.text = "Final lap"
 	# Touch controls show what's held on their gadget buttons already.
 	_slots.visible = not trial and race.has_items() and _results_left < 0.0 and not _results.visible and (touch == null or not touch.visible)
 	_slots.show_held(me.kart.held, me.kart.held_uses)
@@ -541,24 +637,14 @@ func _process(delta: float) -> void:
 		_split.text = "Lap %d   %s%s" % [laps, clock(lap), "   best" if best else ""]
 		_split.theme_type_variation = _kind("HudBestLabel" if best else "HudLabel")
 		_split_left = 4.0
+		if final_lap and _message_left <= 0.0:
+			flash("Final lap", true)
 	_laps_seen = laps
 	_split_left = maxf(_split_left - delta, 0.0)
 	_split.get_parent().visible = _split_left > 0.0
 	_split.get_parent().modulate.a = clampf(_split_left / 0.5, 0.0, 1.0)
 
-	# The countdown, then GO! for a moment, each one popping in.
-	var big := ""
-	if race.time < 0.0:
-		big = str(ceili(-race.time))
-		_big.modulate.a = 1.0
-	elif race.time < 1.0:
-		big = "GO!"
-		_big.modulate.a = 1.0 - race.time
-	_big.text = big
-	if big != _big_was and big != "":
-		_big.scale = Vector2.ONE * 1.5
-		create_tween().tween_property(_big, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_big_was = big
+	_countdown(race.time)
 
 	# What's going on, at the bottom.
 	var status := ""
@@ -579,8 +665,10 @@ func _process(delta: float) -> void:
 	if _results.visible or _results_left >= 0.0:
 		status = ""
 	_status.text = status
-	_status_box.visible = status != ""
-	_status_box.modulate.a = faint
+	_status.visible = status != ""
+	_status.modulate.a = faint
+	_incoming.visible = _warning_active()
+	_status_box.visible = _status.visible or _incoming.visible
 	_status_bar.visible = left >= 0.0
 	_status_bar.value = left * 100.0
 
@@ -627,6 +715,7 @@ func _process(delta: float) -> void:
 	# With no such part there's no tap area (a controller's menu button
 	# still works).
 	var room := target.size.x >= BUTTON.x and target.size.y >= BUTTON.y
+	_pause_mark.modulate.a = 1.0 if room and _menu.visible else 0.0
 	_menu.mouse_filter = MOUSE_FILTER_STOP if room else MOUSE_FILTER_IGNORE
 	if room:
 		_menu.position = target.position
@@ -639,6 +728,40 @@ func _touch_areas() -> Array[Rect2]:
 	if touch != null and touch.visible:
 		return touch.areas()
 	return []
+
+
+## Only the targeted player's half shows the warning. The ring closes on each beep.
+func _warning_active() -> bool:
+	if me.progress.finished or not me.kart.hears_warnings or not get_tree().has_group("gadget_shots"):
+		return false
+	var wait := INF
+	for shot: BrickShot in get_tree().get_nodes_in_group("gadget_shots"):
+		var left := shot.warning_for(me.kart)
+		if left >= 0.0:
+			wait = minf(wait, left)
+	if wait == INF:
+		return false
+	_ring = clampf(wait / BrickShot.BEEP_FAR, 0.0, 1.0)
+	_incoming.queue_redraw()
+	return true
+
+
+func _draw_warning() -> void:
+	var at := _incoming.size * 0.5
+	var radius := at.x * lerpf(0.72, 0.94, _ring)
+	_incoming.draw_circle(at, radius, Color(UiKit.INK, 0.85))
+	_incoming.draw_arc(at, radius, 0.0, TAU, 40, UiKit.YELLOW, 3.0, true)
+	PowerupIcons.draw(_incoming, "homing", at, at.x * 1.25)
+
+
+func _leave_label() -> String:
+	if Game.course_back.is_valid():
+		return "Main menu" if Game.course_back == Game.show_menu else "Back"
+	if Game.came_from_editor:
+		return "Back to editor"
+	if Game.racing_alone:
+		return "Courses"
+	return "Main menu" if race.split == Game.SOLO else "Multiplayer"
 
 
 func _build_results() -> void:
@@ -656,7 +779,7 @@ func _build_results() -> void:
 	box.add_child(_results_title)
 	_results_list = GridContainer.new()
 	_results_list.columns = 4 if race.mode == Game.MODE_GRAND_PRIX else (2 if race.mode == Game.MODE_TIME_TRIAL else 3)
-	_results_list.add_theme_constant_override("h_separation", 12)
+	_results_list.add_theme_constant_override("h_separation", 6 if race.mode == Game.MODE_GRAND_PRIX else 12)
 	var scroll := ScrollContainer.new()
 	_results.table = scroll
 	scroll.get_v_scroll_bar().focus_mode = Control.FOCUS_ALL
@@ -664,20 +787,31 @@ func _build_results() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
 	_results_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_results_list)
+	scroll.follow_focus = true
+	_field = VBoxContainer.new()
+	_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_field)
+	_field.add_child(_results_list)
+	if race.mode != Game.MODE_TIME_TRIAL:
+		_show_ai = Button.new()
+		_show_ai.theme_type_variation = "SmallButton"
+		_show_ai.add_theme_font_size_override("font_size", UiKit.NOTE)
+		_show_ai.toggle_mode = true
+		_show_ai.visible = false
+		_field.add_child(_show_ai)
 	var actions := VBoxContainer.new()
 	actions.add_theme_constant_override("separation", 6)
 	box.add_child(actions)
 	var secondary := VBoxContainer.new()
 	secondary.add_theme_constant_override("separation", 6)
-	var choices := [["Race again", again_pressed], ["Garage", garage_pressed], ["Menu", menu_pressed]]
+	var choices := [["Race again", again_pressed], ["Garage", garage_pressed], [_leave_label(), menu_pressed]]
 	match race.mode:
 		Game.MODE_GRAND_PRIX:
 			choices = [["Standings", next_pressed], ["Quit cup", menu_pressed]]
 			if Game.grand_prix != null:
 				_results_title.text = "Race %d of %d" % [Game.grand_prix.round + 1, Game.grand_prix.track_ids().size()]
 		Game.MODE_TIME_TRIAL:
-			choices = [["Try again", again_pressed], ["Other course", courses_pressed], ["Menu", menu_pressed]]
+			choices = [["Try again", again_pressed], ["Courses", courses_pressed], ["Main menu", main_menu_pressed]]
 			_results_title.text = "Time trial"
 	# Online, the host moves everyone on once everyone's home, so all you can
 	# do here is leave.
@@ -696,7 +830,7 @@ func _build_results() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.focus_mode = FOCUS_ALL
 		if actions.get_child_count() == 0:
-			button.theme_type_variation = "MainButton"
+			button.theme_type_variation = "RaceButton"
 		var signal_to_send: Signal = pair[1]
 		button.pressed.connect(func() -> void: signal_to_send.emit())
 		if actions.get_child_count() == 0:
@@ -705,6 +839,8 @@ func _build_results() -> void:
 			if secondary.get_parent() == null:
 				actions.add_child(secondary)
 			secondary.add_child(button)
+		if signal_to_send == again_pressed:
+			button.set_meta("sound", "race")
 		if signal_to_send == next_pressed:
 			_next = button
 	if secondary.get_parent() == null:
@@ -741,7 +877,7 @@ func show_results() -> void:
 	if touch != null:
 		touch.visible = false
 		touch.set_process_input(false)
-	flash("Finished" if race.mode == Game.MODE_TIME_TRIAL else "%s place" % ordinal(race.place_of(me)))
+	flash("Finished" if race.mode == Game.MODE_TIME_TRIAL else "%s place" % ordinal(race.place_of(me)), true)
 
 
 func _reveal_results() -> void:
@@ -756,8 +892,10 @@ func _reveal_results() -> void:
 func _layout_results() -> void:
 	var side := size.x >= 1000.0 and not _small
 	var width := minf(440.0, size.x * 0.34) if side else minf(440.0, size.x - 32.0)
-	var height := minf(_results_column.get_combined_minimum_size().y + _results_list.get_combined_minimum_size().y + 40.0, size.y - 32.0 if side else size.y * 0.42)
-	var at := Vector2(size.x - width - 16.0, (size.y - height) * 0.5) if side else Vector2((size.x - width) * 0.5, size.y - height - 16.0)
+	var height := minf(_results_column.get_combined_minimum_size().y + _field.get_combined_minimum_size().y + 40.0, size.y - 32.0 if side else size.y * 0.42)
+	# Keep the buttons in place as more racers finish.
+	var x := size.x - width - 16.0 if side else (size.x - width) * 0.5
+	var at := Vector2(x, size.y - height - 16.0)
 	at += Vector2((width + 16.0) * _results_slide, 0.0) if side else Vector2(0.0, (height + 16.0) * _results_slide)
 	var wanted := Rect2(at, Vector2(width, height))
 	if not wanted.is_equal_approx(_results_rect):
@@ -781,6 +919,10 @@ func _fill_results() -> void:
 	var highlight := []
 	if race.mode == Game.MODE_TIME_TRIAL:
 		var records: Array = race.new_records
+		if records[0] and race.previous_time > 0.0:
+			_results_title.text = "%.2f s faster" % (race.previous_time - me.progress.finish_time)
+		else:
+			_results_title.text = "New record!" if records[0] else "Time trial"
 		rows.append(["Time", clock(me.progress.finish_time) + ("  New record!" if records[0] else "")])
 		rows.append(["Best lap", clock(me.progress.best_lap()) + ("  New record!" if records[1] else "")])
 		for i in me.progress.lap_times.size():
@@ -792,8 +934,29 @@ func _fill_results() -> void:
 		highlight = [records[0], records[1]]
 	else:
 		var standings := race.standings()
+		var place := standings.find(me) + 1
+		if race.mode != Game.MODE_GRAND_PRIX:
+			_results_title.text = "%s of %d   %s" % [ordinal(place), standings.size(), clock(me.progress.finish_time)]
+			_results_title.theme_type_variation = "TimeAccentLabel"
+			if place > 1:
+				rows.append(["", "Gap", "+%.2f s" % (me.progress.finish_time - standings[0].progress.finish_time)])
+				highlight.append(false)
+			elif not me.progress.lap_times.is_empty():
+				rows.append(["", "Best lap", clock(me.progress.best_lap())])
+				highlight.append(false)
+		var racing := 0
+		for racer in standings:
+			if racer.cpu and not racer.progress.finished:
+				racing += 1
+		if racing < 2 and _show_ai.has_focus():
+			PadFocus.first_button(_results).grab_focus()
+		_show_ai.visible = racing >= 2
+		if _show_ai.visible:
+			_show_ai.text = ("Hide %d still racing" if _show_ai.button_pressed else "Show %d still racing") % racing
 		for i in standings.size():
 			var racer: Race.Racer = standings[i]
+			if _show_ai.visible and not _show_ai.button_pressed and racer.cpu and not racer.progress.finished:
+				continue
 			var when := clock(racer.progress.finish_time) if racer.progress.finished else "racing"
 			var row := [ordinal(i + 1), racer.name, when]
 			if race.mode == Game.MODE_GRAND_PRIX:
@@ -801,16 +964,25 @@ func _fill_results() -> void:
 			rows.append(row)
 			highlight.append(racer.player)
 	var columns := _results_list.columns
+	var compact := columns == 4 and _results.size.x < 340.0
 	while _results_list.get_child_count() < rows.size() * columns:
 		var cell := Label.new()
 		if _results_list.get_child_count() % columns == 1:
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			cell.custom_minimum_size.x = 60.0
+			cell.custom_minimum_size.x = 40.0 if columns == 4 else 60.0
 		_results_list.add_child(cell)
+	for index in range(rows.size() * columns, _results_list.get_child_count()):
+		_results_list.get_child(index).hide()
 	for i in rows.size():
 		for column in columns:
 			var cell: Label = _results_list.get_child(i * columns + column)
+			cell.show()
+			if columns == 4 and cell.has_theme_font_size_override("font_size") != compact:
+				if compact:
+					cell.add_theme_font_size_override("font_size", UiKit.NOTE)
+				else:
+					cell.remove_theme_font_size_override("font_size")
 			cell.text = rows[i][column]
 			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if column >= 2 or (columns == 2 and column == 1) else HORIZONTAL_ALIGNMENT_LEFT
 			var gold: bool = i < highlight.size() and highlight[i]

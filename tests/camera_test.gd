@@ -71,6 +71,7 @@ func _ready() -> void:
 	var gap := func() -> Vector3: return camera.global_position - kart.global_position
 
 	camera.set_view("chase")
+	_chase_motion(camera, kart)
 	await physics_frames(30)
 	var near: float = gap.call().length()
 	check(gap.call().dot(ahead.call()) < -2.0 and looking.call().dot(ahead.call()) > 0.7, "chase is behind the kart, looking the way it's going")
@@ -165,3 +166,37 @@ func _ready() -> void:
 	Game.set_camera_view(0, was_view)
 	print("All camera checks passed." if failures == 0 else "%d camera checks failed." % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _chase_motion(camera: RaceCamera, kart: Kart) -> void:
+	check(is_zero_approx(RaceCamera.setback(1.8, 16.0 / 9.0)), "a normal kart keeps the close view on a full screen")
+	var extra := RaceCamera.setback(2.4, 8.0 / 9.0)
+	var across := 2.0 * (float(RaceCamera.CHASE.chase[0]) + extra) * tan(deg_to_rad(35.0)) * 8.0 / 9.0
+	check(2.4 / across < 0.7, "a wide kart leaves room either side on half the screen")
+	var speed := kart.forward_speed
+	var boost := kart.boost_left
+	kart.forward_speed = 0.0
+	kart.boost_left = 0.0
+	camera.snap()
+	check(is_equal_approx(camera.fov, 70.0), "the chase view starts at 70 degrees")
+	kart.forward_speed = 33.0
+	camera.snap()
+	check(is_equal_approx(camera.fov, 73.0), "the view widens at speed")
+	kart.boost_left = 1.0
+	camera._move(1.0 / 60.0)
+	check(camera.fov > 73.0 and camera.fov < 74.0, "the turbo eases in")
+	var before := camera.global_position
+	kart.sound.landed.emit(8.0)
+	camera._move(1.0 / 60.0)
+	check(camera.global_position.y < before.y, "the chase camera dips on landing")
+	camera.snap()
+	camera._hit([])
+	camera._move(1.0 / 60.0)
+	check(camera.global_position.distance_to(kart.global_position) < before.distance_to(kart.global_position), "a hit carries the camera forward")
+	kart.boost_left = 0.0
+	for i in 60:
+		camera._move(1.0 / 60.0)
+	check(camera.global_position.distance_to(before) < 0.002 and absf(camera.fov - 73.0) < 0.01, "the camera settles after the hit and boost")
+	kart.forward_speed = speed
+	kart.boost_left = boost
+	camera.snap()

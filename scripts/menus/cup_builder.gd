@@ -14,6 +14,12 @@ var path := ""
 var back := Callable()
 var cup: CupDesign
 var _name: LineEdit
+var _change_trophy: Button
+var _preview: TextureRect
+var _preview_key := ""
+var _draft := ""
+var _draft_timer := Timer.new()
+var _dirty := false
 var _trophies: HFlowContainer
 ## All items, No items and Some items, by their choice.
 var _item_buttons := {}
@@ -25,6 +31,7 @@ var _problem: Label
 var _save: Button
 var _share: Button
 var _delete_dialog: ConfirmationDialog
+var _resume_dialog: ConfirmationDialog
 
 
 func _init(from := "", leave := Callable()) -> void:
@@ -50,11 +57,24 @@ func _ready() -> void:
 		_show())
 	column.add_child(_name)
 
-	column.add_child(MenuStyle.heading("Trophy"))
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 6)
+	column.add_child(_list)
+
+	var award := HBoxContainer.new()
+	column.add_child(award)
+	_preview = TextureRect.new()
+	_preview.custom_minimum_size = Vector2(72, 84)
+	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	award.add_child(_preview)
+	_change_trophy = MenuStyle.button("Change trophy", _toggle_trophies)
+	award.add_child(_change_trophy)
 	_trophies = HFlowContainer.new()
 	_trophies.add_theme_constant_override("h_separation", 8)
 	_trophies.add_theme_constant_override("v_separation", 8)
 	column.add_child(_trophies)
+	_trophies.hide()
 	Game.trophy_pictures().ready_for.connect(_on_picture)
 	_show_trophies()
 
@@ -69,10 +89,6 @@ func _ready() -> void:
 		_item_buttons[pick] = b
 	_show_items()
 
-	column.add_child(MenuStyle.heading("Races"))
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 6)
-	column.add_child(_list)
 	_problem = Label.new()
 	_problem.theme_type_variation = "DangerLabel"
 	column.add_child(_problem)
@@ -88,7 +104,8 @@ func _ready() -> void:
 	if path != "":
 		row.add_child(MenuStyle.link("Delete it", func() -> void: _delete_dialog.popup_centered()))
 
-	column.add_child(MenuStyle.heading("Add a race"))
+	var add_heading := MenuStyle.heading("Add a race")
+	column.add_child(add_heading)
 	_picker = GridContainer.new()
 	_picker.columns = COLUMNS
 	_picker.add_theme_constant_override("h_separation", GAP)
@@ -112,6 +129,9 @@ func _ready() -> void:
 		make.line("Make a course")
 		make.tapped.connect(Game.show_track_editor)
 		_picker.add_child(make)
+	if cup.races.is_empty():
+		column.move_child(add_heading, _list.get_index() + 1)
+		column.move_child(_picker, _list.get_index() + 2)
 	# The margins grow to clear a camera hole, which changes the room.
 	var margin := MenuStyle.page_margin(column)
 	margin.resized.connect(_fit.bind(column))
@@ -131,9 +151,100 @@ func _ready() -> void:
 			_problem.text = result.why
 			_problem.show()
 		else:
+			_clear_draft()
 			go_back())
 	add_child(_delete_dialog)
 	_show()
+
+	# An unsaved cup has its own slot, separate from edits to saved cups.
+	_draft = "user://cup_draft_%s.json" % ("new" if path == "" else path.md5_text())
+	_draft_timer.one_shot = true
+	_draft_timer.timeout.connect(_keep_draft)
+	add_child(_draft_timer)
+	if FileAccess.file_exists(_draft):
+		var saved := CupDesign.load_file(_draft)
+		if saved != null:
+			_offer_draft(saved)
+
+
+func _offer_draft(saved: CupDesign) -> void:
+	var dialog := ConfirmationDialog.new()
+	_resume_dialog = dialog
+	dialog.theme = MenuStyle.theme()
+	dialog.title = "Resume your cup?"
+	dialog.dialog_text = saved.name + (" (1 race)" if saved.races.size() == 1 else " (%d races)" % saved.races.size())
+	dialog.ok_button_text = "Resume"
+	dialog.add_button("Discard draft", true, "discard")
+	dialog.custom_action.connect(func(_action: StringName) -> void:
+		if DirAccess.remove_absolute(_draft) != OK:
+			dialog.dialog_text = "I couldn't discard the draft."
+			return
+		dialog.hide()
+		_name.grab_focus())
+	dialog.confirmed.connect(func() -> void:
+		cup = saved
+		_name.text = cup.name
+		_show_items()
+		_show_trophies()
+		_show()
+		_name.grab_focus())
+	dialog.canceled.connect(go_back)
+	PadFocus.close_on_b(dialog)
+	add_child(dialog)
+	dialog.popup_centered.call_deferred()
+
+
+func _changed() -> void:
+	if _draft_timer.is_inside_tree():
+		_dirty = true
+		_draft_timer.start(0.6)
+
+
+func _keep_draft() -> void:
+	var file := FileAccess.open(_draft + ".tmp", FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(cup.to_dict()))
+		file.flush()
+		var ok := file.get_error() == OK
+		file.close()
+		if ok and DirAccess.rename_absolute(_draft + ".tmp", _draft) == OK:
+			_dirty = false
+			return
+	_problem.text = "I couldn't save the draft."
+	_problem.show()
+
+
+func _clear_draft() -> void:
+	_dirty = false
+	_draft_timer.stop()
+	if FileAccess.file_exists(_draft):
+		DirAccess.remove_absolute(_draft)
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE] and _dirty:
+		_keep_draft()
+
+
+func _toggle_trophies() -> void:
+	_trophies.visible = not _trophies.visible
+	_change_trophy.text = "Close" if _trophies.visible else "Change trophy"
+	if _trophies.visible:
+		var current := _trophies.get_child(0)
+		for tile in _trophies.get_children():
+			if tile.get_meta("trophy", "") == cup.trophy:
+				current = tile
+		(current as Button).grab_focus()
+	else:
+		_change_trophy.grab_focus()
+
+
+func _show_preview() -> void:
+	var spec := cup.trophy_spec()
+	var colour := cup.trophy_colour()
+	_preview_key = TrophyThumbnails.key_of(spec, colour, "gold")
+	_preview.texture = TrophyThumbnails.picture(_preview_key)
+	Game.trophy_pictures().take(spec, colour, "gold")
 
 
 ## One tile for the trophy picked from the cup's name, one for each trophy
@@ -193,6 +304,7 @@ func _pick_items(pick: String) -> void:
 
 
 func _show_items() -> void:
+	_changed()
 	var now := Powerups.choice_of(cup.items_on())
 	for pick in _item_buttons:
 		MenuStyle.mark(_item_buttons[pick], pick == now)
@@ -200,10 +312,16 @@ func _show_items() -> void:
 
 func _pick_trophy(id: String) -> void:
 	cup.trophy = id
+	_changed()
 	_show_trophies()
+	_show_preview()
+	if _trophies.visible:
+		_toggle_trophies()
 
 
 func _on_picture(key: String, picture: Texture2D) -> void:
+	if key == _preview_key:
+		_preview.texture = picture
 	for tile in _tiles.get(key, []):
 		if is_instance_valid(tile):
 			tile.icon = picture
@@ -219,8 +337,12 @@ func _fit(column: Control) -> void:
 
 ## The races so far and whether it can be saved.
 func _show() -> void:
+	_changed()
+	_show_preview()
 	for child in _list.get_children():
 		child.queue_free()
+	if not cup.races.is_empty():
+		_list.add_child(MenuStyle.heading("Races"))
 	for i in cup.races.size():
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
@@ -276,6 +398,7 @@ func save() -> void:
 			_problem.text = result.why
 			_problem.show()
 			return
+	_clear_draft()
 	go_back()
 
 

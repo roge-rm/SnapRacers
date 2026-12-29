@@ -163,6 +163,23 @@ func _cup() -> void:
 	builder._name.text = "Shared cup " + tag
 	builder._name.text_changed.emit(builder._name.text)
 	builder.cup.add(Tracks.path_of("lemon_lake"))
+	builder._toggle_trophies()
+	builder._pick_trophy("gearbox")
+	check(not builder._trophies.visible and builder.cup.trophy == "gearbox", "choosing a trophy closes the picker")
+	var draft := builder._draft
+	builder.go_back()
+	await frames()
+	check(FileAccess.file_exists(draft), "Back keeps an incomplete cup outside the library")
+	Game.show_cup_builder()
+	await frames(4)
+	builder = host.get_child(-1)
+	var resume := builder._resume_dialog
+	check(resume != null and resume.visible, "the next visit offers the draft")
+	if resume == null:
+		return
+	resume.confirmed.emit()
+	resume.hide()
+	check(builder.cup.races.size() == 1 and builder.cup.trophy == "gearbox" and builder._save.disabled, "the race and trophy come back")
 	builder.cup.add(path)
 	builder._show()
 	check(not builder._share.disabled, "a named cup with two finished races enables Share")

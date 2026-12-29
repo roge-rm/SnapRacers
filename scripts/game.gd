@@ -75,6 +75,9 @@ var course_back := Callable()
 ## Whether a race against the AI is just you (a single race), rather than
 ## the two of you from the Multiplayer menu.
 var racing_alone := false
+## Race now keeps its settings through a restart or rematch.
+var quick_race := false
+var quick_course := "peach_pit"
 ## The Grand Prix cups showing are for two on this phone (see show_cups).
 var cups_for_two := false
 ## A single race for two on this phone is Versus, just the two of them with
@@ -99,7 +102,10 @@ var cup_shown := ""
 var _part_pictures: PartThumbnails
 var _trophy_pictures: TrophyThumbnails
 var _kart_pictures: KartThumbnails
-var _loading: CanvasLayer
+const LoadingScreen := preload("res://scripts/ui/loading_screen.gd")
+var _loading: LoadingScreen
+var _warm_effects := false
+var _warmed_effects := {}
 ## The backdrop a new screen fades in over (see UiMotion), shown only while
 ## it does.
 var _fade_back: CanvasLayer
@@ -175,6 +181,7 @@ func start_server(host: Node) -> void:
 ## Starts the game in `host`. Tests skip the splash, and race on a clear day
 ## unless they pick otherwise, so they come out the same every time.
 func start(host: Node, splash := true) -> void:
+	_warm_effects = splash
 	_host = host
 	_start_motion()
 	part_pictures()
@@ -260,7 +267,17 @@ func show_menu() -> void:
 		racing_alone = true
 		start_race(TRACKS + "/" + (words[0] if words.size() > 0 and words[0] != "" else "peach_pit") + ".json")
 		return
+	quick_course = RaceWindow.forced_id
+	if quick_course == "":
+		quick_course = "peach_pit" if welcome_due() else GrandPrix.cup_by_id("baseplate").tracks.pick_random()
 	_swap(MainMenu.new())
+
+
+func race_now() -> void:
+	if quick_race or quick_course == "":
+		return
+	quick_race = true
+	start_course(MODE_RACE, Tracks.path_of(quick_course), false, show_menu)
 
 
 ## The garage, the driver screen and the track editor.
@@ -276,8 +293,8 @@ func show_creations(kind := Sharing.COURSE, path := "") -> void:
 	_swap(CreationsMenu.new(kind, path))
 
 
-func show_gallery(kind := Sharing.COURSE) -> void:
-	_swap(GalleryMenu.new(kind))
+func show_gallery(kind := Sharing.COURSE, post := "", file := "", search := "") -> void:
+	_swap(GalleryMenu.new(kind, post, file, search))
 
 
 func edit_creation(kind: String, path: String) -> void:
@@ -304,10 +321,7 @@ func show_garage() -> void:
 ## The test drive. Its course takes a moment to build, so "Loading" goes up
 ## first and the test drive takes it down once it's on screen.
 func show_drive() -> void:
-	show_loading(true)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_swap(TestDrive.new())
+	await _load_course(TestDrive.COURSE, true)
 
 
 func show_single_player() -> void:
@@ -393,17 +407,17 @@ func show_two_setup(go: Callable) -> void:
 ## player 1's driver and kart, then player 2's, and back goes back one step
 ## each time. With `skip_driver` it goes straight to the karts with the
 ## drivers picked last time, which the kart picker's driver card changes.
-func show_race_setup(go: Callable, back: Callable, ai := false, two := false, skip_driver := false) -> void:
+func show_race_setup(go: Callable, back: Callable, ai := false, two := false, skip_driver := false, destination := "") -> void:
 	skip_driver = skip_driver or not driver_picker_step()
-	_setup_step(1 if skip_driver else 0, go, back, ai, two, skip_driver)
+	_setup_step(1 if skip_driver else 0, go, back, ai, two, skip_driver, destination)
 
 
 ## One step of show_race_setup(): 0 is player 1's driver, 1 their kart, 2
 ## player 2's driver and 3 their kart. With `skip` the driver steps are left
 ## out both ways.
-func _setup_step(step: int, go: Callable, back: Callable, ai: bool, two: bool, skip := false) -> void:
+func _setup_step(step: int, go: Callable, back: Callable, ai: bool, two: bool, skip := false, destination := "") -> void:
 	var to := func(n: int) -> Callable:
-		return func() -> void: _setup_step(n, go, back, ai, two, skip)
+		return func() -> void: _setup_step(n, go, back, ai, two, skip, destination)
 	match step:
 		0, 2:
 			var second := step == 2
@@ -415,6 +429,7 @@ func _setup_step(step: int, go: Callable, back: Callable, ai: bool, two: bool, s
 		1:
 			var after: Callable = (to.call(3) if skip else to.call(2)) if two else go
 			var picker := KartPicker.new(after, back if skip else to.call(0), ai, 1 if two else 0)
+			picker.destination = destination
 			picker.here = to.call(1)
 			_swap(picker)
 		_:
@@ -607,6 +622,8 @@ func show_about() -> void:
 ## compile), so "Loading" goes up first and the race takes it down once it's
 ## on screen.
 func show_race(path := "") -> void:
+	if _loading != null:
+		return
 	if path != "":
 		track_path = path
 	# Online races use the host's roster. Offline, check the karts picked for
@@ -615,10 +632,34 @@ func show_race(path := "") -> void:
 		if not chosen_design().problems().is_empty() or (race_split() != SOLO and not player_two_design().problems().is_empty()):
 			show_garage()
 			return
-	show_loading(true)
+	await _load_course(track_path, false)
+
+
+## Read the course between the first two frames so the conditions are on
+## screen while the scenery and karts are built. A screen change cancels either wait.
+func _load_course(path: String, test: bool) -> void:
+	if _loading != null:
+		return
+	show_loading(true, path)
+	var loading := _loading
 	await get_tree().process_frame
+	if _loading == null or _loading != loading:
+		return
+	var track := TrackPath.load_file(path)
+	var conditions := Conditions.clear_day() if test else Race.conditions_for(track, mode)
+	loading.show_course(track, conditions)
 	await get_tree().process_frame
-	_swap(Race.new())
+	if _loading == null or _loading != loading:
+		return
+	if test:
+		var drive := TestDrive.new()
+		drive.track = track
+		_swap(drive)
+	else:
+		var race := Race.new()
+		race.track = track
+		race.conditions = conditions
+		_swap(race)
 
 
 ## Keeps this as the kart you're working on, here and on disk.
@@ -995,6 +1036,8 @@ func draw_ranks(drivers: Array) -> Dictionary:
 ## Which kart you race in: OWN_KART for the one from the garage, or a stock
 ## kart's key.
 func kart_choice() -> String:
+	if quick_race:
+		return DEFAULT_STOCK
 	var key := stock_id(settings.get_value("race", "kart", OWN_KART))
 	if key.begins_with(KartDesign.SAVED_KEY):
 		# A saved kart that's since been deleted or can't race.
@@ -1030,6 +1073,8 @@ func set_kart_choice(key: String) -> void:
 
 ## How good the AI drivers are in races and Grand Prix cups (see Difficulty).
 func difficulty() -> String:
+	if quick_race:
+		return "easy"
 	var level: String = settings.get_value("race", "difficulty", Difficulty.DEFAULT)
 	return level if Difficulty.LEVELS.has(level) else Difficulty.DEFAULT
 
@@ -1040,6 +1085,8 @@ func set_difficulty(level: String) -> void:
 
 ## The weather and time of day picked for races, or the course defaults.
 func weather() -> String:
+	if quick_race:
+		return "clear"
 	var pick: String = settings.get_value("race", "weather", Conditions.RANDOM)
 	return pick if Conditions.WEATHER_PICKS.has(pick) else Conditions.RANDOM
 
@@ -1049,6 +1096,8 @@ func set_weather(pick: String) -> void:
 
 
 func time_of_day() -> String:
+	if quick_race:
+		return "day"
 	var pick: String = settings.get_value("race", "time", Conditions.RANDOM)
 	return pick if Conditions.TIME_PICKS.has(pick) else Conditions.RANDOM
 
@@ -1088,6 +1137,8 @@ func items() -> Array[String]:
 
 ## Reverse and mirrored, for races and the whole cup.
 func reversed() -> bool:
+	if quick_race:
+		return false
 	return bool(settings.get_value("race", "reversed", false))
 
 
@@ -1096,6 +1147,8 @@ func set_reversed(on: bool) -> void:
 
 
 func mirrored() -> bool:
+	if quick_race:
+		return false
 	return bool(settings.get_value("race", "mirrored", false))
 
 
@@ -1262,26 +1315,19 @@ func save_settings() -> void:
 	settings.save(SETTINGS)
 
 
-func show_loading(on: bool) -> void:
+func is_loading() -> bool:
+	return _loading != null
+
+
+## Leave queued pictures and any waiting for readback until the menus return.
+func pictures_paused() -> bool:
+	return is_loading() or _screen is Race or _screen is TestDrive
+
+
+func show_loading(on: bool, course := "") -> void:
 	if on and _loading == null:
 		_loading_since = Time.get_ticks_msec()
-		_loading = CanvasLayer.new()
-		_loading.layer = 100
-		var root := Control.new()
-		root.theme = MenuStyle.theme()
-		_loading.add_child(root)
-		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var back := MenuStyle.backdrop()
-		root.add_child(back)
-		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var label := Label.new()
-		label.text = "Loading"
-		label.uppercase = true
-		label.theme_type_variation = "TitleLabel"
-		root.add_child(label)
-		label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		label.grow_vertical = Control.GROW_DIRECTION_BOTH
+		_loading = LoadingScreen.new(course)
 		add_child(_loading)
 	elif not on and _loading != null:
 		print("Loading took %d ms" % (Time.get_ticks_msec() - _loading_since))
@@ -1289,7 +1335,23 @@ func show_loading(on: bool) -> void:
 		_loading = null
 
 
+func loading_frame(screen: Node, frame: int) -> void:
+	if _loading == null or screen != _screen:
+		return
+	if frame == Race.FRAMES_BEFORE_COUNTDOWN:
+		show_loading(false)
+	else:
+		if _warm_effects and screen is Race:
+			_loading.warm_effects(screen, frame, _warmed_effects)
+		_loading.drawn(frame, Race.FRAMES_BEFORE_COUNTDOWN)
+
+
 func _swap(next: Node) -> void:
+	if not next is Race and not next is TestDrive:
+		show_loading(false)
+	if quick_race and not next is Race:
+		quick_race = false
+		course_back = Callable()
 	# Nothing's paused on a new screen.
 	get_tree().paused = false
 	if _screen != null:
@@ -1325,6 +1387,8 @@ func _set_portrait(on: bool) -> void:
 
 
 func _go_back() -> void:
+	if is_loading():
+		return
 	# With a window open over the screen, Back only closes that window.
 	if close_popup():
 		return
@@ -1370,7 +1434,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_mouse_still += delta
-	if _mouse_still > MOUSE_HIDE_AFTER and _screen is Race and not get_tree().paused:
+	if _mouse_still > MOUSE_HIDE_AFTER and is_instance_valid(_screen) and _screen is Race and not get_tree().paused:
 		_show_mouse(false)
 
 

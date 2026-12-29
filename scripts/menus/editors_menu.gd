@@ -6,14 +6,15 @@ extends Control
 
 
 func _ready() -> void:
-	var column := MenuStyle.menu_screen(self, "Editors")
+	var parts := MenuStyle.menu_parts(self, "Editors")
+	var column: Container = parts.steps
 	for item in [
 		["Garage", Game.show_garage, "Build your kart out of bricks and parts", "wrench"],
 		["Driver", Game.show_driver, "Choose who's driving, and how they look", "person"],
 		["Track editor", Game.show_track_editor, "Lay out a course of your own and race on it", "track"],
 	]:
 		column.add_child(MenuStyle.big_button(item[0], item[3], item[1], item[2]))
-	MenuStyle.back_at_bottom(column, Game.show_menu)
+	parts.top.add_child(MenuStyle.link("Back", go_back, "back"))
 
 
 func go_back() -> void:

@@ -406,9 +406,9 @@ func show_course(course: CourseDesign, length: float, problems: Array[String], c
 	_map_rotation_label.text = "Map rotation %d°" % roundi(course.map_rotation)
 	_map_preview.show_track(outline_track if outline_track != null else course.track())
 	for id in _themes:
-		BuilderStyle.show_swatch(_themes[id], Color(Scenery.theme_named(id).ground).darkened(0.35), id == course.theme, UiKit.LEAN)
+		BuilderStyle.show_swatch(_themes[id], Color(Scenery.theme_named(id).ground).darkened(0.35), id == course.theme)
 	for id in _road_colours:
-		BuilderStyle.show_swatch(_road_colours[id], TrackPath.ROAD_COLOURS[id][1], id == course.road_colour, UiKit.LEAN)
+		BuilderStyle.show_swatch(_road_colours[id], TrackPath.ROAD_COLOURS[id][1], id == course.road_colour)
 	_road_strip.bg_color = TrackBuilder.surface_colour("asphalt", course.road_colour)
 	# A ground map takes the place of the hills, so none of them is picked.
 	for id in _hills:
@@ -504,8 +504,13 @@ func _fit_action_words() -> void:
 	_action_title.clip_text = _action_words.vertical
 
 
+func _show_race_buttons() -> void:
+	_race.get_parent().visible = not (_join_actions.visible or _copy_actions.visible or _landmark_actions.visible)
+
+
 func show_join_preview(on: bool, restore_controls := false) -> void:
 	_join_actions.visible = on
+	_show_race_buttons()
 	if on:
 		_join_restore_card = _card.visible
 		_card.hide()
@@ -525,6 +530,7 @@ func show_join_preview(on: bool, restore_controls := false) -> void:
 func show_copy(title: String, placing := false) -> void:
 	var opening := title != "" and not _copy_actions.visible
 	_copy_actions.visible = title != ""
+	_show_race_buttons()
 	if title == "":
 		var focused := get_viewport().gui_get_focus_owner()
 		if focused != null and _copy_actions.is_ancestor_of(focused):
@@ -550,6 +556,7 @@ func show_landmark_in_hand(on: bool, prop := "") -> void:
 		var known := LANDMARKS.filter(func(l: Array) -> bool: return l[1] == prop)
 		_landmark_title.text = known[0][0] if not known.is_empty() else prop.capitalize()
 	_landmark_actions.visible = on
+	_show_race_buttons()
 	if on:
 		_actions.visible = false
 
@@ -1283,7 +1290,7 @@ func _build_card() -> void:
 ## A panel over the race buttons in the bottom right, with its rows in a box.
 func _side_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8))
+	panel.add_theme_stylebox_override("panel", BuilderStyle.scrim(10, 8, 0.88))
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
 	panel.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -1610,7 +1617,7 @@ func _build_bottom() -> void:
 	row.add_theme_constant_override("separation", 10)
 	_bottom.add_child(row)
 	row.add_child(BuilderStyle.dark_pill("Test drive", func() -> void: drive_pressed.emit()))
-	_race = BuilderStyle.main_pill("Race", func() -> void: race_pressed.emit())
+	_race = BuilderStyle.race_button(func() -> void: race_pressed.emit())
 	_race.custom_minimum_size.x = 220.0
 	row.add_child(_race)
 

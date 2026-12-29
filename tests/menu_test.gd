@@ -39,24 +39,33 @@ func _ready() -> void:
 	Game.start(host)
 	check(screen() is SplashScreen, "the game opens on the splash")
 	await frames(3)
-	check(screen().find_children("*", "Race", true, false).size() == 1, "the splash is warming up a race behind itself")
+	var splash := screen() as SplashScreen
+	check(splash._scene is Garage, "the garage opens behind the splash")
+	var garage_progress := splash._bar.value
+	var driver_progress := 0.0
+	var saw_race := false
 	var waited := 0
 	var give_up := Time.get_ticks_msec() + 90000
 	while not (screen() is MainMenu) and (waited < 600 or Time.get_ticks_msec() < give_up):
+		if screen() is SplashScreen:
+			saw_race = saw_race or splash._scene is Race
+			if splash._scene is DriverBuilder:
+				driver_progress = splash._bar.value
 		await frames(1)
 		waited += 1
 		# Some of the warm-up is worked out on other threads in real time.
 		OS.delay_msec(5)
+	check(not saw_race and garage_progress > 0 and driver_progress > garage_progress, "the splash prepares the editors without building a race")
 	check(screen() is MainMenu, "then it moves on to the menu (%d frames)" % waited)
 
 	var buttons := screen().find_children("*", "Button", true, false)
-	var labels := buttons.map(func(b): return b.text.get_slice("\n", 0))
-	check(labels == ["Single player", "Multiplayer", "Editors", "Creations", "Settings", "About", "Quit"], "the menu has its buttons %s" % [labels])
+	var labels := buttons.map(func(b): return b.text.get_slice("\n", 0) if b.text != "" else b.accessibility_name)
+	check(labels == ["Single player", "Multiplayer", "Editors", "Creations", "Settings", "About", "Quit", "Race now"], "the menu has its buttons %s" % [labels])
 	# The garage, the driver screen and the track editor are all under Editors.
 	buttons.filter(func(b): return b.text.begins_with("Editors"))[0].pressed.emit()
 	await frames(2)
 	check(screen() is EditorsMenu, "Editors opens its own menu")
-	labels = screen().find_children("*", "Button", true, false).map(func(b): return b.text.get_slice("\n", 0))
+	labels = screen().find_children("*", "Button", true, false).map(func(b): return b.text.get_slice("\n", 0) if b.text != "" else b.accessibility_name)
 	check(labels == ["Garage", "Driver", "Track editor", "Back"], "with the editors in it %s" % [labels])
 	Game._go_back()
 	await frames(2)
@@ -174,8 +183,8 @@ func _ready() -> void:
 	await frames(2)
 	check(screen() is SinglePlayerMenu, "single player opens")
 	var picks := screen().find_children("*", "Button", true, false).filter(func(b): return b.text != "Back")
-	var labels2 := picks.map(func(b): return b.text.get_slice("\n", 0))
-	check(labels2 == ["Grand Prix", "Single race", "Time trial", "Practice"], "with a Grand Prix, a single race, time trials and practice %s" % [labels2])
+	var labels2 := picks.map(func(b): return b.text.get_slice("\n", 0) if b.text != "" else b.accessibility_name)
+	check(labels2 == ["Grand Prix", "Single race", "Time trial", "Practice", "Race now"], "with a Grand Prix, a single race, time trials and practice %s" % [labels2])
 	picks[3].pressed.emit()
 	await frames(2)
 	check(screen() is CupGrid and screen().mode == Game.MODE_PRACTICE, "practice opens the cups")
@@ -190,10 +199,11 @@ func _ready() -> void:
 	await frames(2)
 	check(screen() is DriverPicker and screen().player == 0, "picking one asks who drives")
 	var driver_cards := screen().find_children("*", "Button", true, false).filter(func(b): return b.has_meta("driver"))
-	check(driver_cards.size() == CharacterDesign.pick_keys().size() + 1, "your own, saved and stock drivers and a new one (%d)" % driver_cards.size())
-	var yours: Array = screen().grid._yours.get_children().map(func(c): return c.get_meta("driver"))
-	check(yours.front() == CharacterDesign.OWN_KEY and yours.back() == "new" and not yours.any(func(k): return k.begins_with(CharacterDesign.STOCK_KEY)), "your drivers first, your own then New driver %s" % [yours])
-	check(screen().grid._stock.get_children().all(func(c): return c.get_meta("driver").begins_with(CharacterDesign.STOCK_KEY)), "then the stock drivers")
+	var order := CharacterDesign.pick_keys()
+	var own_look := Game.character.to_dict()
+	order = order.filter(func(k): return not k.begins_with(CharacterDesign.STOCK_KEY) or CharacterDesign.for_key(k).to_dict() != own_look)
+	order.insert(order.find_custom(func(k): return k.begins_with(CharacterDesign.STOCK_KEY)), "new")
+	check(driver_cards.map(func(b): return b.get_meta("driver")) == order, "own, saved, new and stock drivers in order, with no duplicate of your own")
 	var own_before: Dictionary = Game.character.to_dict()
 	driver_cards.filter(func(b): return b.get_meta("driver") == "new")[0].pressed.emit()
 	await frames(2)
@@ -406,9 +416,9 @@ func _ready() -> void:
 	check(screen() is OnlineMenu, "online opens")
 	var two_pill: Button = screen()._two
 	two_pill.pressed.emit()
-	check(Game.online_two and two_pill.icon == OnlineMenu._switch(true), "the two of us pill switches on")
+	check(Game.online_two and two_pill.text.ends_with("2"), "two local players")
 	two_pill.pressed.emit()
-	check(not Game.online_two and two_pill.icon == OnlineMenu._switch(false), "and off")
+	check(not Game.online_two and two_pill.text.ends_with("1"), "one local player")
 	var host_card := screen().find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Host a game"))
 	check(host_card.size() == 1, "with a Host a game card")
 	screen()._finder.found["10.0.0.9"] = {"name": "Tab", "players": 1, "port": NetSession.PORT, "heard": screen()._finder._clock + 600.0}
@@ -417,6 +427,22 @@ func _ready() -> void:
 	await frames(2)
 	var games := screen().find_children("*", "Button", true, false).filter(func(b): return b.has_meta("address"))
 	check(games.size() == 2, "and a card for each game found")
+	var finder: GameFinder = screen()._finder
+	var live: BigButton = games[0]
+	live.grab_focus()
+	var advert := {"name": "Dan's phone", "players": 3, "port": NetSession.PORT, "version": NetSession.VERSION}
+	check(finder._heard("10.0.0.7", advert.duplicate()), "an existing host gained a player")
+	finder.found_changed.emit()
+	await frames(2)
+	check(live.has_focus() and live.text.contains("3 of"), "player count updates in place with focus")
+	check(not finder._heard("10.0.0.7", advert.duplicate()), "same advert only refreshes its timer")
+	advert.version -= 1
+	check(finder._heard("10.0.0.7", advert), "a changed protocol also updates")
+	finder.found_changed.emit()
+	check(live.text.contains("Different game version"), "a version mismatch shows on the card")
+	live.pressed.emit()
+	check(screen() is OnlineMenu and screen()._problem.visible, "the mismatch is explained before joining")
+	check(not OnlineMenu._different_version({"nsd": "Test"}), "NSD alone doesn't tell us the host's version")
 	check(screen().find_children("*", "Button", true, false).filter(func(b): return b.text == "Back").size() == 1, "with one Back")
 	Game.online_two = was_two
 	Game._go_back()
@@ -763,7 +789,9 @@ func _driver() -> void:
 	twin_file.close()
 	var twin_keys := CharacterDesign.pick_keys()
 	check(twin_keys.has(CharacterDesign.OWN_KEY) and not twin_keys.has(CharacterDesign.SAVED_KEY + "twin_check"), "your own driver isn't shown twice when a saved one is the same")
-	check(DriverGrid.new(CharacterDesign.SAVED_KEY + "twin_check")._current == CharacterDesign.OWN_KEY, "and picking the saved one marks your own")
+	var twins := DriverGrid.new(CharacterDesign.SAVED_KEY + "twin_check")
+	check(twins._current == CharacterDesign.OWN_KEY, "and picking the saved one marks your own")
+	twins.free()
 	DirAccess.remove_absolute(twin_path)
 	check(CharacterDesign.pick_keys().has(CharacterDesign.OWN_KEY), "once they differ it's back")
 	await frames(1)

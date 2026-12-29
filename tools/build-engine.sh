@@ -7,7 +7,7 @@
 # there too, so building again after a small change is quick. The finished
 # libraries are copied into tools/godot/custom, where tools/build-android.sh
 # picks them up. This only needs running again for a new Godot version or a change
-# to the profile.
+# to the profile or engine patches.
 #
 # Everyday builds skip link time optimisation, which takes most of the time.
 # With the compile cache warm, an architecture takes about a minute without
@@ -52,6 +52,13 @@ if [ ! -d "$SOURCE" ]; then
 	echo "Getting the Godot $VERSION source"
 	git clone -q --depth 1 --branch "$VERSION-stable" https://github.com/godotengine/godot.git "$SOURCE"
 fi
+# Apply each patch once, including on an existing checkout.
+for patch in lazy-gles3 shared-omni script-batch; do
+	file="$PWD/tools/engine/$patch.patch"
+	if ! git -C "$SOURCE" apply --reverse --check "$file" 2>/dev/null; then
+		git -C "$SOURCE" apply "$file"
+	fi
+done
 # Swappy paces frames on Android. Without it the game stutters.
 if [ ! -f "$SOURCE/thirdparty/swappy-frame-pacing/arm64-v8a/libswappy_static.a" ]; then
 	echo "Getting Swappy"

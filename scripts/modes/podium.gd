@@ -59,7 +59,7 @@ const IGNORE_INPUT := 0.7
 ## The lamp over it after dark.
 const LAMP_ENERGY := 3.0
 const LAMP_RANGE := 10.0
-## The camera's sweep in, then how long it holds still before `finished`.
+## The camera's opening sweep, then the time left for the award.
 const SWEEP := 4.0
 const HOLD := 6.0
 ## How long the show runs before the standings come up, if nobody skips it.
@@ -75,6 +75,10 @@ const WAITING := 0.75
 const TROPHY_FROM := 3.8
 const REACH := 4.9
 const TROPHY_IN := 5.6
+## Ease in over the parked karts for the handoff, then back out for the table.
+const PUSH_START := 2.9
+const PUSH_END := 6.3
+const PULL_BACK := 8.1
 ## How high over the hand the trophy starts, how tall it is in the hand
 ## (a little taller than a head), how wide it can be there so it clears the
 ## head, and how big it can be next to the full size one.
@@ -88,10 +92,10 @@ const TROPHY_MOST := 0.26
 const BAR_RADIUS := 0.016
 const BAR_LENGTH := 0.075
 const BAR_GRIP := 0.04
-## A cup this light gets coloured trim on its steps and mixed confetti, so
+## A cup this light gets darker steps and mixed confetti, so
 ## they show up against snow.
 const VERY_LIGHT := 0.85
-const TRIM := Color("#c4281c")
+const MEDAL_TRIM := [TrophyModel.GOLD, TrophyModel.SILVER, TrophyModel.BRONZE]
 const MIXED := [Color("#c4281c"), Color("#0d69ab"), Color("#f5cd2f"), Color("#4b974b"), Color("#e04da0"), TrophyModel.GOLD]
 ## How loud the cheer is when it's skipped to over the fanfare.
 const CHEER_SKIPPED := -4.0
@@ -176,6 +180,7 @@ var _reach := 0.0
 ## What the camera looks at, and how high it stands, in the podium's space.
 var _look := Vector3.ZERO
 var _top := 0.0
+var _award_slope := 0.0
 ## How long since settle(), or -1 before it, and the camera's sideways
 ## shift then and at the end.
 var _settled := -1.0
@@ -295,9 +300,9 @@ func _ready() -> void:
 		var x: float = ACROSS[place] * STEP_WIDTH
 		var height: float = top + HEIGHTS[place]
 		_box(kit, Vector3(x, bottom, 0.0), Vector3(STEP_WIDTH, height - bottom, STEP_DEPTH), _step_tint(), SceneryKit.BRICK)
-		if colour.get_luminance() > VERY_LIGHT:
-			# A band round the top, standing a little proud of the sides.
-			_box(kit, Vector3(x, height - 0.1, 0.0), Vector3(STEP_WIDTH + 0.03, 0.08, STEP_DEPTH + 0.03), TRIM, SceneryKit.PLAIN)
+		# A medal stripe above the digits, with a dark edge for pale cups.
+		_box(kit, Vector3(x, height - 0.04, 0.0), Vector3(STEP_WIDTH + 0.02, 0.04, STEP_DEPTH + 0.02), DARK, SceneryKit.PLAIN)
+		_box(kit, Vector3(x, height - 0.03, 0.0), Vector3(STEP_WIDTH + 0.03, 0.03, STEP_DEPTH + 0.03), MEDAL_TRIM[place], SceneryKit.PLAIN)
 		_number(kit, place + 1, Vector3(x, height - HEIGHTS[place] * 0.5, STEP_DEPTH * 0.5), ink)
 	kit.build(self)
 
@@ -343,6 +348,12 @@ func _ready() -> void:
 			kart.transform = where
 			add_child(kart)
 			karts.append(kart)
+			if place == 0:
+				# The middle kart can have a roof or a tall wing. Look over
+				# its back edge to the winner's feet.
+				var roof: float = where.origin.y + box.end.y - (top + HEIGHTS[0])
+				var back: float = middle_at.z - box.size.z * 0.5
+				_award_slope = clampf((roof + 0.15) / maxf(back, 0.5), 0.0, 1.0)
 			_reach = maxf(_reach, absf(middle_at.x) + _radius(box) + 0.3)
 
 	if lit:
@@ -590,10 +601,25 @@ func _process(delta: float) -> void:
 	var eased := 1.0 - pow(1.0 - t, 3.0)
 	var from := _from.origin.lerp(_to.origin, eased)
 	var turn := _from.basis.get_rotation_quaternion().slerp(_to.basis.get_rotation_quaternion(), eased)
-	camera.global_transform = Transform3D(Basis(turn), from)
+	var shot := Transform3D(Basis(turn), from)
+	# Keep a player standing in front and their place tag in the group shot.
+	if tags.is_empty() and _time > PUSH_START:
+		var push := smoothstep(PUSH_START, PUSH_END, _time) * (1.0 - smoothstep(PULL_BACK, LENGTH, _time))
+		shot = shot.interpolate_with(_award_view(), push)
+	camera.global_transform = shot
 	_place_tags()
 	if _time >= SWEEP + HOLD:
 		finish()
+
+
+## Leave room for the outer steps in portrait and the trophy above the winner.
+func _award_view() -> Transform3D:
+	var size := get_viewport().get_visible_rect().size
+	var aspect := maxf(size.x, 1.0) / maxf(size.y, 1.0)
+	var half_width := STEP_WIDTH * 1.5 + 0.2
+	var out := clampf(half_width / (tan(deg_to_rad(camera.fov) * 0.5) * aspect) + STEP_DEPTH * 0.5, 3.85, CAMERA_FAR)
+	var high := maxf(2.9, HEIGHTS[0] + out * _award_slope)
+	return _looking(Vector3(0.0, _top + high, out), Vector3(0.0, _top + 1.25, 0.0))
 
 
 ## Moves the show on to where it should be by now.
@@ -763,6 +789,8 @@ func _make_confetti(top: float) -> CPUParticles3D:
 	bits.emitting = false
 	bits.amount = CONFETTI
 	bits.lifetime = CONFETTI_LIFE
+	# A handful in the air as the trophy lands, then a steady shower.
+	bits.preprocess = 0.35
 	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	bits.emission_box_extents = Vector3(STEP_WIDTH * 2.0, 0.2, 1.4)
 	bits.direction = Vector3.UP

@@ -339,6 +339,7 @@ func _panel() -> void:
 		editor.start_copy()
 		for step in 2:
 			await frames(4)
+			check(not ui._race.is_visible_in_tree(), "copying hides Race")
 			var panel := ui._copy_actions.get_global_rect()
 			check(not panel.intersects(ui._bottom.get_global_rect()) and ui.get_global_rect().encloses(panel) and panel.size.y < 130.0, "%s: the copy panel is too (%s)" % [size, panel])
 			editor.choose_copy_spot()

@@ -59,15 +59,39 @@ static func data_of(data: Dictionary) -> Dictionary:
 
 
 static func code_for(data: Dictionary) -> String:
-	var packed := JSON.stringify(_export_data(data)).to_utf8_buffer().compress(FileAccess.COMPRESSION_DEFLATE)
+	return _code(JSON.stringify(_export_data(data)).to_utf8_buffer())
+
+
+static func _code(raw: PackedByteArray) -> String:
+	var packed := raw.compress(FileAccess.COMPRESSION_DEFLATE)
 	return CODE_START + Marshalls.raw_to_base64(packed) + CODE_END
 
 
 static func message_for(data: Dictionary) -> String:
+	return _message(data, code_for(data))
+
+
+static func _message(data: Dictionary, code: String) -> String:
 	var payload := data_of(data)
 	var by := str(payload.get("made_by", "")).strip_edges()
 	var noun: String = {COURSE: "course", CUP: "cup", DRIVER: "racer", KART: "kart"}.get(kind_of(data), "design")
-	return "%s, a SnapRacers %s%s\n%s" % [str(payload.get("name", "")), noun, (" by " + by) if by != "" else "", code_for(data)]
+	return "%s, a SnapRacers %s%s\n%s" % [str(payload.get("name", "")), noun, (" by " + by) if by != "" else "", code]
+
+
+## A code must fit both as sent and after unpacking. The file includes indentation.
+static func outgoing(data: Dictionary) -> Dictionary:
+	var design := _export_data(data)
+	var raw := JSON.stringify(design).to_utf8_buffer()
+	var message := ""
+	var file := ""
+	if raw.size() <= MOST_BYTES:
+		message = _message(data, _code(raw))
+		if message.to_utf8_buffer().size() > MOST_BYTES:
+			message = ""
+		file = JSON.stringify(design, "\t")
+		if file.to_utf8_buffer().size() > MOST_BYTES:
+			file = ""
+	return {"message": message, "file": file}
 
 
 static func file_name_for(data: Dictionary) -> String:

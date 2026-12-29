@@ -10,7 +10,7 @@ var button: Button
 
 func _ready() -> void:
 	theme = MenuStyle.theme()
-	# It only closes with its button, Back or B, never on losing focus.
+	# It only closes with its buttons, Back or B, never on losing focus.
 	popup_window = false
 	exclusive = true
 	PadFocus.close_on_b(self)
@@ -21,19 +21,17 @@ func _ready() -> void:
 	var heading := MenuStyle.heading("Welcome to SnapRacers")
 	(heading.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
-	# Broken by hand so the lines come out about the same length.
 	var text := Label.new()
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.text = "\n".join([
-		"Build and race karts made from bricks.",
-		"Race locally or online",
-		"against computer players or other people.",
-		"Make your own courses, cups, and drivers,",
-		"share with friends and import theirs too.",
-	])
+	text.text = "Build and race karts made from bricks.\nStart with a race on %s." % Game.quick_course.capitalize()
 	column.add_child(text)
-	button = MenuStyle.button("Let's race", hide)
+	button = MenuStyle.button("Race now", func() -> void:
+		hide()
+		Game.race_now())
+	button.set_meta("sound", "race")
+	button.theme_type_variation = "RaceButton"
 	column.add_child(button)
+	column.add_child(MenuStyle.button("Main menu", hide))
 	popup_hide.connect(queue_free)
 
 

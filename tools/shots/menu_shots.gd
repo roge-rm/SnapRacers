@@ -245,6 +245,8 @@ func _screens(only: Array) -> void:
 		await ready_pictures()
 		await frames(60)
 		var builder: CupBuilder = host.get_child(-1)
+		builder._toggle_trophies()
+		await frames(5)
 		var last: Control = builder._trophies.get_child(-1)
 		for node in builder.find_children("*", "ScrollContainer", true, false):
 			node.scroll_vertical += roundi(last.global_position.y + last.size.y - node.global_position.y - node.size.y) + 16
@@ -301,8 +303,12 @@ func _screens(only: Array) -> void:
 		await frames(20)
 		await save("dialog")
 		builder._delete_dialog.hide()
-		Game.show_loading(true)
-		await frames(20)
+	if want.call("loading") or want.call("popups"):
+		var path := Tracks.path_of("frostbite_forest")
+		var course := TrackPath.load_file(path)
+		Game.show_loading(true, path)
+		Game._loading.show_course(course, Conditions.resolve(course.theme, "snow", "day", 42))
+		Game._loading.drawn(4, Race.FRAMES_BEFORE_COUNTDOWN)
 		await save("loading")
 		Game.show_loading(false)
 	if want.call("race_options"):
