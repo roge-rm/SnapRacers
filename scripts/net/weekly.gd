@@ -12,7 +12,7 @@ const ERRORS := {
 	"empty": "No challenge last week.",
 	"cancelled": "This challenge was cancelled.",
 	"rules": "Update SnapRacers to race this challenge.",
-	"bad_name": "Use 3–16 letters, numbers, spaces, - or _.",
+	"bad_name": "Use 2–16 letters, numbers, spaces, - or _.",
 	"reserved": "That name isn't available.",
 	"cooldown": "You can change your name once a week.",
 	"bad_code": "That recovery code is invalid or has expired.",

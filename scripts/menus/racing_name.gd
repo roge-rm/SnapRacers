@@ -37,6 +37,8 @@ func open(settings: bool) -> void:
 	_random_button = MenuStyle.link("Random", _random)
 	row.add_child(_random_button)
 	_notice.theme_type_variation = "NoteLabel"
+	# The dialog measures wrapped text before the container lays out its children.
+	_notice.size.x = box.custom_minimum_size.x
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_notice)
 	_notice.text = "You can change your public name once a week."

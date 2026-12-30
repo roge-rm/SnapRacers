@@ -148,7 +148,7 @@ def racing_name(value):
     if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9 _-]+", value):
         raise Refused("bad_name")
     name = " ".join(value.split())
-    if not 3 <= len(name) <= 16 or not re.search("[a-zA-Z0-9]", name):
+    if not 2 <= len(name) <= 16 or not re.search("[a-zA-Z0-9]", name):
         raise Refused("bad_name")
     plain = re.sub(r"[ _-]", "", name.lower())
     folded = plain.translate(str.maketrans("013457", "oieast"))

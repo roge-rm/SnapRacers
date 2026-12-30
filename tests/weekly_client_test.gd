@@ -63,17 +63,19 @@ func _trial() -> void:
 	racing_name = changed.name
 	var panel := Control.new()
 	add_child(panel)
-	Game.settings.set_value("player", "name", "Blue Racer")
+	Game.settings.set_value("player", "name", "rm")
 	client.post_prompt(panel, event, func(text: String): notice = text)
 	var picker = panel.get_child(0)
-	check(picker._field.text == "Blue Racer", "first post proposes the local name")
+	check(picker._field.text == "rm", "first post proposes the local name")
 	var other := await client._request("name", {"suggest": true})
 	check(other.has("name") and client.racing_name() == racing_name, "random suggestion leaves the public name unchanged")
-	picker._field.text = "Blue   Racer"
-	await picker._submit()
-	await get_tree().process_frame
+	picker.get_ok_button().pressed.emit()
+	for i in 600:
+		await get_tree().process_frame
+		if not is_instance_valid(picker):
+			break
 	racing_name = client.racing_name()
-	check(racing_name == "Blue Racer" and client.rename_at() > 0, "name saved before posting")
+	check(racing_name == "rm" and client.rename_at() > 0, "name saved before posting")
 	check((await client.claim_name("Other Name")).get("code") == "cooldown", "early change is refused")
 	var dialog := panel.get_child(-1) as ConfirmationDialog
 	check(dialog.dialog_text.contains(Game.settings.get_value(client._section(), "name")), "confirm the public name")
@@ -88,7 +90,7 @@ func _trial() -> void:
 	var code := await client._request("code", {})
 	var old_token := client._token()
 	Game.settings.erase_section_key(client._section(), "token")
-	var taken := await client.claim_name("BLUE RACER")
+	var taken := await client.claim_name("RM")
 	check(taken.get("taken") and not taken.suggestions.is_empty() and not client.has_identity(), "duplicate suggests available names")
 	check((await client.recover("wrong")).get("code") == "bad_code", "invalid code fails")
 	var recovery := await client.recover(code.code)

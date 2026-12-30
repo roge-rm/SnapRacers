@@ -157,7 +157,10 @@ class Weekly(unittest.TestCase):
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0],0)
 
     def test_name_rules_and_concurrent_claims(self):
-        for name in [None, "ab", "-", "a+b", "a" * 17, "___", "red\nfox", "Zoë"]:
+        short = self.api.request("name", dict(name="rm"))
+        self.assertEqual(short["name"], "rm")
+        self.assertTrue(self.api.request("name", dict(name="RM"))["taken"])
+        for name in [None, "a", " a ", "--", "a+b", "a" * 17, "___", "red\nfox", "Zoë"]:
             with self.assertRaisesRegex(Refused, "bad_name"):
                 self.api.request("name", dict(name=name))
         for name in ["Admin", "S_t_a_f_f", "F-u-c-K", "Sh1t", "Official"]:
