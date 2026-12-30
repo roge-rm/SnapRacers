@@ -184,7 +184,7 @@ func _ready() -> void:
 	check(screen() is SinglePlayerMenu, "single player opens")
 	var picks := screen().find_children("*", "Button", true, false).filter(func(b): return b.text != "Back")
 	var labels2 := picks.map(func(b): return b.text.get_slice("\n", 0) if b.text != "" else b.accessibility_name)
-	check(labels2 == ["Grand Prix", "Single race", "Time trial", "Practice", "Race now"], "with a Grand Prix, a single race, time trials and practice %s" % [labels2])
+	check(labels2 == ["Grand Prix", "Single race", "Time trial", "Practice", "Race now", "Weekly challenge"], "single player shows all six choices %s" % [labels2])
 	picks[3].pressed.emit()
 	await frames(2)
 	check(screen() is CupGrid and screen().mode == Game.MODE_PRACTICE, "practice opens the cups")
