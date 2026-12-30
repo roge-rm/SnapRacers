@@ -40,7 +40,7 @@ class PickupAccess:
 			return
 		var boxes := race.boxes
 		for racer in race.racers:
-			if racer.progress.finished:
+			if racer.progress.finished or not racer.progress.has_crossed_start():
 				continue
 			var kart: Kart = racer.kart
 			var old: Dictionary = _inside.get(racer.name, {})

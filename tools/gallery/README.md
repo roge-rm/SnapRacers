@@ -20,7 +20,11 @@ Reads the forum channel on Discord, and a week after a post it checks what's in 
 - `gallery_bot.py fetch` runs as `gallery` in `snapracers-gallery.service`. It has the token and the network. It downloads each post that's waited its week into the queue folder, and the ids of posts to take off go in the queue's `takedown.json`. It reads `index.json` in the output folder to know which posts get the flag, and the done folder to know which version of each post is listed. Once publish has listed or rejected a queued version, fetch deletes its queue file.
 - `gallery_bot.py publish` runs as `gallery-check` in `snapracers-gallery-check.service`, started when fetch works. It has no network and can't see the token or fetch's state. It opens the zips in memory, runs the game's checker on each code and file, and writes `index.json` and `items/` in the output folder. In the done folder it writes `<thread id>.json` with the listed version and its last decision, and `game.json` with the checker's game version.
 
-`index.json` is version 2: `{"version": 2, "posts": [{"id", "title", "by", "posted", "added", "items": [{"kind", "name", "about", "game", "file", "size"}]}]}`, newest post first. Item files are `items/<thread id>-<n>.json`.
+`index.json` is version 2: `{"version": 2, "posts": [{"id", "title", "by", "posted", "added", "items": [{"kind", "name", "about", "game", "file", "size"}]}]}`, newest post first. `posted` is the current Discord message date and `added` is when the bot published that version.
+
+Posts can also include `uploaded` for the first accepted message and `updated` for the last message or edit that changed the files. Older posts can have `first_posted` for the earliest known message when the original upload date is missing. All dates are UTC.
+
+New item files are `items/<thread id>-<n>-<hash>.json`. The hash changes when the checked file changes. Older files keep their names until the bot publishes a replacement. The checker adds a design signature to each item, including older files on the next run. The game compares `signature` and up to eight `previous` signatures with saved designs to show downloads and updates.
 
 ## Setup on the VPS
 

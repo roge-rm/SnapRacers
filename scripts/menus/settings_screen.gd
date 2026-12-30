@@ -8,6 +8,8 @@ const TABS := ["Player", "Controls", "Sound", "Display"]
 var _tab_buttons: Array[Button] = []
 var _underlines: Array[ColorRect] = []
 var _pages: Array[Control] = []
+var _remove: Button
+var _warning: Label
 
 
 func _ready() -> void:
@@ -115,8 +117,28 @@ func _player_page() -> Control:
 	karts_toggle.button_pressed = Game.ai_own_karts()
 	karts_toggle.toggled.connect(func(on: bool) -> void: Game.set_setting("race", "ai_own_karts", on))
 	karts_row.add_child(karts_toggle)
+	var online := HBoxContainer.new()
+	page.add_child(online)
+	var challenges := MenuStyle.heading("Online challenges")
+	challenges.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	online.add_child(challenges)
+	_remove = MenuStyle.link("Remove my times", _confirm_remove)
+	_remove.visible = Game.weekly.enabled() and Game.weekly.has_identity()
+	online.add_child(_remove)
+	var weekly := CheckButton.new()
+	weekly.focus_mode = Control.FOCUS_ALL
+	weekly.button_pressed = Game.weekly.enabled()
+	online.add_child(weekly)
+	_warning = Label.new()
+	_warning.theme_type_variation = "NoteLabel"
+	_warning.text = "Turning this off leaves posted times public."
+	_warning.visible = Game.weekly.has_identity()
+	page.add_child(_warning)
+	weekly.toggled.connect(func(on: bool) -> void:
+		Game.weekly.set_enabled(on)
+		_remove.visible = on and Game.weekly.has_identity())
 	# Neighbours set by hand: the swatch row is narrow and the toggles sit far right, so going by position misses them.
-	var column: Array[Control] = [name_edit, swatches[0], toggle, own_toggle, karts_toggle]
+	var column: Array[Control] = [name_edit, swatches[0], toggle, own_toggle, karts_toggle, weekly]
 	for i in column.size() - 1:
 		column[i].focus_neighbor_bottom = column[i].get_path_to(column[i + 1])
 		column[i + 1].focus_neighbor_top = column[i + 1].get_path_to(column[i])
@@ -127,6 +149,41 @@ func _player_page() -> Control:
 		swatches[i].focus_neighbor_left = swatches[i].get_path_to(swatches[maxi(i - 1, 0)])
 		swatches[i].focus_neighbor_right = swatches[i].get_path_to(swatches[mini(i + 1, swatches.size() - 1)])
 	return page
+
+
+func _confirm_remove() -> void:
+	var prompt := ConfirmationDialog.new()
+	prompt.theme = MenuStyle.theme()
+	prompt.title = "Remove my times"
+	prompt.dialog_text = "Remove your posted times from both weekly boards?\nYour local records will stay."
+	prompt.ok_button_text = "Remove"
+	PadFocus.close_on_b(prompt)
+	PadFocus.start_on_cancel(prompt)
+	add_child(prompt)
+	prompt.confirmed.connect(_remove_times)
+	prompt.canceled.connect(prompt.queue_free)
+	prompt.confirmed.connect(prompt.queue_free)
+	prompt.popup_centered()
+
+
+func _remove_times() -> void:
+	_remove.disabled = true
+	var result: Dictionary = await Game.weekly.remove()
+	if not is_inside_tree():
+		return
+	_remove.disabled = false
+	if result.get("removed") == true:
+		_remove.hide()
+		_warning.hide()
+	var message := AcceptDialog.new()
+	message.theme = MenuStyle.theme()
+	message.title = "Online challenges"
+	message.dialog_text = result.get("why", "Your posted times have been removed.")
+	add_child(message)
+	PadFocus.close_on_b(message)
+	message.canceled.connect(message.queue_free)
+	message.confirmed.connect(message.queue_free)
+	message.popup_centered()
 
 
 ## A tag colour swatch, with a white outline on the picked one and a yellow ring round the focused one.

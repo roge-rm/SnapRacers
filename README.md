@@ -75,6 +75,10 @@ Grand Prix has 24 cups of four races, with points and trophies, on two pages: Cl
 
 Single race is one race against the AI, time trial keeps your best times and practice lets you drive on your own for as long as you like. In a time trial a see-through kart drives your best lap, which you can turn off under Ghost in Race options.
 
+Choose **Weekly challenge** in **Single player** to race the same course with the same kart and driver as everyone else. The race changes every Monday at midnight UTC. You can check this week's times and last week's results.
+
+Online challenges start off. When you enable them, the game gives you a racing name. Choose **Post time** after a race to share your time and racing name. Under **Settings** › **Player**, you can remove your posted times or switch off online challenges. Your local records stay on your device.
+
 There are four AI levels, from Easy drivers who wait for you and make mistakes to Expert drivers who drive on the limit. They use all 15 power-ups, choosing when to boost, attack, repair or protect themselves, and wait for an active boost or protection to finish before using another of the same kind. Higher levels react sooner and judge moving targets and threats further ahead.
 
 AI drivers watch karts ahead and behind, allowing for their weight, braking distance and the room to pass. Easy and Normal try for clean passes. Hard and Expert can hold a contested line when their kart is heavier and its body or a shield protects the wheels.
@@ -97,7 +101,7 @@ Tap your place in the top corner, or press Start on a controller, to open the ra
 
 ### Power-ups
 
-Drive through a gold stud to get a power-up. You can hold two at once, one on each gadget button. Karts further back have a better chance of getting a strong one.
+Once you cross the start line, drive through a gold stud to get a power-up. You can hold two at once, one on each gadget button. Karts further back have a better chance of getting a strong one.
 
 Race options on the cup screen sets the weather, time of day and items. Pick All items, No items or Some items to choose which power-ups turn up.
 
@@ -270,7 +274,9 @@ Courses with angled bends or 16 m straights need an updated game to import. Ever
 
 Open Creations from the main menu to edit, rename, duplicate, share or delete your saved courses, cups, karts and drivers, including imports and unfinished designs. Use the play button beside a course to test drive it, then return to the course list. Duplicate suggests a free name you can change before saving the copy. Import accepts a code or file and opens its tab. Deleting a saved design leaves editor drafts and the courses copied into cups alone. Renaming a course or cup changes which records are shown for it.
 
-Choose **Browse online** in **Creations** to see shared designs. After adding a course, choose **Test drive** to try it and come back to the gallery.
+Use **Sort** to change the order of your designs. In **Creations** › **Browse online**, you can sort shared designs by upload date, last update, uploader or name and reverse the order.
+
+The gallery shows which designs you've downloaded and which have updates. Use **Download all** to get missing designs and updates from the filtered list or an open pack. Updates save a new copy so you keep your edits. After adding a course, choose **Test drive** to try it and come back to the gallery.
 
 In the driver screen or garage, use Share in the file menu. To import one, open Load and choose Add a driver or Add a kart, then paste a code or open a file. Courses and cups have Add buttons on their pages. Share a cup from Your cups or while changing it. Cups include their custom courses in race order, and copies aren't added twice. Online the host sends the course or cup to everyone. Keep in the lobby saves it to yours.
 

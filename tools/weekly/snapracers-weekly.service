@@ -1,0 +1,25 @@
+[Unit]
+Description=SnapRacers weekly challenges
+After=network.target
+
+[Service]
+User=snapracers-weekly
+Group=snapracers-weekly
+StateDirectory=snapracers-weekly
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/snapracers-weekly
+EnvironmentFile=/etc/snapracers-weekly.conf
+ExecStart=/usr/bin/python3 -B /opt/snapracers-weekly/weekly.py --db weekly.sqlite --catalogue /opt/snapracers-weekly/catalogue.json --port ${PORT}
+Restart=on-failure
+RestartSec=5
+UMask=0077
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

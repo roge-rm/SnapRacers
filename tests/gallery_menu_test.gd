@@ -88,6 +88,12 @@ func _ready() -> void:
 			thing("1", Sharing.COURSE, split.to_dict(), "1.0.0"),
 			thing("2", Sharing.COURSE, newer.to_dict(), "99.0.0")]),
 	]
+	posts[0].uploaded = "2026-12-06T09:00:00Z"
+	posts[0].updated = "2026-12-07T09:00:00Z"
+	posts[1].first_posted = "2026-12-04T10:00:00Z"
+	posts[1].updated = "2026-12-08T10:00:00Z"
+	posts[2].uploaded = 123
+	posts[2].updated = "2026-02-31T10:00:00Z"
 	put("index.json", JSON.stringify({"version": 2, "posts": posts}))
 	port = 20000 + randi() % 30000
 	pid = OS.create_process("python3", ["-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", folder])
@@ -172,6 +178,7 @@ func _run() -> void:
 	check(ids(menu) == ["p1"] and menu._rows.size() == 1 and menu._rows[0] is MenuCard, "Courses shows the one post with courses as a card")
 	var text := card_text(menu._rows[0])
 	check(text.contains("Course pack") and text.contains("by Pat") and text.contains("2 courses"), "a post card has title, by and count (%s)" % text)
+	check(text.contains("Posted 2026-12-01"), "bad optional dates fall back to Posted")
 	check(not menu._status.visible and not menu._retry.visible and not menu._info.visible, "nothing under the post cards takes room when there's nothing to say")
 	check(await until(func(): return has_picture(menu._rows[0], "CourseOutlineView")), "a post card shows its first course once its file is in")
 	menu._tab(Sharing.CUP)
@@ -187,6 +194,30 @@ func _run() -> void:
 	var ahead := drivers.filter(func(d): return menu._cache.has(d.file)).size()
 	check(ahead >= GalleryMenu.FEWEST_AHEAD and ahead <= GalleryMenu.MOST_AHEAD, "only a post's first few things are fetched ahead (%d of 24)" % ahead)
 	check(not menu.opened, "no post is open to start")
+	check(card_text(menu._rows[0]).contains("Uploaded 2026-12-06") and card_text(menu._rows[1]).contains("Posted 2026-12-04"), "cards distinguish uploads from older posts")
+	var date: Label = menu._rows[0].content.get_child(3)
+	var room := GalleryMenu.CARD_WIDTH - 2 * MenuCard.EDGE - 6
+	var width := date.get_theme_font("font").get_string_size(date.text, HORIZONTAL_ALIGNMENT_LEFT, -1, date.get_theme_font_size("font_size")).x
+	check(width <= room, "upload date fits the narrowest card (%d of %d)" % [width, room])
+	menu._rows[0].grab_focus()
+	menu._sort.pressed.emit()
+	check(menu._choices.visible, "Sort opens the choices")
+	menu._choices.get_child(1).pressed.emit()
+	await frames(4)
+	check(ids(menu) == ["p2", "p3"] and menu._rows[1].has_focus(), "sorting by update keeps focus on the same post")
+	check(card_text(menu._rows[0]).contains("Updated 2026-12-08"), "cards show the change date")
+	for key in GalleryMenu.SORTS:
+		menu._change_sort(key)
+		var want_first := ["p2", "p3"] if key == "Updated" else ["p3", "p2"]
+		check(ids(menu) == want_first, "%s starts in order" % key)
+		menu._change_sort("")
+		want_first.reverse()
+		check(ids(menu) == want_first, "%s reverses" % key)
+	var tie := menu._shown_posts[0].duplicate()
+	tie.id = "a"
+	check(menu._before(tie, menu._shown_posts[0]) and not menu._before(menu._shown_posts[0], tie), "post ID breaks ties")
+	menu._change_sort("Uploaded")
+	await frames(4)
 	# Pad around the post cards.
 	menu._rows[0].grab_focus()
 	check(menu._rows[0].find_valid_focus_neighbor(SIDE_RIGHT) == menu._rows[1], "right goes to the next post")
@@ -203,6 +234,7 @@ func _run() -> void:
 	menu._rows[0].tapped.emit()
 	await frames()
 	check(menu.opened and menu.selected == "p3" and menu._things.size() == 24, "picking a post shows its 24 drivers")
+	check(menu._sort.visible and menu._post_by.text.contains("Uploaded 2026-12-06 · Updated 2026-12-07"), "open packs show both dates and Sort")
 	check(menu._things.all(func(t): return t.card is MenuCard and t.card.is_ancestor_of(t.download)), "each thing is a card with its own Download")
 	check(menu._post_bar.visible and menu._post_title.text == "Drivers galore" and not menu._download_all.disabled, "the post's title and Download all are shown")
 	check(not has_picture(menu._things[23].card, "TextureRect"), "a card is blank until its file is in")
@@ -247,6 +279,11 @@ func _run() -> void:
 	menu._pick("p3")
 	var want := drivers.filter(func(d): return str(d.name).to_lower().contains("driver 1")).size()
 	check(menu._things.size() == want and want > 1 and want < 24, "search narrows the post's drivers to the %d named like it (%d)" % [want, menu._things.size()])
+	menu._change_sort("Name")
+	menu._change_sort("")
+	check(menu._things[0].item.name.begins_with("Gallery driver 19 "), "inside a post, Name reverses independently")
+	menu._change_sort("Original")
+	check(menu._things[0].item.file == drivers[1].file, "Original restores pack order")
 	menu._search.text = "galore"
 	menu._search.text_changed.emit("galore")
 	check(menu.opened and menu._things.size() == 24, "a title match shows all of the post's drivers")
@@ -256,6 +293,8 @@ func _run() -> void:
 	menu._search.text = ""
 	menu._search.text_changed.emit("")
 	check(ids(menu) == ["p3", "p2"], "empty search shows all")
+	menu._change_sort("Name")
+	menu._change_sort("")
 	# Pick a post, download one.
 	menu._tab(Sharing.COURSE)
 	menu._rows[0].tapped.emit()
@@ -289,6 +328,7 @@ func _run() -> void:
 		check(menu != null and await until(func(): return menu._loaded), "leaving practice opens the gallery again")
 		if menu == null:
 			return
+		check(GalleryMenu._sort_by == "Name" and GalleryMenu._reverse, "Test drive keeps sort and direction")
 		check(menu.opened and menu.selected == "p1" and menu.selected_file == "items/1.json" and menu._test_drive.visible, "the same post and course stay selected")
 	# Download all.
 	menu._tab(Sharing.DRIVER)
@@ -401,8 +441,33 @@ func _more() -> void:
 	await settle(menu)
 	var n := Sharing.saved_paths(Sharing.KART).size()
 	menu._download_all.pressed.emit()
-	await until(func(): return menu._status.text != "")
+	await until(func(): return menu._status.text != "" and not menu._busy)
 	check(menu._status.text == "Added 2." and Sharing.saved_paths(Sharing.KART).size() == n + 2, "Download all adds just the narrowed 2 (%s)" % menu._status.text)
+	# An updated file with the same size gets a new path from the bot.
+	menu._close_post()
+	check(menu._list_download.disabled and card_text(menu._rows[0]).contains("2 of 2 saved"), "the matching set is complete")
+	menu._search.text = "Zed"
+	menu._search.text_changed.emit("Zed")
+	check(not menu._list_download.disabled and card_text(menu._rows[0]).contains("2 of 5 saved"), "the full pack is partly downloaded")
+	var changed := kart_thing("1-1-0123456789abcdef", "Extra kart z")
+	changed.previous = [menu._shown_posts[0].items[0].signature]
+	posts[0].items[0] = changed
+	put("index.json", JSON.stringify({"version": 2, "posts": posts}))
+	Game.show_gallery(Sharing.KART, "", "", "extra kart")
+	await frames()
+	menu = screen()
+	await until(func(): return menu._loaded)
+	check(card_text(menu._rows[0]).contains("Update available"), "a downloaded post shows its update")
+	menu._pick("q1")
+	menu._select(changed.file)
+	await settle(menu)
+	check(menu._preview_name.text.contains("Extra kart z") and not menu._things[0].download.disabled, "the updated kart has a fresh preview and download")
+	check(menu._things[0].download.text == "Update", "the changed file offers Update")
+	menu._close_post()
+	menu._list_download.pressed.emit()
+	await until(func(): return not menu._busy)
+	check(Sharing.saved_paths(Sharing.KART).size() == n + 3 and menu._list_download.disabled, "list Download all adds a same-size replacement and skips installed items")
+	menu._pick("q1")
 	# A failed fetch is shown, and picking again fetches again.
 	menu._search.text = "zed"
 	menu._search.text_changed.emit("zed")
@@ -439,6 +504,22 @@ func _more() -> void:
 	menu._start_all()
 	await until(func(): return not menu._busy)
 	check(menu._status.text == "Couldn't get them." or menu._status.text.ends_with("1 failed."), "and a missing file keeps failing (%s)" % menu._status.text)
+	menu._close_post()
+	menu._search.text = "one"
+	menu._search.text_changed.emit("one")
+	check(ids(menu).size() == 2, "two packs match across the list")
+	menu._list_download.pressed.emit()
+	await until(func(): return not menu._busy)
+	check(menu._list_download.disabled and menu._status.text == "Added 1.", "Download all across matched packs skips installed files and ignores other names")
+	var gone := Sharing.yours_already(Sharing.KART, menu._cache["items/gone.json"].data)
+	var renamed := CreationLibrary.rename(Sharing.KART, gone, "Renamed " + tag)
+	check(renamed.has("path"), "rename the downloaded kart")
+	if renamed.has("path"):
+		menu._tab(Sharing.KART)
+		check(menu._list_download.disabled, "a renamed download still counts")
+		CreationLibrary.delete(Sharing.KART, renamed.path)
+		menu._tab(Sharing.KART)
+		check(not menu._list_download.disabled, "deleting a download makes it available again")
 
 
 ## Saved files that don't fit in the frame's time are read on later frames,

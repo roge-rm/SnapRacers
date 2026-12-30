@@ -29,6 +29,7 @@ var can_restart := true
 var _camera_button: Button
 var _map_button: Button
 var _resume: Button
+var restart: Button
 
 const COLUMN := 440.0
 
@@ -70,7 +71,6 @@ func _ready() -> void:
 	title.theme_type_variation = "HeadingLabel"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	main.add_child(title)
-	var restart: Button = null
 	_resume = BuilderStyle.main_pill("Resume", func() -> void: resume_pressed.emit())
 	_resume.set_meta("sound", "fx/back")
 	main.add_child(_resume)

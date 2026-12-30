@@ -8,6 +8,8 @@ extends Control
 ## how many laps, the weather, time and items (in Race options), and whether
 ## AI drivers fill the empty places. Everyone says they're ready and the host starts it.
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 ## The header's pills, shorter than other buttons so they fit beside the title.
 const PILL_HIGH := 48.0
 const PILL_FONT := 17
@@ -46,6 +48,8 @@ var _start: Button
 var _finder: GameFinder
 var _picker: PopupPanel
 var _picker_list: VBoxContainer
+var _picker_title: Label
+var _picker_sort: Button
 var _portraits: DriverPortraits
 ## The trophy picture the window's waiting for, for a cup.
 var _trophy_key := ""
@@ -111,12 +115,24 @@ func _ready() -> void:
 	_picker = PopupPanel.new()
 	_picker.theme = MenuStyle.theme()
 	add_child(_picker)
+	var column := VBoxContainer.new()
+	_picker.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	_picker_title = Label.new()
+	_picker_title.uppercase = true
+	_picker_title.theme_type_variation = "LeadLabel"
+	_picker_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.add_child(_picker_title)
+	_picker_list = VBoxContainer.new()
+	_picker_sort = CreationSort.button(CreationSort.reorder.bind(_picker_list))
+	header.add_child(_picker_sort)
+	header.add_child(MenuStyle.link("Close", _picker.hide, "close"))
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
-	scroll.custom_minimum_size = Vector2(520, 520)
+	scroll.custom_minimum_size = Vector2(520, 460)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_picker.add_child(scroll)
-	_picker_list = VBoxContainer.new()
+	column.add_child(scroll)
 	_picker_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(_picker_list)
 
@@ -638,8 +654,10 @@ func _pick() -> void:
 	if not Game.net.is_host():
 		return
 	for child in _picker_list.get_children():
+		_picker_list.remove_child(child)
 		child.queue_free()
 	if Game.net.settings.mode == NetSession.CUP:
+		_picker_title.text = "Pick a cup"
 		_picker_list.add_child(MenuStyle.heading("The game's cups"))
 		for cup in GrandPrix.cups():
 			_picker_list.add_child(_choice(cup.name, {"cup": _game_cup(cup)}))
@@ -653,8 +671,9 @@ func _pick() -> void:
 					# A cup of yours brings the items it was made with.
 					if mine.items != null:
 						changes["items"] = mine.items.duplicate()
-					_picker_list.add_child(_choice(mine.name, changes))
+					_saved_choice(path, mine.name, mine.made_by, changes)
 	else:
+		_picker_title.text = "Pick a course"
 		for cup in GrandPrix.cups():
 			_picker_list.add_child(MenuStyle.heading(cup.name))
 			for id in cup.tracks:
@@ -666,10 +685,19 @@ func _pick() -> void:
 			for path in yours:
 				var mine := CourseDesign.load_file(path)
 				if mine != null and mine.problems().is_empty():
-					_picker_list.add_child(_choice(mine.name, {"course": mine.to_dict(), "laps": mine.laps}))
+					_saved_choice(path, mine.name, mine.made_by, {"course": mine.to_dict(), "laps": mine.laps})
+	_picker_sort.visible = _picker_list.get_children().filter(func(c): return c.has_meta("sort_path")).size() > 1
+	CreationSort.reorder(_picker_list)
 	_picker.popup_centered()
-	# The old list is only freed at the end of the frame.
 	PadFocus.focus_first.call_deferred(_picker_list)
+
+
+func _saved_choice(path: String, title: String, author: String, changes: Dictionary) -> void:
+	var button := _choice(title, changes)
+	button.set_meta("sort_path", path)
+	button.set_meta("sort_name", title)
+	button.set_meta("sort_author", author)
+	_picker_list.add_child(button)
 
 
 func _choice(label: String, changes: Dictionary) -> Button:

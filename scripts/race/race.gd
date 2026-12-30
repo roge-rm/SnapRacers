@@ -122,6 +122,10 @@ var items: Variant = null
 var builder: TrackBuilder
 ## The course's id, for records.
 var track_id := ""
+## Weekly time trials have their own records and ghosts. Practice has no attempt.
+var weekly_event := {}
+var weekly_attempt := {}
+var weekly_result := {}
 ## After a time trial, whether you set a new best time and a new best lap.
 var new_records := [false, false]
 var previous_time := 0.0
@@ -193,7 +197,7 @@ func _ready() -> void:
 	elif gp:
 		mirrored = Game.grand_prix.mirrored
 		reversed = Game.grand_prix.reversed
-	else:
+	elif weekly_event.is_empty():
 		mirrored = Game.mirrored()
 		reversed = Game.reversed()
 	track.apply_layout(mirrored, reversed)
@@ -202,6 +206,10 @@ func _ready() -> void:
 	track.racing_line()
 	track_id = Tracks.id_of(Game.track_path)
 	laps = 1000000 if mode == Game.MODE_PRACTICE else track.laps
+	if not weekly_event.is_empty():
+		track_id = "weekly/" + str(weekly_event.week)
+		laps = int(weekly_event.laps)
+		items = []
 	difficulty = Game.grand_prix.difficulty if mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null else Game.difficulty()
 	if conditions == null:
 		conditions = conditions_for(track, mode)
@@ -244,7 +252,9 @@ func _ready() -> void:
 			entries.append({ "identity": "ai:" + drivers[i], "name": who.name, "design": design, "who": who, "rank": ranks.get(drivers[i], i) })
 		if people > 1:
 			entries.append({ "identity": "player:1", "name": Game.player_two_name(), "design": Game.player_two_design(), "who": Game.race_driver(1), "human": 1 })
-	entries.append({ "identity": "player:0", "name": Game.player_one_name() if people > 1 else Game.player_name(), "design": Game.chosen_design(), "who": Game.race_driver(0), "human": 0 })
+	var kart := Game.chosen_design() if weekly_event.is_empty() else Game.stock_kart(weekly_event.kart)
+	var driver := Game.race_driver(0) if weekly_event.is_empty() else Game.roster_driver(weekly_event.driver)
+	entries.append({ "identity": "player:0", "name": Game.player_one_name() if people > 1 else Game.player_name(), "design": kart, "who": driver, "human": 0 })
 	var names := Game.grand_prix.race_names if mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null else RaceNames.new()
 	names.assign(entries)
 	if mode == Game.MODE_GRAND_PRIX and Game.grand_prix != null:
@@ -346,7 +356,7 @@ func _finish_setting_up(people: int) -> void:
 		add_child(ghost_run)
 	# A debug switch for testing on a device. If there's a file called
 	# autopilot in the app's data folder, the AI drives your kart.
-	if (OS.is_debug_build() and FileAccess.file_exists("user://autopilot")) or FileAccess.file_exists("user://perflog"):
+	if weekly_event.is_empty() and ((OS.is_debug_build() and FileAccess.file_exists("user://autopilot")) or FileAccess.file_exists("user://perflog")):
 		var driver := AIDriver.new()
 		driver.kart = player.kart
 		driver.track = track
@@ -510,7 +520,7 @@ func _add_view(racer: Racer, world_parent: Node, layer: CanvasLayer) -> void:
 	racer_hud.touch = touch
 	input.touch = touch
 	racer.hud = racer_hud
-	racer_hud.again_pressed.connect(func() -> void: Game.show_race())
+	racer_hud.again_pressed.connect(_restart)
 	racer_hud.garage_pressed.connect(Game.show_garage)
 	racer_hud.menu_pressed.connect(leave)
 	racer_hud.next_pressed.connect(func() -> void:
@@ -708,8 +718,6 @@ func _physics_process(delta: float) -> void:
 			racer.road_offset = racer.offset
 			racer.road_across = across
 		if started:
-			if boxes != null and not kart.remote:
-				boxes.collect(kart)
 			var was_done := racer.progress.finished
 			var was_lap := racer.progress.current_lap()
 			# Over the finish it has to be on the road or its runoff, so a cut
@@ -717,6 +725,8 @@ func _physics_process(delta: float) -> void:
 			# waits short of the line.
 			if by_road or not racer.progress.would_finish(racer.offset):
 				racer.progress.update(racer.offset, time)
+			if boxes != null and not kart.remote and racer.progress.has_crossed_start():
+				boxes.collect(kart)
 			if racer.player and not racer.progress.finished and racer.progress.current_lap() > was_lap:
 				Sounds.play("fx/final_lap" if racer.progress.current_lap() == laps else "fx/lap")
 			if racer.progress.finished and not was_done:
@@ -998,7 +1008,13 @@ func _loop_coming(offset: float) -> bool:
 ## Once you're over the line the AI takes your kart home, so it doesn't just
 ## stop in everyone's way.
 func _player_finished(racer: Racer) -> void:
-	if mode == Game.MODE_TIME_TRIAL:
+	if not weekly_event.is_empty():
+		if racer.ai != null or FileAccess.file_exists("user://perflog") or FileAccess.file_exists("user://autopilot"):
+			weekly_attempt = {}
+		weekly_result = Game.weekly.finish(weekly_event, weekly_attempt, racer.progress.finish_time, racer.progress.lap_times)
+		if ghost_run != null and not weekly_attempt.is_empty():
+			ghost_run.save()
+	elif mode == Game.MODE_TIME_TRIAL:
 		var best_lap: float = racer.progress.lap_times.min() if not racer.progress.lap_times.is_empty() else 0.0
 		var layout := Records.layout_key(track.reversed, track.mirrored)
 		previous_time = Records.best_time(track_id, layout)
@@ -1280,9 +1296,7 @@ func open_menu(racer: Racer) -> void:
 	menu.focus_on_open = true
 	menu.can_restart = mode != Game.MODE_GRAND_PRIX and not Game.net.is_online()
 	menu.resume_pressed.connect(close_menu.bind(racer))
-	menu.restart_pressed.connect(func() -> void:
-		get_tree().paused = false
-		Game.show_race())
+	menu.restart_pressed.connect(_restart)
 	menu.quit_pressed.connect(func() -> void:
 		get_tree().paused = false
 		leave())
@@ -1301,6 +1315,22 @@ func open_menu(racer: Racer) -> void:
 		other.input.camera_controls_enabled = false
 	_menus[racer] = menu
 	_update_pause()
+
+
+func _restart() -> void:
+	if weekly_event.is_empty():
+		get_tree().paused = false
+		Game.show_race()
+	elif menu_open(player):
+		# Resuming frees this menu and cancels the pending restart.
+		var menu: RaceMenu = _menus[player]
+		menu.restart.disabled = true
+		menu.restart.text = "Starting..."
+		Game.weekly.race_again(menu, weekly_event, weekly_attempt.is_empty(), func(message: String) -> void:
+			close_menu(player)
+			player.hud.flash(message))
+	else:
+		player.hud.weekly_retry()
 
 
 ## Closes this player's menu, or while the race is paused, the one menu.

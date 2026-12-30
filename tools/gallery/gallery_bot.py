@@ -22,6 +22,7 @@ Python 3 standard library only.
 import argparse
 import base64
 import datetime
+import hashlib
 import http.client
 import io
 import json
@@ -58,8 +59,8 @@ RUN_BUDGET = 20 * 60    # seconds for a publish run; the unit's TimeoutStartSec 
 FLAG_RETRY = 86400      # seconds before a failed reaction is tried again
 DISCORD_EPOCH = 1420070400000
 CODE_RE = re.compile(r"SNAPRACERS:[A-Za-z0-9+/=_-]+\.")
-POST_KEYS = ("id", "title", "by", "posted", "added", "items")
-ITEM_FILE_RE = re.compile(r"^\d+(-\d+)?\.json$")
+POST_KEYS = ("id", "title", "by", "posted", "added", "uploaded", "first_posted", "updated", "items")
+ITEM_FILE_RE = re.compile(r"^\d+(-\d+(-[0-9a-f]{16})?)?\.json$")
 DONE_FILE_RE = re.compile(r"^\d+\.json$")
 
 DEFAULTS = {
@@ -761,7 +762,7 @@ class OutOfTime(Exception):
 
 def index_bytes(state):
     posts = sorted(state.items.values(), key=lambda p: p["posted"], reverse=True)
-    posts = [{k: p[k] for k in POST_KEYS} for p in posts]
+    posts = [{k: p[k] for k in POST_KEYS if k in p} for p in posts]
     return json.dumps({"version": 2, "posts": posts}, indent=1).encode()
 
 
@@ -890,11 +891,85 @@ def check_post(q, checker, deadline, run_end, clock):
         if clean is None or clean in seen_clean:
             continue
         seen_clean.add(clean)
-        rel = "items/%s-%d.json" % (q["id"], len(items) + 1)
+        digest = hashlib.sha256(clean).hexdigest()[:16]
+        rel = "items/%s-%d-%s.json" % (q["id"], len(items) + 1, digest)
         items.append({"kind": res["kind"], "name": res["name"], "about": res.get("about", ""),
                       "game": res["game"], "file": rel, "size": len(clean)})
+        if res.get("signature"):
+            items[-1]["signature"] = res["signature"]
         files[rel] = clean
     return items, files
+
+
+def fill_signatures(out, items, checker, deadline, clock):
+    """Check older files once so players can see what they already have."""
+    for item in items:
+        if item.get("signature"):
+            continue
+        if clock() >= deadline:
+            break
+        try:
+            with open(os.path.join(out, item["file"]), "rb") as f:
+                result, clean = checker.run(f.read())
+        except (OSError, CheckerError):
+            continue
+        if clean and result.get("signature"):
+            item["signature"] = result["signature"]
+
+
+def keep_versions(previous, items):
+    """Match unchanged designs first, then unique names within a kind."""
+    old = [i for i in previous if i.get("signature")]
+    new = [i for i in items if i.get("signature")]
+    for field in ("signature", "name", "kind"):
+        def key(i):
+            return i["kind"], i[field].casefold()
+        for item in new.copy():
+            matches = [i for i in old if key(i) == key(item)]
+            if len(matches) != 1 or sum(key(i) == key(item) for i in new) != 1:
+                continue
+            before = matches[0]
+            history = [before["signature"]] + before.get("previous", [])
+            history = [v for v in dict.fromkeys(history) if v != item["signature"]]
+            if history:
+                item["previous"] = history[:8]
+            old.remove(before)
+            new.remove(item)
+
+
+def same_items(out, previous, items, files):
+    if len(previous) != len(items):
+        return False
+    for old, new in zip(previous, items):
+        if old["file"] == new["file"]:
+            continue
+        # Older gallery URLs have no content hash.
+        if old["file"].count("-") == 2:
+            return False
+        try:
+            with open(os.path.join(out, old["file"]), "rb") as f:
+                if f.read() != files[new["file"]]:
+                    return False
+        except FileNotFoundError:
+            return False
+    return True
+
+
+def post_dates(out, previous, post, q, files):
+    if not previous:
+        return {"uploaded": post["posted"]}
+    dates = {}
+    if "uploaded" in previous:
+        dates["uploaded"] = previous["uploaded"]
+    else:
+        # Older entries only tell us when the listed message was posted.
+        dates["first_posted"] = min(previous.get("first_posted", previous["posted"]), post["posted"])
+    if not same_items(out, previous["items"], post["items"], files):
+        message = {"timestamp": post["posted"], "edited_timestamp": q.get("edited")}
+        dates["updated"] = iso(counted_time(message))
+    elif "updated" in previous:
+        dates["updated"] = previous["updated"]
+    return dates
 
 
 def publish(cfg, checker, state, now=None, dry=False, clock=time.monotonic):
@@ -995,15 +1070,23 @@ def publish(cfg, checker, state, now=None, dry=False, clock=time.monotonic):
         if not items:
             reject(tid, q, "nothing good in it")
             continue
-        state.items[tid] = {
+        post = {
             "id": tid, "title": str(q.get("title", ""))[:120], "by": q.get("by", ""),
             "posted": q.get("posted", iso(now)), "added": iso(now), "items": items, "key": key,
         }
+        if tid in state.items:
+            old_items = state.items[tid]["items"]
+            fill_signatures(cfg["output_dir"], old_items, checker, run_end, clock)
+            keep_versions(old_items, items)
+        post.update(post_dates(cfg["output_dir"], state.items.get(tid), post, q, files))
+        state.items[tid] = post
         decide(tid, q, "listed", "")
         changes.append("add %s: %d items" % (tid, len(items)))
         save([tid], files)
         q = files = None
 
+    for post in state.items.values():
+        fill_signatures(cfg["output_dir"], post["items"], checker, run_end, clock)
     save([])
     return changes
 

@@ -213,5 +213,14 @@ func _race_without_items() -> void:
 		else:
 			check(race.items == Powerups.kinds() and race.boxes.spots.size() > 0 and race.has_items(), "all items puts the boxes out (%d)" % race.boxes.spots.size())
 			check(slots.visible, "with the power-up boxes in the HUD")
+			var kart := race.racers[0].kart
+			race.boxes.spots[0] = kart.global_transform
+			race.time = 0.0
+			await frames(3)
+			check(race.started and kart.pickups == 0 and race.boxes.there(0), "a box on the grid stays put after GO")
+			kart.global_transform = race.track.place_at(2.0, 0.05)
+			race.boxes.spots[0] = kart.global_transform
+			await frames(3)
+			check(kart.pickups == 1 and not race.boxes.there(0), "the kart can take a box just over the start line")
 		Game.show_menu()
 		await frames(3)

@@ -1,6 +1,8 @@
 class_name KartPicker
 extends Control
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 ## Pick a kart before a race. Your karts come first: the one in the garage,
 ## the ones you've saved and a last card to make a new one. Then the stock
 ## karts. Each card has a picture of the kart, its name and its weight, and
@@ -144,11 +146,20 @@ func _ready() -> void:
 	var sections := VBoxContainer.new()
 	sections.add_theme_constant_override("separation", 8)
 	column.add_child(sections)
-	sections.add_child(MenuStyle.heading("Your karts"))
 	yours = _grid()
+	if entries.size() > 2:
+		MenuStyle.page_action(column, CreationSort.button(CreationSort.reorder.bind(yours), false))
+	sections.add_child(MenuStyle.heading("Your karts"))
 	sections.add_child(yours)
 	for entry in entries:
-		yours.add_child(_card(entry[0], entry[1]))
+		var card := _card(entry[0], entry[1])
+		if entry[0] != Game.OWN_KART:
+			card.set_meta("sort_author", "")
+			card.set_meta("sort_path", KartDesign.path_for_key(entry[0]))
+			if entry[1] != null:
+				card.set_meta("sort_name", entry[1].name)
+		yours.add_child(card)
+	CreationSort.reorder(yours)
 	new_card = _new_card()
 	yours.add_child(new_card)
 	sections.add_child(MenuStyle.heading("Stock karts"))
@@ -264,6 +275,9 @@ func _put_in_header(row: HBoxContainer, outer: VBoxContainer) -> void:
 	var margin := MenuStyle.page_margin(outer)
 	var fit := func() -> void:
 		var room := MenuStyle.page_room(outer) - row.get_combined_minimum_size().x - back.get_combined_minimum_size().x - header.get_theme_constant("separation") * 3
+		for action in header.get_children():
+			if action.has_meta("page_action"):
+				room -= action.get_combined_minimum_size().x + header.get_theme_constant("separation")
 		MenuStyle.fit_ribbon(title_box, title, room)
 	margin.resized.connect(fit)
 	margin.theme_changed.connect(fit)

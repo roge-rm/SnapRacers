@@ -299,10 +299,7 @@ func _ready() -> void:
 	for place in 3:
 		var x: float = ACROSS[place] * STEP_WIDTH
 		var height: float = top + HEIGHTS[place]
-		_box(kit, Vector3(x, bottom, 0.0), Vector3(STEP_WIDTH, height - bottom, STEP_DEPTH), _step_tint(), SceneryKit.BRICK)
-		# A medal stripe above the digits, with a dark edge for pale cups.
-		_box(kit, Vector3(x, height - 0.04, 0.0), Vector3(STEP_WIDTH + 0.02, 0.04, STEP_DEPTH + 0.02), DARK, SceneryKit.PLAIN)
-		_box(kit, Vector3(x, height - 0.03, 0.0), Vector3(STEP_WIDTH + 0.03, 0.03, STEP_DEPTH + 0.03), MEDAL_TRIM[place], SceneryKit.PLAIN)
+		_step(kit, place, x, bottom, height)
 		_number(kit, place + 1, Vector3(x, height - HEIGHTS[place] * 0.5, STEP_DEPTH * 0.5), ink)
 	kit.build(self)
 
@@ -569,6 +566,13 @@ func _box(kit: SceneryKit, bottom: Vector3, size: Vector3, tint: Color, surface:
 	at.y = bottom.y
 	var turned := size if facing % 2 == 0 else Vector3(size.z, size.y, size.x)
 	kit.box(at, turned, tint, surface, false)
+
+
+func _step(kit: SceneryKit, place: int, x: float, bottom: float, height: float) -> void:
+	_box(kit, Vector3(x, bottom, 0.0), Vector3(STEP_WIDTH, height - bottom, STEP_DEPTH), _step_tint(), SceneryKit.BRICK)
+	# Keep the medal stripe and its dark edge below the brick top.
+	_box(kit, Vector3(x, height - 0.04, 0.0), Vector3(STEP_WIDTH + 0.02, 0.02, STEP_DEPTH + 0.02), DARK, SceneryKit.PLAIN)
+	_box(kit, Vector3(x, height - 0.03, 0.0), Vector3(STEP_WIDTH + 0.03, 0.025, STEP_DEPTH + 0.03), MEDAL_TRIM[place], SceneryKit.PLAIN)
 
 
 ## A number on a step's front, its middle at `at`, in squares standing a

@@ -50,6 +50,11 @@ func lap_started() -> float:
 	return _lap_started
 
 
+## Stays true even if the kart backs over the line.
+func has_crossed_start() -> bool:
+	return _crossed
+
+
 ## The fastest lap so far, or 0 before the first one's done.
 func best_lap() -> float:
 	return lap_times.min() if not lap_times.is_empty() else 0.0

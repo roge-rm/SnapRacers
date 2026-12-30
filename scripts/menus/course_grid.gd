@@ -8,6 +8,8 @@ extends Control
 ## courses the same way, and a card to add one you've been
 ## sent.
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 ## The cup id for the courses you've built.
 const YOURS := "yours"
 const GAP := 16
@@ -65,6 +67,9 @@ func _ready() -> void:
 		card.custom_minimum_size.x = card_width
 		_grid.add_child(card)
 	if cup == YOURS:
+		if paths.size() > 1:
+			MenuStyle.page_action(column, CreationSort.button(CreationSort.reorder.bind(_grid)))
+			CreationSort.reorder(_grid)
 		var add := MenuCard.new()
 		add.set_meta("add", true)
 		add.content.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -82,7 +87,7 @@ func _ready() -> void:
 	margin.resized.connect(_fit)
 	margin.theme_changed.connect(_fit)
 	_fit()
-	PadFocus.focus_first(self)
+	PadFocus.focus_first(_grid)
 
 
 ## Cards share the room inside the margins evenly.
@@ -112,6 +117,8 @@ static func preview_card(path: String, colour: Color) -> MenuCard:
 	var outline := CourseOutline.of(path)
 	var card := MenuCard.new(colour)
 	card.set_meta("track", path)
+	card.set_meta("sort_path", path)
+	card.set_meta("sort_name", outline.name)
 	card.set_meta("sound", "fx/pick")
 	var view := CourseOutlineView.new(path, colour)
 	view.thickness = 4.0

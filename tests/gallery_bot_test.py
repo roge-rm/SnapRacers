@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools", "galle
 import gallery_bot as gb  # noqa: E402
 
 STUB = r'''
-import json, sys
+import hashlib, json, sys
 a = sys.argv
 game = open(a[1]).read().strip()
 i = a.index("--check-gallery")
@@ -26,7 +26,7 @@ name = "file" if text.lstrip().startswith("{") else "code"
 if "v2" in text:
     name += "2"
 open(a[i + 2], "w").write(json.dumps({"clean": name, "src": text}))
-print(json.dumps({"ok": True, "kind": "course", "name": name, "about": "", "game": game}))
+print(json.dumps({"ok": True, "kind": "course", "name": name, "about": "", "game": game, "signature": hashlib.md5(text.encode()).hexdigest()}))
 '''
 
 DAY = 86400
@@ -173,6 +173,10 @@ class Base(unittest.TestCase):
         d = os.path.join(self.cfg["output_dir"], "items")
         return sorted(os.listdir(d)) if os.path.isdir(d) else []
 
+    def check_files(self):
+        expected = [os.path.basename(i["file"]) for post in self.index()["posts"] for i in post["items"]]
+        self.assertEqual(self.files(), sorted(expected))
+
     def flags(self, dry=False):
         state = gb.FetchState(self.cfg["fetch_state"])
         return gb.update_flags(self.cfg, self.api, state, now=self.now, dry=dry)
@@ -223,7 +227,7 @@ class FetchTest(Base):
         self.post(1, 9, msg(1, text))
         self.run_bot()
         self.assertEqual(self.names("1"), ["code"] * 5)
-        self.assertEqual(self.files(), ["1-%d.json" % n for n in range(1, 6)])
+        self.check_files()
 
     def test_json_attachments_and_a_code_together(self):
         self.api.files["u1"] = b'{"a": 1}'
@@ -242,7 +246,7 @@ class FetchTest(Base):
         self.post(1, 9, msg(1, "", [att("many.zip", "z", len(data))]))
         self.run_bot()
         self.assertEqual(self.names("1"), ["file", "file2"])
-        self.assertEqual(self.files(), ["1-1.json", "1-2.json"])
+        self.check_files()
         self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "x")))
         self.assertFalse(os.path.exists(os.path.join(self.cfg["output_dir"], "..", "x")))
 
@@ -333,6 +337,64 @@ class FetchTest(Base):
         self.assertEqual(self.names("1"), ["code2"])
         self.assertEqual(self.index()["posts"][0]["posted"], gb.iso(NOW - 2 * DAY))
 
+    def test_same_size_update_and_caption_edit(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:aa.", age=20))
+        self.run_bot()
+        first = self.index()["posts"][0]
+        self.api.messages["1"].append(msg(2, "SNAPRACERS:bb.", age=10))
+        self.run_bot()
+        second = self.index()["posts"][0]
+        self.assertEqual(second["uploaded"], first["uploaded"])
+        self.assertEqual(second["updated"], gb.iso(NOW - 10 * DAY))
+        self.assertEqual(second["items"][0]["previous"], [first["items"][0]["signature"]])
+        self.assertNotEqual(second["items"][0]["file"], first["items"][0]["file"])
+        self.assertEqual(second["items"][0]["size"], first["items"][0]["size"])
+        self.check_files()
+        self.api.messages["1"][-1] = msg(2, "caption SNAPRACERS:bb.", age=10, edited=gb.iso(NOW - 8 * DAY))
+        self.run_bot()
+        third = self.index()["posts"][0]
+        self.assertEqual(third["items"], second["items"])
+        self.assertEqual(third["updated"], second["updated"])
+
+    def test_older_downloads(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:aa.", age=20))
+        self.run_bot()
+        state = gb.CheckState(self.cfg["check_state"])
+        del state.items["1"]["items"][0]["signature"]
+        state.save()
+        self.publish()
+        self.assertTrue(self.index()["posts"][0]["items"][0]["signature"])
+        old = [{"name": "A", "kind": "kart", "signature": "1"},
+               {"name": "B", "kind": "kart", "signature": "2", "previous": ["0"]}]
+        new = [dict(old[1], signature="3", previous=[]), old[0].copy()]
+        gb.keep_versions(old, new)
+        self.assertEqual(new[0]["previous"], ["2", "0"])
+        self.assertNotIn("previous", new[1])
+
+    def test_legacy_post(self):
+        self.post(1, 20, msg(1, "SNAPRACERS:aa.", age=20))
+        self.run_bot()
+        state = gb.CheckState(self.cfg["check_state"])
+        old = state.items["1"]
+        del old["uploaded"]
+        item = old["items"][0]
+        out = self.cfg["output_dir"]
+        os.rename(os.path.join(out, item["file"]), os.path.join(out, "items/1-1.json"))
+        item["file"] = "items/1-1.json"
+        state.save()
+        self.api.messages["1"].append(msg(2, "SNAPRACERS:aa.", age=10))
+        self.run_bot()
+        post = self.index()["posts"][0]
+        self.assertNotIn("uploaded", post)
+        self.assertNotIn("updated", post)
+        self.assertEqual(post["first_posted"], old["posted"])
+        self.check_files()
+        self.api.messages["1"].append(msg(3, "SNAPRACERS:bb.", age=8))
+        self.run_bot()
+        post = self.index()["posts"][0]
+        self.assertEqual(post["updated"], gb.iso(NOW - 8 * DAY))
+        self.assertEqual(post["first_posted"], old["posted"])
+
     def test_edit_of_the_listed_message_waits_its_own_week(self):
         self.post(1, 9, msg(1, "SNAPRACERS:abc."))
         self.run_bot()
@@ -342,6 +404,7 @@ class FetchTest(Base):
         self.now = NOW + 7.1 * DAY
         self.run_bot()
         self.assertEqual(self.names("1"), ["code2"])
+        self.assertEqual(self.index()["posts"][0]["updated"], gb.iso(NOW))
 
     def test_fewer_items_in_the_new_version_deletes_files(self):
         self.post(1, 20, msg(1, "SNAPRACERS:a1. SNAPRACERS:a2. SNAPRACERS:a3."))
@@ -349,7 +412,7 @@ class FetchTest(Base):
         self.assertEqual(len(self.files()), 3)
         self.api.messages["1"].append(msg(10, "SNAPRACERS:v2.", age=8))
         self.run_bot()
-        self.assertEqual(self.files(), ["1-1.json"])
+        self.check_files()
 
     def test_deleting_the_listed_message_takes_it_down(self):
         self.post(1, 9, msg(1, "", [att("p.png", "u")]), msg(10, "SNAPRACERS:abc.", age=9))
@@ -597,16 +660,18 @@ class PublishTest(Base):
         self.assertEqual(idx["version"], 2)
         posts = idx["posts"]
         self.assertEqual([p["id"] for p in posts], ["2", "1"])
-        self.assertEqual(set(posts[0]), {"id", "title", "by", "posted", "added", "items"})
+        self.assertEqual(set(posts[0]), {"id", "title", "by", "posted", "added", "uploaded", "items"})
         self.assertEqual(posts[0]["title"], "Post 2")
         self.assertEqual(len(posts[1]["title"]), 120)
         self.assertEqual(posts[1]["by"], "uu")
         self.assertEqual(posts[0]["by"], "Sam")
         self.assertEqual(posts[0]["posted"], gb.iso(NOW - 8 * DAY))
+        self.assertEqual(posts[0]["uploaded"], gb.iso(NOW - 8 * DAY))
+        self.assertEqual(posts[0]["added"], gb.iso(NOW))
         self.assertEqual(len(posts[0]["items"]), 2)
         item = posts[0]["items"][0]
-        self.assertEqual(set(item), {"kind", "name", "about", "game", "file", "size"})
-        self.assertEqual(item["file"], "items/2-1.json")
+        self.assertEqual(set(item), {"kind", "name", "about", "game", "file", "size", "signature"})
+        self.assertRegex(item["file"], r"^items/2-1-[0-9a-f]{16}\.json$")
         with open(os.path.join(self.cfg["output_dir"], item["file"])) as f:
             self.assertEqual(json.load(f)["clean"], "code")
         self.assertEqual(item["size"], os.path.getsize(os.path.join(self.cfg["output_dir"], item["file"])))
@@ -652,7 +717,8 @@ class PublishTest(Base):
         self.api.messages["1"].append(msg(10, "SNAPRACERS:bad.", age=8))
         self.run_bot()
         self.assertEqual(self.names("1"), ["code"])
-        self.assertEqual(self.files(), ["1-1.json"])
+        self.check_files()
+        self.assertNotIn("updated", self.index()["posts"][0])
         self.assertEqual(gb.CheckState(self.cfg["check_state"]).decided["1"]["outcome"], "rejected")
 
     def test_checker_crash_gives_up_after_three(self):

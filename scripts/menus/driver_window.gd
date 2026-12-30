@@ -56,6 +56,9 @@ func _ready() -> void:
 	column.add_child(scroll)
 	grid = DriverGrid.new(_current, _taken_by_p1, _player, _can_make)
 	scroll.add_child(grid)
+	if grid.sort_button != null:
+		top.add_child(grid.sort_button)
+		top.move_child(grid.sort_button, -2)
 	grid.picked.connect(func(key: String) -> void:
 		hide()
 		picked.emit(key))

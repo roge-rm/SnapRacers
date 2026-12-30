@@ -53,6 +53,8 @@ func _ready() -> void:
 		if _new.is_valid():
 			_new.call())
 	column.add_child(grid)
+	if grid.sort_button != null:
+		MenuStyle.page_action(column, grid.sort_button)
 	# The margins grow to clear a camera hole, which changes the room.
 	var margin := MenuStyle.page_margin(column)
 	var fit := func() -> void:

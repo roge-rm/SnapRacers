@@ -1,6 +1,8 @@
 class_name DriverGrid
 extends VBoxContainer
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 ## One grid of drivers, starting with your own (the
 ## one on the driver screen), the ones you've saved and a last card to make a
 ## new one. Stock drivers fill the rest of the row. Each card has a picture of the driver
@@ -35,6 +37,7 @@ var _can_make := true
 var _portraits: DriverPortraits
 ## Which cards show which picture, as look key -> [card, ...].
 var _waiting := {}
+var sort_button: Button
 var _grid: GridContainer
 var _stock_twin := ""
 
@@ -146,6 +149,9 @@ func _ready() -> void:
 		_add(key, designs[key])
 	if make:
 		_grid.add_child(_new_card())
+	if cards.keys().filter(func(key: String) -> bool: return key.begins_with(CharacterDesign.SAVED_KEY)).size() > 1:
+		CreationSort.reorder(_grid)
+		sort_button = CreationSort.button(CreationSort.reorder.bind(_grid), false)
 	mark(_current if cards.has(_current) or _current == _stock_twin else CharacterDesign.OWN_KEY)
 	_scroll_to_marked()
 
@@ -200,6 +206,9 @@ func _add(key: String, design: CharacterDesign) -> void:
 		weight = "Yours · " + weight
 	elif key.begins_with(CharacterDesign.SAVED_KEY):
 		weight = "Saved · " + weight
+		card.set_meta("sort_author", "")
+		card.set_meta("sort_path", "%s/%s.json" % [CharacterDesign.SAVE_DIR, key.trim_prefix(CharacterDesign.SAVED_KEY)])
+		card.set_meta("sort_name", design.name)
 	card.get_node("Box").add_child(weight_label(weight))
 	if key == _taken_by_p1 and _player == 2:
 		card.add_child(_p1_tag())

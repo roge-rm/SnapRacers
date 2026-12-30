@@ -374,6 +374,17 @@ func _your_cups_scroll() -> void:
 	var mine_cards := grid._grid.get_children().filter(func(c): return str(c.get_meta("cup", "")).begins_with("mine_"))
 	check(mine_cards.size() >= 13, "all thirteen are there (%d)" % mine_cards.size())
 	check(grid._grid.get_child_count() == mine_cards.size() + 2, "with Make a cup and Add a cup after them")
+	check(grid._sort.visible, "Your cups has Sort")
+	grid._sort.pressed.emit()
+	var choices := grid._sort.get_child(0).get_child(0)
+	choices.get_child(1).pressed.emit()
+	await frames(2)
+	var ordered := grid._grid.get_children().map(func(c): return c.get_meta("sort_path", "")).filter(func(p): return p in paths)
+	var reversed := paths.duplicate()
+	reversed.reverse()
+	check(ordered == reversed and grid._grid.get_child(-1).has_meta("add") and grid._grid.get_child(-2).has_meta("make"), "Z to A keeps Make and Add at the end")
+	grid._sort.pressed.emit()
+	grid._sort.get_child(0).get_child(0).get_child(0).pressed.emit()
 	var scroll := grid._column.get_parent().get_parent() as ScrollContainer
 	var bar := scroll.get_v_scroll_bar()
 	check(bar.max_value > bar.page + 1.0, "and the page scrolls (%d of %d, screen %s, %d across)" % [bar.page, bar.max_value, grid.size, grid._grid.columns])
@@ -381,6 +392,7 @@ func _your_cups_scroll() -> void:
 	var mine_width: float = grid._grid.get_child(0).size.x
 	grid._turn(CupGrid.WORLD)
 	await frames(3)
+	check(not grid._sort.visible, "World cups keep their race order")
 	check(grid._grid.columns == 4 and absf(grid._pictures[0].size.y - mine_trophy) < 1.0 and absf(grid._grid.get_child(0).size.x - mine_width) < 1.0, "your cups are the size of the game's (trophy %d and %d, card %d and %d)" % [mine_trophy, grid._pictures[0].size.y, mine_width, grid._grid.get_child(0).size.x])
 	for path in paths:
 		DirAccess.remove_absolute(path)

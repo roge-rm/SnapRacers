@@ -47,7 +47,26 @@ func screen() -> Node:
 	return null
 
 
+func _steps() -> void:
+	var podium := Podium.new([], Color.RED, [Vector3.ZERO, 0])
+	for place in 3:
+		var kit := SceneryKit.new()
+		var height: float = Podium.HEIGHTS[place]
+		podium._step(kit, place, 0.0, -0.3, height)
+		var tops := 0
+		for box in kit.boxes:
+			var where: Transform3D = box[0]
+			if where.origin.y + where.basis.y.y * 0.5 >= height - 0.001:
+				tops += 1
+		check(tops == 1, "only one face covers the top of step %d" % (place + 1))
+	podium.free()
+
+
 func _ready() -> void:
+	_steps()
+	if "--steps-only" in OS.get_cmdline_user_args():
+		get_tree().quit(1 if failures > 0 else 0)
+		return
 	OS.add_logger(errors)
 	host = Node.new()
 	add_child(host)

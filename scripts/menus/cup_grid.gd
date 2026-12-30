@@ -19,6 +19,8 @@ extends Control
 ## have picked their karts first (see Game.show_two_setup), so tapping a cup
 ## starts the Grand Prix at once, and Back goes to player 2's kart page.
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 const TROPHIES := { 1: "Gold trophy", 2: "Silver trophy", 3: "Bronze trophy" }
 const MEDALS := UiKit.MEDALS
 ## The pages, the game's cups in two (see "page" in data/grand_prix.json)
@@ -65,6 +67,7 @@ var yours: bool:
 
 var _grid: GridContainer
 var _column: VBoxContainer
+var _sort: Button
 var _conditions_row: HBoxContainer
 ## The arrows on the title.
 var _back_arrow: PageArrow
@@ -116,6 +119,8 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("h_separation", GAP)
 	_grid.add_theme_constant_override("v_separation", GAP)
 	_column.add_child(_grid)
+	_sort = CreationSort.button(CreationSort.reorder.bind(_grid))
+	MenuStyle.page_action(_column, _sort)
 	var pictures := Game.trophy_pictures()
 	pictures.ready_for.connect(_on_picture)
 	# The margins grow to clear a camera hole, which changes the room.
@@ -220,10 +225,19 @@ func _show_page(which: String) -> void:
 			number += 1
 			card.number = "%02d" % number
 			card.tapped.connect(_pick.bind(cup.id))
+	_show_sort()
+	if _sort.visible:
+		CreationSort.reorder(_grid)
 	set_process(not _unchecked.is_empty() or not _waiting_maps.is_empty())
 	_fit()
 	# Again once the new cards are laid out, as the trophies go by their size.
 	_fit.call_deferred()
+
+
+func _show_sort() -> void:
+	# Saved cards come before Make and Add.
+	_sort.visible = yours and _grid.get_child_count() > 1 and _grid.get_child(1).has_meta("sort_path")
+	_fit_header.call_deferred()
 
 
 func _input(event: InputEvent) -> void:
@@ -449,6 +463,9 @@ func _your_cup(mine: CupDesign, path: String, text: String, key: String) -> Menu
 	# Yours are drawn from the copy in the cup, as their files can be gone.
 	var courses := mine.races.map(func(r): return r.from if r.from.begins_with(Tracks.FOLDER) and FileAccess.file_exists(r.from) else r.course)
 	var card := _cup_card(id, mine.name, mine.trophy_spec(), mine.trophy_colour(), courses)
+	card.set_meta("sort_path", path)
+	card.set_meta("sort_name", mine.name)
+	card.set_meta("sort_author", mine.made_by)
 	card.tapped.connect(func() -> void:
 		# One still being checked is waited for.
 		if CupDesign.problem_now(text, key) != "":
@@ -497,6 +514,7 @@ func _drop(card: MenuCard) -> void:
 		_pictures.erase(card.get_meta("trophy"))
 	_grid.remove_child(card)
 	card.queue_free()
+	_show_sort()
 	_fit()
 	if focused and _grid.get_child_count() > 0:
 		(_grid.get_child(0) as Control).grab_focus()

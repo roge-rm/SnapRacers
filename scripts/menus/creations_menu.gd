@@ -1,6 +1,8 @@
 class_name CreationsMenu
 extends Control
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 ## The saved courses, cups, karts and drivers you can change or share.
 
 const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
@@ -20,6 +22,7 @@ var _list_scroll: PictureGrid
 var _status: Label
 var _actions: Array[Button] = []
 var _delete_action: Button
+var _sort: Button
 var _import: Button
 var _rename_dialog: ConfirmationDialog
 var _rename_name: LineEdit
@@ -37,6 +40,8 @@ func _ready() -> void:
 	var column := MenuStyle.page(self, "Creations", go_back, 640.0)
 	# Keep the tabs and actions visible while the saved items scroll.
 	var page_scroll := column.get_parent().get_parent()
+	_sort = CreationSort.button(_resort)
+	MenuStyle.page_action(column, _sort)
 	column.reparent(page_scroll.get_parent())
 	page_scroll.get_parent().remove_child(page_scroll)
 	page_scroll.queue_free()
@@ -103,10 +108,18 @@ func _tab(which: String) -> void:
 	refresh()
 
 
+func _resort() -> void:
+	refresh()
+	_restore_focus()
+
+
 func refresh() -> void:
 	_list_scroll.clear()
 	_rows.clear()
 	_entries = CreationLibrary.entries(kind)
+	_sort.set_meta("authors", kind in [Sharing.CUP, Sharing.COURSE])
+	_sort.disabled = _entries.size() < 2
+	CreationSort.entries(_entries)
 	if not _entries.any(func(entry: Dictionary) -> bool: return entry.path == selected):
 		selected = "" if _entries.is_empty() else str(_entries[0].path)
 	for i in _tabs.size():

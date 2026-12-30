@@ -12,6 +12,7 @@ extends Control
 ## the next race of a Grand Prix or another go at a time trial.
 
 signal again_pressed
+signal post_pressed
 signal garage_pressed
 signal menu_pressed
 signal main_menu_pressed
@@ -117,6 +118,9 @@ var _results_rect := Rect2()
 var _results_column: VBoxContainer
 var _results: ResultsPanel
 var _results_title: Label
+var _post: Button
+var _weekly_busy := false
+var _weekly_note := ""
 var _results_list: GridContainer
 var _field: VBoxContainer
 var _show_ai: Button
@@ -595,7 +599,9 @@ func _process(delta: float) -> void:
 	_fps.text = "%d fps" % Engine.get_frames_per_second()
 	var practice := race.mode == Game.MODE_PRACTICE
 	var trial := race.mode == Game.MODE_TIME_TRIAL
-	if practice or trial:
+	if not race.weekly_event.is_empty():
+		_place.text = "Practice" if race.weekly_attempt.is_empty() else "Weekly"
+	elif practice or trial:
 		_place.text = "Practice" if practice else "Time trial"
 	else:
 		_place.text = "%s / %d" % [ordinal(race.place_of(me)), race.racers.size()]
@@ -622,7 +628,12 @@ func _process(delta: float) -> void:
 	_clock.text = clock(shown)
 	var more := ""
 	var layout := Records.layout_key(race.track.reversed, race.track.mirrored)
-	if trial and race.conditions.records_allowed() and Records.best_time(race.track_id, layout) > 0.0 and not me.progress.finished:
+	if not race.weekly_event.is_empty():
+		if not race.weekly_attempt.is_empty() and not me.progress.finished:
+			var best := Game.weekly.best(race.weekly_event)
+			if best > 0:
+				more = "best %s" % clock(best / 100.0)
+	elif trial and race.conditions.records_allowed() and Records.best_time(race.track_id, layout) > 0.0 and not me.progress.finished:
 		more = "record %s" % clock(Records.best_time(race.track_id, layout))
 	elif (practice or trial) and me.progress.best_lap() > 0.0:
 		more = "best lap %s" % clock(me.progress.best_lap())
@@ -813,6 +824,9 @@ func _build_results() -> void:
 		Game.MODE_TIME_TRIAL:
 			choices = [["Try again", again_pressed], ["Courses", courses_pressed], ["Main menu", main_menu_pressed]]
 			_results_title.text = "Time trial"
+			if not race.weekly_event.is_empty():
+				choices = [["Race again", again_pressed], ["Post time", post_pressed], ["Standings", menu_pressed]]
+				post_pressed.connect(_post_time)
 	# Online, the host moves everyone on once everyone's home, so all you can
 	# do here is leave.
 	if race.net != null:
@@ -841,6 +855,8 @@ func _build_results() -> void:
 			secondary.add_child(button)
 		if signal_to_send == again_pressed:
 			button.set_meta("sound", "race")
+		if signal_to_send == post_pressed:
+			_post = button
 		if signal_to_send == next_pressed:
 			_next = button
 	if secondary.get_parent() == null:
@@ -914,10 +930,57 @@ func _layout_results() -> void:
 		camera.v_offset = 0.0 if side else -(height + 32.0) / size.y * half_height * shown
 
 
+func weekly_retry() -> void:
+	if _weekly_busy:
+		return
+	_weekly_busy = true
+	_weekly_note = "Starting..."
+	Game.weekly.race_again(self, race.weekly_event, race.weekly_attempt.is_empty(), _weekly_done)
+
+
+func _post_time() -> void:
+	if _weekly_busy:
+		return
+	_weekly_busy = true
+	Game.weekly.post_prompt(self, race.weekly_event, _weekly_done)
+
+
+func _weekly_done(message: String) -> void:
+	_weekly_busy = false
+	_weekly_note = message
+	if race.menu_open(me):
+		race.close_menu(me)
+	if not me.progress.finished:
+		flash(message)
+
+
+func _weekly_rows(rows: Array) -> void:
+	var result := race.weekly_result
+	var practice := race.weekly_attempt.is_empty()
+	_results_title.text = "Practice" if practice else "Weekly challenge"
+	_post.visible = not practice and Game.weekly.can_post(race.weekly_event)
+	_post.disabled = _weekly_busy
+	rows.append(["Time", clock(result.time / 100.0)])
+	if not practice:
+		rows.append(["Weekly best", clock(result.best / 100.0)])
+		if result.previous > 0:
+			var gap: int = result.time - result.previous
+			rows.append(["Change", "%+.2f s" % (gap / 100.0)])
+	rows.append(["Best lap", clock(me.progress.best_lap())])
+	if _weekly_note != "":
+		_results_title.text = _weekly_note
+	elif not practice and Game.weekly.ended(race.weekly_event):
+		_results_title.text = "This week's challenge has ended"
+	_results_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
 func _fill_results() -> void:
 	var rows := []
 	var highlight := []
-	if race.mode == Game.MODE_TIME_TRIAL:
+	if not race.weekly_event.is_empty():
+		_weekly_rows(rows)
+		highlight.append(true)
+	elif race.mode == Game.MODE_TIME_TRIAL:
 		var records: Array = race.new_records
 		if records[0] and race.previous_time > 0.0:
 			_results_title.text = "%.2f s faster" % (race.previous_time - me.progress.finish_time)

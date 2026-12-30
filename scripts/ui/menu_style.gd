@@ -435,6 +435,9 @@ static func page(root: Control, heading_text: String, back: Callable, width := 7
 	var fit := func() -> void:
 		var across := margin.get_viewport_rect().size.x - margin.get_theme_constant("margin_left") - margin.get_theme_constant("margin_right")
 		var room := across - back_button.get_combined_minimum_size().x - bars.custom_minimum_size.x - top.get_theme_constant("separation") * 2
+		for action in top.get_children():
+			if action.has_meta("page_action") and action.visible:
+				room -= action.get_combined_minimum_size().x + top.get_theme_constant("separation")
 		fit_ribbon(title_box, str(title_box.get_meta("title", heading_text)), room)
 	title_box.set_meta("fit", fit)
 	margin.resized.connect(fit)
@@ -458,6 +461,16 @@ static func page(root: Control, heading_text: String, back: Callable, width := 7
 	column.add_theme_constant_override("separation", 18)
 	centre.add_child(column)
 	return column
+
+
+## Put a button beside Back before moving the page's scrolling column.
+static func page_action(column: Control, action: Button) -> void:
+	var top := column.get_parent().get_parent().get_parent().get_child(0)
+	action.set_meta("page_action", true)
+	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(action)
+	top.move_child(action, -2)
+	action.visibility_changed.connect(top.get_child(0).get_meta("fit"))
 
 
 static var _ribbon_box: StyleBox

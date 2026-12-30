@@ -3,9 +3,17 @@ extends Control
 
 ## Browse online: shared courses, cups, karts and drivers from the gallery.
 
+const GalleryDownloads = preload("res://scripts/modes/gallery_downloads.gd")
 const GALLERY_URL := "https://play.hunke.ws/gallery/"
 const KINDS := [Sharing.CUP, Sharing.COURSE, Sharing.KART, Sharing.DRIVER]
 const TITLES := ["Cups", "Courses", "Karts", "Drivers"]
+const SORTS := ["Uploaded", "Updated", "Uploader", "Name"]
+static var _pack_sort := "Original"
+static var _pack_reverse := false
+static var _sort_by := "Uploaded"
+static var _reverse := false
+static var _stamp_pattern := RegEx.create_from_string("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$")
+
 const MOST_INDEX_BYTES := 4 << 20
 const MOST_ITEMS := 200
 const MOST_POSTS := 500
@@ -60,6 +68,9 @@ var _fetching := {}
 var _tabs: Array[Button] = []
 var _grid: PictureGrid
 var _search: LineEdit
+var _sort: Button
+var _choices: HFlowContainer
+var _last_focus := ""
 var _post_bar: HBoxContainer
 var _all_posts: Button
 var _post_title: Label
@@ -69,6 +80,9 @@ var _status: Label
 var _preview_name: Label
 var _preview_text: Label
 var _download_all: Button
+var _list_download: Button
+var _listed: Array[Dictionary] = []
+var _last_item := ""
 var _test_drive: Button
 var _drive_path := ""
 var _return_search := ""
@@ -116,14 +130,19 @@ func _ready() -> void:
 		_cache.clear()
 		_cache_base = _base
 	var column := MenuStyle.page(self, "Browse online", go_back, 640.0)
+	_sort = MenuStyle.link("Sort", _toggle_sort)
+	MenuStyle.page_action(column, _sort)
 	var page_scroll := column.get_parent().get_parent()
 	column.reparent(page_scroll.get_parent())
 	page_scroll.get_parent().remove_child(page_scroll)
 	page_scroll.queue_free()
 	column.custom_minimum_size.x = 0.0
 	column.size_flags_vertical = SIZE_EXPAND_FILL
+	var toolbar := HFlowContainer.new()
+	column.add_child(toolbar)
 	var tabs := HBoxContainer.new()
-	column.add_child(tabs)
+	tabs.size_flags_horizontal = SIZE_EXPAND_FILL
+	toolbar.add_child(tabs)
 	for i in KINDS.size():
 		var button := MenuStyle.button(TITLES[i], _tab.bind(KINDS[i]))
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -133,11 +152,25 @@ func _ready() -> void:
 	_search.placeholder_text = "Search"
 	_search.clear_button_enabled = true
 	_search.max_length = 40
-	_search.custom_minimum_size.x = 260.0
+	_search.custom_minimum_size.x = 220.0
+	_search.size_flags_horizontal = SIZE_EXPAND_FILL
 	PadKeyboard.attach(_search)
 	_search.text = _return_search
 	_search.text_changed.connect(_searched)
-	tabs.add_child(_search)
+	var filters := HBoxContainer.new()
+	filters.size_flags_horizontal = SIZE_EXPAND_FILL
+	toolbar.add_child(filters)
+	filters.add_child(_search)
+	_list_download = MenuStyle.option("Download all", _start_all)
+	_list_download.hide()
+	toolbar.add_child(_list_download)
+	_choices = HFlowContainer.new()
+	_choices.hide()
+	column.add_child(_choices)
+	for key in SORTS + ["Original"]:
+		_choices.add_child(MenuStyle.option(key, _change_sort.bind(key)))
+	_choices.add_child(MenuStyle.option("Reverse order", _change_sort.bind("")))
+	_sort_label()
 	_post_bar = HBoxContainer.new()
 	_post_bar.add_theme_constant_override("separation", 12)
 	_post_bar.visible = false
@@ -153,6 +186,9 @@ func _ready() -> void:
 	_post_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	named.add_child(_post_title)
 	_post_by = Label.new()
+	_post_by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_post_by.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_post_by.max_lines_visible = 2
 	named.add_child(_post_by)
 	_download_all = MenuStyle.button("Download all", _start_all)
 	_post_bar.add_child(_download_all)
@@ -207,9 +243,74 @@ func next_tab(by: int) -> void:
 		_tabs[KINDS.find(kind)].grab_focus()
 
 
+func _sort_label() -> void:
+	var key := _pack_sort if opened else _sort_by
+	var reverse := _pack_reverse if opened else _reverse
+	var direction := "Z to A" if reverse else "A to Z"
+	if key in ["Uploaded", "Updated"]:
+		direction = "Oldest first" if reverse else "Newest first"
+	elif key == "Original":
+		direction = "Reversed" if reverse else "Original"
+	_sort.text = "Sort"
+	_sort.tooltip_text = direction if key == "Original" else "%s · %s" % [key, direction]
+	for choice in _choices.get_children():
+		choice.visible = choice.text in ["Name", "Reverse order"] or choice.text in (["Original"] if opened else SORTS)
+		MenuStyle.mark(choice, reverse if choice.text == "Reverse order" else choice.text == key)
+
+
+func _toggle_sort() -> void:
+	_choices.visible = not _choices.visible
+	if PadFocus.using_pad:
+		if _choices.visible:
+			var key := _pack_sort if opened else _sort_by
+			_choices.get_child((SORTS + ["Original"]).find(key)).grab_focus()
+		else:
+			_sort.grab_focus()
+
+
+func _change_sort(key: String) -> void:
+	_choices.hide()
+	if opened:
+		if key == "":
+			_pack_reverse = not _pack_reverse
+		else:
+			_pack_sort = key
+			_pack_reverse = false
+	elif key == "":
+		_reverse = not _reverse
+	else:
+		_sort_by = key
+		_reverse = false
+	_show_list()
+	if PadFocus.using_pad:
+		var card := _grid.card_for(_last_item if opened else _last_focus)
+		if card != null:
+			_focus.call_deferred(card)
+		else:
+			_sort.grab_focus()
+
+
+func _before(a: Dictionary, b: Dictionary) -> bool:
+	var order := 0
+	if _sort_by in ["Uploaded", "Updated"]:
+		var key := "latest" if _sort_by == "Updated" else "first"
+		if (a[key] == "") != (b[key] == ""):
+			return b[key] == ""
+		order = str(b[key]).casecmp_to(a[key])
+	elif _sort_by == "Uploader":
+		order = str(a.by).nocasecmp_to(b.by)
+	else:
+		order = str(a.title).nocasecmp_to(b.title)
+	if order != 0:
+		return order > 0 if _reverse else order < 0
+	var title := str(a.title).nocasecmp_to(b.title)
+	return title < 0 if title != 0 else a.id < b.id
+
+
 func _tab(which: String) -> void:
 	kind = which
 	if _loaded:
+		GalleryDownloads.refresh(kind)
 		_say("")
 	# An open post stays open if it has things of this kind.
 	if opened and _count_of(_post(), kind) == 0:
@@ -277,13 +378,17 @@ func _got_index(ok: bool, body: PackedByteArray) -> void:
 		_retry.grab_focus()
 		return
 	_loaded = true
+	GalleryDownloads.refresh(kind)
 	_posts = []
 	for post in data.posts:
 		var clean := _clean(post)
 		if not clean.is_empty():
 			_posts.append(clean)
-	_posts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.posted) > str(b.posted))
-	_posts = _posts.slice(0, MOST_POSTS)
+	# The cap keeps the newest messages whatever order the player chose.
+	if _posts.size() > MOST_POSTS:
+		_posts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return a.posted > b.posted if a.posted != b.posted else a.id < b.id)
+		_posts.resize(MOST_POSTS)
 	opened = selected_file != "" and kind == Sharing.COURSE
 	_show_list()
 	if opened and not _thing(selected_file).is_empty():
@@ -319,12 +424,43 @@ func _clean(post: Variant) -> Dictionary:
 		if not post.get(key) is String:
 			return {}
 	var things: Array = []
+	var by_name := {}
 	for item in post.items.slice(0, MOST_ITEMS):
 		if _good(item):
+			item.erase("_stock")
+			item.post = post.id
+			var key := "%s/%s" % [item.kind, item.name.to_lower()]
+			item._ambiguous = by_name.has(key)
+			if item._ambiguous:
+				by_name[key]._ambiguous = true
+			by_name[key] = item
 			things.append(item)
 	if things.is_empty():
 		return {}
-	return {"id": post.id, "title": post.title, "by": post.by, "posted": post.posted, "items": things}
+	var posted := _stamp(post.posted)
+	var first := _stamp(post.get("uploaded"))
+	var label := "Uploaded"
+	if first == "":
+		label = "Posted"
+		first = _stamp(post.get("first_posted"))
+		if first == "":
+			first = posted
+	var updated := _stamp(post.get("updated"))
+	if updated <= first:
+		updated = ""
+	return {"id": post.id, "title": post.title, "by": post.by, "posted": posted, "items": things,
+		"first": first, "latest": updated if updated != "" else first,
+		"date": label + " " + first.left(10) if first != "" else "",
+		"change": "Updated " + updated.left(10) if updated != "" else ""}
+
+
+static func _stamp(value: Variant) -> String:
+	if not value is String or value.length() != 20 or _stamp_pattern.search(value) == null:
+		return ""
+	var year := int(value.left(4))
+	var leap := year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+	var days := [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	return value if int(value.substr(8, 2)) <= days[int(value.substr(5, 2)) - 1] else ""
 
 
 func _good(item: Variant) -> bool:
@@ -354,12 +490,25 @@ func _matches(post: Dictionary, words: String) -> bool:
 		return true
 	if _post_matches(post, words):
 		return true
-	return post.items.any(func(item: Dictionary) -> bool: return _name_matches(item, words))
+	return post.items.any(func(item: Dictionary) -> bool: return item.kind == kind and _name_matches(item, words))
+
+
+func _matching_items(post: Dictionary, words: String) -> Array[Dictionary]:
+	var all_names := words == "" or _post_matches(post, words)
+	var items: Array[Dictionary] = []
+	for item: Dictionary in post.items:
+		if item.kind == kind and (all_names or _name_matches(item, words)):
+			items.append(item)
+	return items
 
 
 ## Puts a line of words in place of the cards, or nothing if `note` is "".
 func _clear_list(note: String) -> void:
 	_token += 1
+	_list_download.hide()
+	_listed.clear()
+	if _loaded:
+		_say("")
 	_grid.clear()
 	_rows.clear()
 	_things.clear()
@@ -389,12 +538,15 @@ func _show_list() -> void:
 	for post in _posts:
 		if _count_of(post, kind) > 0 and _matches(post, words):
 			found.append(post)
-	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.posted) > str(b.posted))
+	found.sort_custom(_before)
 	var open := opened and found.any(func(post: Dictionary) -> bool: return post.id == selected)
 	_clear_list("")
 	_shown_posts = found
 	opened = open
+	_sort_label()
+	_sort.visible = true
 	if opened:
+		_choices.hide()
 		_show_post(_post())
 		return
 	if found.is_empty():
@@ -402,17 +554,29 @@ func _show_list() -> void:
 		return
 	var entries: Array[Dictionary] = []
 	for post in found:
-		var count := _count_of(post, kind)
-		var notes := ["by %s" % post.by, "%d %s%s" % [count, SINGULAR[kind], "" if count == 1 else "s"]]
+		var items := _matching_items(post, words)
+		_listed.append({"items": items})
+		var count := items.size()
+		var notes := ["by %s" % post.by]
+		var date: String = post.change if post.change != "" and (_sort_by != "Uploaded" or post.date == "") else post.date
+		if date != "":
+			notes.append(date)
+		notes.append("%d %s%s" % [count, SINGULAR[kind], "" if count == 1 else "s"])
 		entries.append({"kind": kind, "name": post.title, "id": post.id, "post": post.id, "notes": notes})
 	_rows = _grid.add_section("", entries)
 	for i in _rows.size():
 		_rows[i].set_meta("post", found[i].id)
+		# The full date has 166 pixels on the narrowest card.
+		if entries[i].notes.size() == 3:
+			var date := _rows[i].content.get_child(3) as Label
+			date.add_theme_font_size_override("font_size", 15)
+		var id: String = found[i].id
+		_rows[i].focus_entered.connect(func() -> void: _last_focus = id)
 		_rows[i].tooltip_text = "%s by %s" % [found[i].title, found[i].by]
-		for item in found[i].items:
-			if item.kind == kind:
-				_watch(_rows[i], item)
-				break
+		_listed[i].label = _rows[i].content.get_child(-1)
+		_watch(_rows[i], _listed[i].items[0])
+	_list_download.show()
+	_update_list()
 	_grid.pick(selected)
 	_shown()
 
@@ -426,6 +590,7 @@ func _watch(card: MenuCard, item: Dictionary) -> void:
 		_read_saved(item)
 	var found: Dictionary = _cache.get(item.file, {})
 	if found.has("data"):
+		GalleryDownloads.inspect(_base, item, found)
 		_grid.give(card, found.data)
 
 
@@ -472,11 +637,9 @@ func _fetch_ahead() -> bool:
 	var near := _rows.filter(func(card: MenuCard) -> bool: return _grid.near_view(card))
 	var most := clampi(_rows.filter(_grid.in_view).size(), FEWEST_AHEAD, MOST_AHEAD)
 	for card: MenuCard in near:
-		var post := _post_of(str(card.get_meta("post", "")))
+		var row := _listed[_rows.find(card)]
 		var count := 0
-		for item: Dictionary in post.get("items", []):
-			if item.kind != kind:
-				continue
+		for item: Dictionary in row.items:
 			count += 1
 			if count > most:
 				break
@@ -492,13 +655,6 @@ func _fetch_ahead() -> bool:
 				_ensure(item)
 			_tried[item.file] = true
 	return false
-
-
-func _post_of(id: String) -> Dictionary:
-	for post in _shown_posts:
-		if post.id == id:
-			return post
-	return {}
 
 
 ## Keeps a fetched thing, letting the oldest go past MOST_CACHED unless a
@@ -560,6 +716,10 @@ static func _read_file(item: Dictionary, text: String) -> Dictionary:
 func _ahead(item: Dictionary, found: Dictionary) -> void:
 	if not found.has("data"):
 		return
+	var check_list := _list_download.visible and not _busy and GalleryDownloads.status(_base, item) != "have"
+	GalleryDownloads.inspect(_base, item, found)
+	if check_list and GalleryDownloads.status(_base, item) == "have":
+		_update_list()
 	if _watched.has(item.file) and _watched[item.file].cards.any(_grid.in_view):
 		return
 	CreationPictures.later_data(found.kind, found.data)
@@ -575,7 +735,7 @@ func _got(file: String) -> void:
 	var thing := _thing(file)
 	if not thing.is_empty():
 		_refresh(thing)
-		_download_all.disabled = _busy or not _things.any(func(t: Dictionary) -> bool: return t.download.text == "Download")
+		_download_all.disabled = _busy or not _things.any(func(t: Dictionary) -> bool: return not t.download.disabled)
 	if selected_file == file:
 		_set_preview(thing.get("item", {}))
 	if not _fetching.is_empty() or _watched.keys().any(func(f: String) -> bool: return not _cache.has(f)):
@@ -622,7 +782,7 @@ func _focus(control: Control) -> void:
 		return
 	# The grid needs a layout pass before it can scroll to a new card.
 	await get_tree().process_frame
-	if is_instance_valid(control):
+	if is_instance_valid(control) and _grid.is_ancestor_of(control):
 		control.grab_focus()
 		_grid.ensure_control_visible(control)
 
@@ -633,20 +793,26 @@ func _show_post(post: Dictionary) -> void:
 	_info.visible = true
 	_set_preview({})
 	_post_title.text = str(post.title)
-	_post_by.text = "By %s, %s" % [post.by, str(post.posted).substr(0, 10)]
-	# Names that match the search narrow the things, unless the post itself matched.
-	var words := _words()
-	var only_named: bool = words != "" and not _post_matches(post, words) and post.items.any(func(item: Dictionary) -> bool: return item.kind == kind and _name_matches(item, words))
-	var items: Array[Dictionary] = []
+	var details := ["By %s" % post.by]
+	for date in [post.date, post.change]:
+		if date != "":
+			details.append(date)
+	_post_by.text = " · ".join(details)
+	var items := _matching_items(post, _words())
+	_sort.visible = items.size() > 1
+	if _pack_sort == "Name":
+		items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var order := str(a.name).nocasecmp_to(b.name)
+			return order < 0 if order != 0 else a.file < b.file)
+	if _pack_reverse:
+		items.reverse()
 	var entries: Array[Dictionary] = []
-	for item: Dictionary in post.items:
-		if item.kind != kind or (only_named and not _name_matches(item, words)):
-			continue
-		items.append(item)
+	for item in items:
 		entries.append({"kind": kind, "name": item.name, "id": item.file})
 	var cards := _grid.add_section("", entries)
 	for i in cards.size():
 		var item := items[i]
+		cards[i].focus_entered.connect(func() -> void: _last_item = item.file)
 		var download := MenuStyle.button("Download", _start_one.bind(item.file))
 		download.custom_minimum_size.y = 40.0
 		download.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -684,16 +850,50 @@ func _refresh(thing: Dictionary) -> void:
 	elif cached.has("why") and not cached.has("again"):
 		button.text = "Can't use"
 		button.disabled = true
-	elif cached.has("data") and (Sharing.yours_already(cached.kind, cached.data) != "" or Sharing.is_the_games(cached.kind, cached.data)):
-		button.text = "You have this"
-		button.disabled = true
+	else:
+		match GalleryDownloads.status(_base, item):
+			"have":
+				button.text = "You have this"
+				button.disabled = true
+			"update":
+				button.text = "Update"
+
+
+func _update_list() -> void:
+	var pending := false
+	for row in _listed:
+		var have := 0
+		var updates := 0
+		for item in row.items:
+			var state := GalleryDownloads.status(_base, item)
+			if state == "have":
+				have += 1
+			elif not _newer(item.game, GalleryCheck.game_version()):
+				pending = true
+				if state == "update":
+					updates += 1
+		var count: int = row.items.size()
+		var label: Label = row.label
+		if updates > 0:
+			label.text = "Update available" if updates == 1 else "%d updates" % updates
+			label.add_theme_color_override("font_color", UiKit.ACCENT)
+		elif have > 0:
+			label.text = "Downloaded" if count == 1 else "%d of %d saved" % [have, count]
+			label.add_theme_color_override("font_color", UiKit.GREEN if count == have else UiKit.WHITE)
+		else:
+			continue
+		label.add_theme_font_size_override("font_size", 15)
+	_list_download.disabled = _busy or not pending
 
 
 func _update_all() -> void:
 	_test_drive.disabled = _busy
+	if not opened:
+		_update_list()
+		return
 	for thing in _things:
 		_refresh(thing)
-	_download_all.disabled = _busy or not _things.any(func(thing: Dictionary) -> bool: return thing.download.text == "Download")
+	_download_all.disabled = _busy or not _things.any(func(thing: Dictionary) -> bool: return not thing.download.disabled)
 
 
 ## The thing's file, read and checked: {kind, data} or {why}. A failed fetch is
@@ -805,12 +1005,21 @@ func _set_preview(item: Dictionary) -> void:
 
 ## Downloads one thing; returns {said} when added, {have} when you had it, or {why}.
 func _add(item: Dictionary) -> Dictionary:
+	if GalleryDownloads.status(_base, item) == "have":
+		return {"have": true}
+	var token := _token
 	var found := await _ensure(item, true)
+	if token != _token:
+		return {}
 	if found.has("why"):
 		return {"why": found.why}
 	if Sharing.yours_already(found.kind, found.data) != "" or Sharing.is_the_games(found.kind, found.data):
+		GalleryDownloads.remember(_base, item, found)
 		return {"have": true}
-	return Sharing.add(found)
+	var result := Sharing.add(found)
+	if not result.has("why"):
+		GalleryDownloads.remember(_base, item, found)
+	return result
 
 
 func _start_one(file: String) -> void:
@@ -842,16 +1051,32 @@ func _start_all() -> void:
 	var added := 0
 	var had := 0
 	var failed := 0
-	for thing in _things.duplicate():
-		if _newer(str(thing.item.game), GalleryCheck.game_version()):
+	var pending: Array[Dictionary] = []
+	if opened:
+		for thing in _things:
+			pending.append(thing.item)
+	else:
+		for row in _listed:
+			pending.append_array(row.items)
+	var done := 0
+	for item in pending:
+		done += 1
+		if _newer(item.game, GalleryCheck.game_version()):
 			continue
-		var result := await _add(thing.item)
+		if GalleryDownloads.status(_base, item) == "have":
+			had += 1
+			continue
+		_say("Downloading %d of %d" % [done, pending.size()])
+		var result := await _add(item)
 		if result.has("why"):
 			failed += 1
 		elif result.has("have"):
 			had += 1
 		else:
 			added += 1
+		if token != _token:
+			break
+		await get_tree().process_frame
 		if token != _token:
 			break
 	_busy = false
@@ -872,7 +1097,9 @@ func _start_all() -> void:
 
 ## Back from a post goes to the post cards, and from them to Your creations.
 func go_back() -> void:
-	if opened:
+	if _choices.visible:
+		_toggle_sort()
+	elif opened:
 		_close_post()
 	else:
 		Game.show_creations(kind)

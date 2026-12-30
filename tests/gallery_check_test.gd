@@ -52,6 +52,7 @@ func _initialize() -> void:
 		check(result.ok and result.kind == kind and result.name == item[2], "a %s passes" % kind)
 		check(result.get("game", "") == GalleryCheck.game_version() and result.game != "", "the %s check says the game's version (%s)" % [kind, result.get("game")])
 		var clean := FileAccess.get_file_as_string(FOLDER + "/out_" + kind)
+		check(result.signature == Sharing._signature_of(kind, Sharing.read(clean, true).data), "the %s signature matches the clean file" % kind)
 		check(Sharing.read(clean).get("kind") == kind, "the clean %s file reads back" % kind)
 	check(_run(Sharing.file_for(course_dict), "about").about == "A fast one.", "a course's about is reported")
 

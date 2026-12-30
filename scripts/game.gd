@@ -72,6 +72,7 @@ var _mouse_still := 0.0
 var came_from_editor := false
 ## Where a course returns when it was launched from a saved creation.
 var course_back := Callable()
+var weekly := preload("res://scripts/net/weekly.gd").new()
 ## Whether a race against the AI is just you (a single race), rather than
 ## the two of you from the Multiplayer menu.
 var racing_alone := false
@@ -291,6 +292,22 @@ func show_creations(kind := Sharing.COURSE, path := "") -> void:
 	_creation_back = Callable()
 	creation_path = ""
 	_swap(CreationsMenu.new(kind, path))
+
+
+func show_weekly() -> void:
+	course_back = Callable()
+	_swap(preload("res://scripts/menus/weekly_menu.gd").new())
+
+
+## A weekly run gets its own race settings. An empty attempt is practice.
+func start_weekly(event: Dictionary, attempt: Dictionary) -> void:
+	if is_loading() or net.is_online() or not weekly.compatible(event):
+		return
+	get_tree().paused = false
+	mode = MODE_TIME_TRIAL
+	course_back = show_weekly
+	track_path = Tracks.path_of(event.course)
+	_load_course(track_path, false, event.duplicate(true), attempt.duplicate(true))
 
 
 func show_gallery(kind := Sharing.COURSE, post := "", file := "", search := "") -> void:
@@ -637,7 +654,7 @@ func show_race(path := "") -> void:
 
 ## Read the course between the first two frames so the conditions are on
 ## screen while the scenery and karts are built. A screen change cancels either wait.
-func _load_course(path: String, test: bool) -> void:
+func _load_course(path: String, test: bool, event := {}, attempt := {}) -> void:
 	if _loading != null:
 		return
 	show_loading(true, path)
@@ -646,7 +663,7 @@ func _load_course(path: String, test: bool) -> void:
 	if _loading == null or _loading != loading:
 		return
 	var track := TrackPath.load_file(path)
-	var conditions := Conditions.clear_day() if test else Race.conditions_for(track, mode)
+	var conditions := Conditions.clear_day() if test or not event.is_empty() else Race.conditions_for(track, mode)
 	loading.show_course(track, conditions)
 	await get_tree().process_frame
 	if _loading == null or _loading != loading:
@@ -659,6 +676,8 @@ func _load_course(path: String, test: bool) -> void:
 		var race := Race.new()
 		race.track = track
 		race.conditions = conditions
+		race.weekly_event = event
+		race.weekly_attempt = attempt
 		_swap(race)
 
 

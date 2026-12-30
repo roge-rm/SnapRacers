@@ -55,6 +55,7 @@ static func check(path_in: String, path_out: String) -> Dictionary:
 	result = {"ok": true, "kind": found.kind, "name": str(data.get("name", "")), "about": str(data.get("about", ""))}
 	if found.kind == Sharing.CUP:
 		result.courses = (data.get("races", []) as Array).size()
+	result.signature = Sharing._signature_of(found.kind, data)
 	result.game = game_version()
 	return result
 

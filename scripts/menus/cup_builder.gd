@@ -4,6 +4,8 @@ extends Control
 ## Make a Grand Prix cup of your own or change one, with a name, its trophy,
 ## its items and its races in order, from the courses you've built.
 
+const CreationSort = preload("res://scripts/ui/creation_sort.gd")
+
 ## A trophy tile's size.
 const TILE := Vector2(96.0, 120.0)
 ## The course cards to a row, and the gap between them.
@@ -104,14 +106,16 @@ func _ready() -> void:
 	if path != "":
 		row.add_child(MenuStyle.link("Delete it", func() -> void: _delete_dialog.popup_centered()))
 
-	var add_heading := MenuStyle.heading("Add a race")
-	column.add_child(add_heading)
 	_picker = GridContainer.new()
 	_picker.columns = COLUMNS
 	_picker.add_theme_constant_override("h_separation", GAP)
 	_picker.add_theme_constant_override("v_separation", GAP)
-	column.add_child(_picker)
 	var yours := CourseGrid.your_courses()
+	if yours.size() > 1:
+		MenuStyle.page_action(column, CreationSort.button(CreationSort.reorder.bind(_picker)))
+	var add_heading := MenuStyle.heading("Add a race")
+	column.add_child(add_heading)
+	column.add_child(_picker)
 	for p in yours:
 		var card := CourseGrid.preview_card(p, MenuStyle.ACCENT)
 		card.content.get_child(0).custom_minimum_size.y = 150.0
@@ -121,6 +125,7 @@ func _ready() -> void:
 			else:
 				Sounds.play("fx/nope"))
 		_picker.add_child(card)
+	CreationSort.reorder(_picker)
 	if yours.is_empty():
 		var make := MenuCard.new()
 		make.set_meta("add", true)

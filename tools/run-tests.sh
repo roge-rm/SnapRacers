@@ -119,6 +119,8 @@ for test in \
 	"tests/creation_library_test.gd" \
 	"res://tests/creations_menu_test.tscn" \
 	"res://tests/sharing_ui_test.tscn" \
+	"res://tests/weekly_menu_test.tscn" \
+	"res://tests/weekly_race_test.tscn" \
 	"res://tests/gallery_menu_test.tscn" \
 	"res://tests/editor_test.tscn" \
 	"res://tests/editor_first_scene_test.tscn" \
