@@ -20,6 +20,7 @@ import time
 WEEK = 7 * 86400
 RULES = 1
 PAGE = 25
+RESERVATION = 90 * 86400
 
 
 def catalogue(data):
@@ -114,13 +115,16 @@ def advance(db, cat, today):
     cutoff = (today - timedelta(days=7)).isoformat()
     db.execute("DELETE FROM scores WHERE week < ?", (cutoff,))
     db.execute("DELETE FROM held WHERE week < ?", (cutoff,))
-    db.execute("DELETE FROM players WHERE touched < ? AND id NOT IN (SELECT player FROM scores)", (cutoff,))
 
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rotation (id INTEGER PRIMARY KEY, state TEXT);
 CREATE TABLE IF NOT EXISTS events (week TEXT PRIMARY KEY, event TEXT);
-CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT UNIQUE, touched TEXT, locked INTEGER);
+CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT UNIQUE, touched TEXT, locked INTEGER,
+                                    rename_at INTEGER DEFAULT 0, recovery TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS racing_names ON players(name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS activity ON players(touched);
+CREATE TABLE IF NOT EXISTS prepared (id TEXT PRIMARY KEY, expires INTEGER);
 CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, player TEXT, week TEXT, started REAL,
                                      expires INTEGER, body TEXT, reply TEXT);
 CREATE TABLE IF NOT EXISTS scores (week TEXT, player TEXT, time INTEGER, PRIMARY KEY (week, player));
@@ -140,14 +144,112 @@ def integer(v):
     return int(v)
 
 
+def racing_name(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9 _-]+", value):
+        raise Refused("bad_name")
+    name = " ".join(value.split())
+    if not 3 <= len(name) <= 16 or not re.search("[a-zA-Z0-9]", name):
+        raise Refused("bad_name")
+    plain = re.sub(r"[ _-]", "", name.lower())
+    folded = plain.translate(str.maketrans("013457", "oieast"))
+    blocked = ("admin", "moderator", "snapracers", "official", "support", "staff",
+               "fuck", "shit", "bitch", "cunt", "asshole", "nigger", "faggot")
+    if any(word in plain or word in folded for word in blocked) or plain in ("mod", "system", "server"):
+        raise Refused("reserved")
+    return name
+
+
+def taken(db, name):
+    return db.execute("SELECT 1 FROM players WHERE name=? COLLATE NOCASE", (name,)).fetchone()
+
+
+def alternatives(db, name):
+    choices = []
+    for suffix in ("2", "42", *random.sample(range(100, 10000), 12)):
+        tail = str(suffix)
+        suggestion = name[:16-len(tail)].rstrip() + tail
+        try:
+            racing_name(suggestion)
+        except Refused:
+            continue
+        if not taken(db, suggestion):
+            choices.append(suggestion)
+            if len(choices) == 3:
+                break
+    return choices or [name_for(db)]
+
+
 def name_for(db):
     for _ in range(50):
         colour = secrets.choice("Blue Red Green Gold Silver Violet Amber White Black Coral Aqua Lime".split())
         noun = secrets.choice("Fox Jet Falcon Comet Star Hare Bear Wolf Moose Lynx Owl Rocket".split())
         name = f"{colour} {noun} {secrets.randbelow(9000)+1000}"
-        if not db.execute("SELECT 1 FROM players WHERE name=?", (name,)).fetchone():
+        if len(name) <= 16 and not taken(db, name):
             return name
     raise Refused("limited")
+
+
+def timestamp(now):
+    return datetime.fromtimestamp(now, timezone.utc).isoformat()
+
+
+def credential():
+    token = secrets.token_urlsafe(32)
+    return token, sha256(token.encode()).hexdigest()
+
+
+def destination(db, body):
+    token = body.get("destination")
+    if token is None:
+        return credential()
+    if not isinstance(token, str) or not re.fullmatch("[a-zA-Z0-9_-]{43}", token):
+        raise Refused("unauthorized")
+    player = sha256(token.encode()).hexdigest()
+    if not db.execute("DELETE FROM prepared WHERE id=?", (player,)).rowcount:
+        raise Refused("unauthorized")
+    return token, player
+
+
+def choose(db, body, token, who, now, rename_at):
+    if body.get("suggest") is True:
+        return dict(name=name_for(db))
+    if who and body.get("name") == who["name"]:
+        return dict(token=token, name=who["name"], rename_at=rename_at, chosen=bool(who["rename_at"]))
+    name = name_for(db) if body.get("random") is True else racing_name(body.get("name"))
+    if rename_at:
+        return dict(rename_at=rename_at)
+    if (not who or who["name"].lower() != name.lower()) and taken(db, name):
+        return dict(taken=True, suggestions=alternatives(db, name))
+    rename_at = math.ceil(now + WEEK)
+    if who:
+        db.execute("UPDATE players SET name=?,rename_at=?,locked=1 WHERE id=?",
+                   (name, rename_at, who["id"]))
+    else:
+        token, player = destination(db, body)
+        db.execute("INSERT INTO players (id,name,touched,locked,rename_at) VALUES (?,?,?,1,?)",
+                   (player, name, timestamp(now), rename_at))
+    return dict(token=token, name=name, rename_at=rename_at, chosen=True)
+
+
+def recover(db, body, now):
+    value = body.get("code")
+    if not isinstance(value, str):
+        raise Refused("bad_code")
+    code = re.sub("[ -]", "", value)
+    if not re.fullmatch("[a-fA-F0-9]{32}", code):
+        raise Refused("bad_code")
+    digest = sha256(code.lower().encode()).hexdigest()
+    who = db.execute("SELECT * FROM players WHERE recovery=?", (digest,)).fetchone()
+    if not who:
+        raise Refused("bad_code")
+    token, player = destination(db, body)
+    old = who["id"]
+    db.execute("DELETE FROM attempts WHERE player=?", (old,))
+    db.execute("UPDATE held SET player=? WHERE player=?", (player, old))
+    db.execute("UPDATE scores SET player=? WHERE player=?", (player, old))
+    db.execute("UPDATE players SET id=?,recovery=NULL,touched=? WHERE id=?", (player, timestamp(now), old))
+    return dict(token=token, name=who["name"], now=int(now), chosen=bool(who["rename_at"]),
+                rename_at=who["rename_at"] if who["rename_at"] > now else 0)
 
 
 def standings(db, week, player, offset=0):
@@ -172,6 +274,14 @@ class Service:
         self.path, self.cat, self.clock = path, cat, clock
         with closing(sqlite3.connect(path)) as db:
             db.executescript(SCHEMA)
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                # 1.7.0 recorded the Monday date of the last race.
+                if "rename_at" not in {r[1] for r in db.execute("PRAGMA table_info(players)")}:
+                    db.execute("ALTER TABLE players ADD COLUMN rename_at INTEGER DEFAULT 0")
+                    db.execute("ALTER TABLE players ADD COLUMN recovery TEXT")
+                    db.execute("UPDATE players SET touched=touched || 'T00:00:00+00:00'")
+                db.execute("CREATE UNIQUE INDEX IF NOT EXISTS recovery_codes ON players(recovery)")
         self.rates = Counter()
         self.minute = None
 
@@ -192,12 +302,40 @@ class Service:
                 raise Refused("limited")
             advance(db, self.cat, today)
             db.execute("DELETE FROM attempts WHERE expires<=?", (now,))
+            db.execute("DELETE FROM prepared WHERE expires<=?", (now,))
+            db.execute("DELETE FROM players WHERE touched<=?", (timestamp(now - RESERVATION),))
             # Rejecting a late result must not roll back the new week.
             db.commit()
             db.execute("BEGIN IMMEDIATE")
             player = sha256(token.encode()).hexdigest()
             who = db.execute("SELECT * FROM players WHERE id=?", (player,)).fetchone()
+            if action == "recover":
+                return recover(db, body, now)
+            if action == "prepare":
+                fresh, key = credential()
+                db.execute("INSERT INTO prepared VALUES (?,?)", (key, now + 120))
+                return dict(token=fresh)
+            if action == "resolve":
+                # Cancel an unused destination before a delayed request can claim it.
+                db.execute("DELETE FROM prepared WHERE id=?", (player,))
+                if not who:
+                    return dict(active=False)
+                return dict(active=True, name=who["name"], chosen=bool(who["rename_at"]),
+                            rename_at=who["rename_at"], now=int(now), token=token)
+            rename_at = who["rename_at"] if who and who["rename_at"] > now else 0
+            if who:
+                db.execute("UPDATE players SET touched=? WHERE id=?", (timestamp(now), player))
+            if action == "name":
+                return dict(choose(db, body, token, who, now, rename_at), now=int(now))
+            if action == "code":
+                if not who:
+                    raise Refused("unauthorized")
+                code = secrets.token_hex(16)
+                db.execute("UPDATE players SET recovery=? WHERE id=?", (sha256(code.encode()).hexdigest(), player))
+                return dict(code="-".join(code[i:i+4] for i in range(0, 32, 4)))
             if action == "remove":
+                if not who:
+                    raise Refused("unauthorized")
                 db.execute("DELETE FROM scores WHERE player=?", (player,))
                 db.execute("DELETE FROM held WHERE player=?", (player,))
                 db.execute("DELETE FROM attempts WHERE player=?", (player,))
@@ -220,6 +358,8 @@ class Service:
                 raise Refused("cancelled")
             if action == "board":
                 board = standings(db, week, player, integer(body.get("offset", 0)))
+                if who:
+                    board.update(racing_name=who["name"], rename_at=rename_at, chosen=bool(who["rename_at"]))
                 return dict(event=event, now=int(now), **board)
             if body.get("week") != week:
                 raise Refused("ended")
@@ -227,19 +367,19 @@ class Service:
                 raise Refused("rules")
             if action == "start":
                 if not who:
-                    token = secrets.token_urlsafe(32)
-                    player = sha256(token.encode()).hexdigest()
+                    token, player = credential()
                     name = name_for(db)
-                    db.execute("INSERT INTO players VALUES (?,?,?,0)", (player, name, week))
+                    db.execute("INSERT INTO players (id,name,touched,locked) VALUES (?,?,?,0)",
+                               (player, name, timestamp(now)))
                 else:
                     name = who["name"]
-                    db.execute("UPDATE players SET touched=? WHERE id=?", (week, player))
                 attempt = secrets.token_urlsafe(24)
                 expires = min(event["ends"], int(now)+3600)
                 db.execute("INSERT INTO attempts VALUES (?,?,?,?,?,NULL,NULL)",
                            (attempt, player, week, now, expires))
                 return dict(now=int(now), attempt=attempt, expires=expires, token=token, name=name,
-                            name_locked=bool(who and who["locked"]))
+                            name_locked=bool(who and who["locked"]), rename_at=rename_at,
+                            chosen=bool(who and who["rename_at"]))
             if action != "post" or not who:
                 raise Refused("unauthorized")
             return self.post(db, body, player, event, now, who["name"])
@@ -264,7 +404,10 @@ class Service:
         if attempt["reply"]:
             if data != attempt["body"]:
                 raise Refused("invalid")
-            return dict(json.loads(attempt["reply"]), now=int(now))
+            reply = dict(json.loads(attempt["reply"]), now=int(now))
+            if reply["mine"]:
+                reply["mine"]["name"] = name
+            return reply
         elapsed = first + sum(laps)
         # The clock and each split are rounded separately.
         if not score or not first or not min(laps) or abs(elapsed-10*score) > 5 + math.ceil((len(laps)+1)/2):
@@ -297,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if self.path not in {"/weekly/" + a for a in ("board","start","shuffle","post","remove")}:
+            if self.path not in {"/weekly/" + a for a in ("board","start","shuffle","post","remove","name","code","recover","prepare","resolve")}:
                 raise Refused("invalid")
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 4096:

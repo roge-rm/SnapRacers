@@ -74,6 +74,14 @@ func _ready() -> void:
 	var toggles: Array = Game._screen._pages[0].find_children("*", "CheckButton", true, false)
 	var switch := toggles[-1] as CheckButton
 	check(switch.button_pressed, "Settings shows the same opt-in")
+	var settings = Game._screen
+	settings._racing_name.pressed.emit()
+	var picker = settings.find_children("*", "ConfirmationDialog", true, false)[0]
+	check(picker.visible and picker._field.editable and picker._actions.get_child_count() == 1, "racing name opens with recovery available")
+	picker._actions.get_child(0).pressed.emit()
+	check(picker._field.secret and picker._field.visible, "recovery input stays private")
+	picker.canceled.emit()
 	switch.button_pressed = false
+	check(not settings._racing_name.visible, "off hides racing names")
 	check(not client.enabled(), "the switch disables online challenges")
 	get_tree().quit(1 if failures else 0)

@@ -8,6 +8,7 @@ const TABS := ["Player", "Controls", "Sound", "Display"]
 var _tab_buttons: Array[Button] = []
 var _underlines: Array[ColorRect] = []
 var _pages: Array[Control] = []
+var _racing_name: Button
 var _remove: Button
 var _warning: Label
 
@@ -122,6 +123,9 @@ func _player_page() -> Control:
 	var challenges := MenuStyle.heading("Online challenges")
 	challenges.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	online.add_child(challenges)
+	_racing_name = MenuStyle.link("Racing name", _edit_racing_name)
+	_racing_name.visible = Game.weekly.enabled()
+	online.add_child(_racing_name)
 	_remove = MenuStyle.link("Remove my times", _confirm_remove)
 	_remove.visible = Game.weekly.enabled() and Game.weekly.has_identity()
 	online.add_child(_remove)
@@ -136,6 +140,7 @@ func _player_page() -> Control:
 	page.add_child(_warning)
 	weekly.toggled.connect(func(on: bool) -> void:
 		Game.weekly.set_enabled(on)
+		_racing_name.visible = on
 		_remove.visible = on and Game.weekly.has_identity())
 	# Neighbours set by hand: the swatch row is narrow and the toggles sit far right, so going by position misses them.
 	var column: Array[Control] = [name_edit, swatches[0], toggle, own_toggle, karts_toggle, weekly]
@@ -151,11 +156,20 @@ func _player_page() -> Control:
 	return page
 
 
+func _edit_racing_name() -> void:
+	var dialog := preload("res://scripts/menus/racing_name.gd").new()
+	add_child(dialog)
+	dialog.saved.connect(func() -> void:
+		_remove.show()
+		_warning.show())
+	dialog.open(true)
+
+
 func _confirm_remove() -> void:
 	var prompt := ConfirmationDialog.new()
 	prompt.theme = MenuStyle.theme()
 	prompt.title = "Remove my times"
-	prompt.dialog_text = "Remove your posted times from both weekly boards?\nYour local records will stay."
+	prompt.dialog_text = "Release your racing name and remove both weeks’ times?\nYour local records will stay."
 	prompt.ok_button_text = "Remove"
 	PadFocus.close_on_b(prompt)
 	PadFocus.start_on_cancel(prompt)

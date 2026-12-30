@@ -36,4 +36,12 @@ python3 -B /opt/snapracers-weekly/weekly.py --moderate approve --week 2026-12-28
 
 List shows each held player's fastest flagged time in hundredths, with the first crossing and lap durations in milliseconds. Use `dismiss` to drop a held run, `hide` to remove that week's public and held results for the name, or `cancel` with only the week to close a broken event. A player can race again after a removal. These are player-reported times. The service checks the course, attempt, clock and splits and holds implausibly short laps for review.
 
-Each request advances the schedule if needed. Results, held runs and inactive identities are pruned on rotation, keeping this week and last. Attempts expire after one hour or at the deadline, whichever comes first. Old event settings stay available in the database, without player details. The service keeps request counts by address in memory for one minute. It stores a hash of the player's credential and their generated racing name. Removing times deletes that identity, results and attempts. Rotate or expire database backups on the same schedule.
+Each request advances the schedule if needed. Results and held runs stay for this week and last. Attempts expire after one hour or at the deadline, whichever comes first. Old event settings stay in the database without player details. The service keeps request counts by address in memory for one minute.
+
+## Racing names
+
+Back up the database before upgrading. The first startup adds the name reservation and recovery fields to the 1.7.0 database. Existing players keep their credentials and generated names. Their last active date starts at the Monday of the last week they raced. Restore the backup before rolling back to the old service.
+
+The service reserves each name for 90 days after the last authenticated activity. Players can choose a name right away and change it every seven days. A change updates both boards and frees the previous name. Names use 3 to 16 ASCII letters, digits, spaces, underscores or hyphens. They need at least one letter or digit. The service trims and collapses spaces and ignores case when checking availability. It blocks a short list of offensive and staff names in `racing_name`. Review the list if players report abuse.
+
+The server keeps hashes of the player's credential and optional recovery code. Each new code replaces the old one. Using it transfers the name and times to a new credential, cancels outstanding attempts and invalidates the code and previous credential. Keep request bodies and credentials out of logs. Removing times deletes the identity, name reservation, recovery code, results and attempts. Expire database backups with the data they contain.

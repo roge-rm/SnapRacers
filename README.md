@@ -77,7 +77,11 @@ Single race is one race against the AI, time trial keeps your best times and pra
 
 Choose **Weekly challenge** in **Single player** to race the same course with the same kart and driver as everyone else. The race changes every Monday at midnight UTC. You can check this week's times and last week's results.
 
-Online challenges start off. When you enable them, the game gives you a racing name. Choose **Post time** after a race to share your time and racing name. Under **Settings** › **Player**, you can remove your posted times or switch off online challenges. Your local records stay on your device.
+Online challenges are off by default. Choose **Post time** after a race to share your time and racing name. You can choose a name before your first post or under **Settings** › **Player** › **Racing name**. Try **Random** for a suggestion. Names are unique, even with different capital letters or extra spaces. You can change yours every seven days. Both boards show the new name.
+
+To move your name and times to another device, choose **Get recovery code** under **Racing name**. Keep the code private. Choose **Use code** on the new device and enter it once. This transfers access from the old device. Save a code before reinstalling the game.
+
+The server releases your name after 90 days of inactivity. **Remove my times** releases it straight away and clears both boards of your times. Switching off online challenges leaves your posted times public. Your local records stay on your device.
 
 There are four AI levels, from Easy drivers who wait for you and make mistakes to Expert drivers who drive on the limit. They use all 15 power-ups, choosing when to boost, attack, repair or protect themselves, and wait for an active boost or protection to finish before using another of the same kind. Higher levels react sooner and judge moving targets and threats further ahead.
 

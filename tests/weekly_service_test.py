@@ -1,9 +1,11 @@
 """Run with heavy build python3 -B tests/weekly_service_test.py."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
+from hashlib import sha256
 import sqlite3
 import sys
 import tempfile
@@ -69,7 +71,7 @@ class Weekly(unittest.TestCase):
             self.post(start)
         self.now += 10*WEEK
         self.api.request("board", {})
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM events").fetchone()[0], 12)
 
     def test_new_stock_at_next_cycle(self):
@@ -149,9 +151,129 @@ class Weekly(unittest.TestCase):
         self.assertEqual(self.api.request("board",dict(previous=True))["total"],1)
         self.now += WEEK
         self.assertEqual(self.api.request("board",dict(previous=True))["total"],0)
-        with sqlite3.connect(self.path) as db:
-            for table in ("players","attempts","held","scores"):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM players").fetchone()[0], 31)
+            for table in ("attempts","held","scores"):
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0],0)
+
+    def test_name_rules_and_concurrent_claims(self):
+        for name in [None, "ab", "-", "a+b", "a" * 17, "___", "red\nfox", "Zoë"]:
+            with self.assertRaisesRegex(Refused, "bad_name"):
+                self.api.request("name", dict(name=name))
+        for name in ["Admin", "S_t_a_f_f", "F-u-c-K", "Sh1t", "Official"]:
+            with self.assertRaisesRegex(Refused, "reserved"):
+                self.api.request("name", dict(name=name))
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda n: self.api.request("name", dict(name=n)),
+                                    ["  Blue  Sky  ", "blue sky"]))
+        winner, loser = sorted(results, key=lambda r: r.get("taken", False))
+        self.assertTrue(loser["taken"])
+        self.assertEqual(winner["name"].lower(), "blue sky")
+        self.assertNotIn("token", loser)
+        self.assertEqual(len(loser["suggestions"]), 3)
+        for name in loser["suggestions"]:
+            self.assertEqual(self.api.request("name", dict(name=name))["name"], name)
+        self.assertFalse(self.api.request("board", {})["rows"])
+
+    def test_rename_and_previous_results(self):
+        start = self.start()
+        token = start["token"]
+        self.assertFalse(start["chosen"])
+        self.post(start)
+        chosen = self.api.request("name", dict(name="Pine"), token)
+        self.assertEqual(chosen["rename_at"], self.now + WEEK)
+        self.assertTrue(self.start(token)["chosen"])
+        for action in [dict(name="Juniper"), dict(random=True)]:
+            blocked = self.api.request("name", action, token)
+            self.assertNotIn("name", blocked)
+            self.assertEqual(blocked["rename_at"], chosen["rename_at"])
+        with self.assertRaisesRegex(Refused, "unauthorized"):
+            self.api.request("shuffle", {}, token)
+        self.assertEqual(self.post(start)["status"], "name_changed")
+        self.assertEqual(self.api.request("board", {}, token)["mine"]["name"], "Pine")
+        self.now = chosen["rename_at"]
+        board = self.api.request("board", {}, token)
+        self.assertTrue(board["chosen"])
+        self.assertEqual(board["rename_at"], 0)
+        self.assertEqual(board["racing_name"], "Pine")
+        suggested = self.api.request("name", dict(suggest=True), token)["name"]
+        self.assertLessEqual(len(suggested), 16)
+        self.assertEqual(self.api.request("board", {}, token)["racing_name"], "Pine")
+        new = self.api.request("name", dict(random=True), token)["name"]
+        self.assertEqual(self.api.request("board", dict(previous=True))["rows"][0]["name"], new)
+        self.assertIn("token", self.api.request("name", dict(name="Pine")))
+
+    def test_recovery(self):
+        token = self.api.request("name", dict(name="Paddy"))["token"]
+        race = self.start(token)
+        self.post(race)
+        self.post(self.start(token), 5000)
+        old = self.api.request("code", {}, token)["code"]
+        code = self.api.request("code", {}, token)["code"]
+        self.assertEqual(len(code), 39)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            self.assertEqual(db.execute("SELECT recovery FROM players").fetchone()[0],
+                             sha256(code.replace("-", "").encode()).hexdigest())
+        for bad in [None, old, "0" * 32]:
+            with self.assertRaisesRegex(Refused, "bad_code"):
+                self.api.request("recover", dict(code=bad))
+        self.api = Service(self.path, self.cat, lambda: self.now)
+        restored = self.api.request("recover", dict(code=code.upper().replace("-", " ")))
+        new = restored["token"]
+        self.assertNotEqual(token, new)
+        self.assertTrue(restored["chosen"])
+        self.assertEqual(restored["rename_at"], race["rename_at"])
+        with self.assertRaisesRegex(Refused, "bad_code"):
+            self.api.request("recover", dict(code=code))
+        with self.assertRaisesRegex(Refused, "unauthorized"):
+            self.api.request("code", {}, token)
+        with self.assertRaisesRegex(Refused, "expired"):
+            self.api.request("post", self.run_body(race), new)
+        with self.assertRaisesRegex(Refused, "unauthorized"):
+            self.api.request("remove", {}, token)
+        self.assertEqual(self.api.request("board", {}, new)["mine"]["name"], "Paddy")
+        moderate(self.path, "approve", self.week, "Paddy")
+        self.assertEqual(self.api.request("board", {}, new)["mine"]["time"], 1600)
+        code = self.api.request("code", {}, new)["code"]
+        self.api.request("remove", {}, new)
+        with self.assertRaisesRegex(Refused, "bad_code"):
+            self.api.request("recover", dict(code=code))
+
+    def test_lost_reply(self):
+        first = self.api.request("prepare", {})["token"]
+        self.api.request("name", dict(name="Willow", destination=first))
+        self.assertEqual(self.api.request("resolve", {}, first)["name"], "Willow")
+        code = self.api.request("code", {}, first)["code"]
+        aborted = self.api.request("prepare", {})["token"]
+        self.assertFalse(self.api.request("resolve", {}, aborted)["active"])
+        with self.assertRaisesRegex(Refused, "unauthorized"):
+            self.api.request("recover", dict(code=code, destination=aborted))
+        second = self.api.request("prepare", {})["token"]
+        self.api.request("recover", dict(code=code, destination=second))
+        self.assertEqual(self.api.request("resolve", {}, second)["name"], "Willow")
+        self.assertFalse(self.api.request("resolve", {}, first)["active"])
+
+    def test_expiry(self):
+        claim = dict(name="Zebra")
+        token = self.api.request("name", claim)["token"]
+        self.now += WEEK
+        self.api.request("board", {}, token)
+        self.now += 90 * 86400 - 1
+        self.assertTrue(self.api.request("name", claim)["taken"])
+        self.now += 1
+        self.assertNotEqual(self.api.request("name", claim)["token"], token)
+
+    def test_upgrade(self):
+        token = "legacy"
+        name = "Silver Falcon 1000"
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("DROP TABLE players")
+            db.execute("CREATE TABLE players (id TEXT PRIMARY KEY, name TEXT UNIQUE, touched TEXT, locked INTEGER)")
+            db.execute("INSERT INTO players VALUES (?,?,?,1)", (sha256(token.encode()).hexdigest(), name, self.week))
+        self.api = Service(self.path, self.cat, lambda: self.now)
+        self.assertEqual(self.start(token)["name"], name)
+        self.assertFalse(self.api.request("name", dict(name=name), token)["chosen"])
+        self.assertEqual(self.api.request("name", dict(name="Falcon"), token)["name"], "Falcon")
 
 
 if __name__ == "__main__":

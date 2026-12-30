@@ -63,8 +63,19 @@ func _trial() -> void:
 	racing_name = changed.name
 	var panel := Control.new()
 	add_child(panel)
+	Game.settings.set_value("player", "name", "Blue Racer")
 	client.post_prompt(panel, event, func(text: String): notice = text)
-	var dialog := panel.get_child(0) as ConfirmationDialog
+	var picker = panel.get_child(0)
+	check(picker._field.text == "Blue Racer", "first post proposes the local name")
+	var other := await client._request("name", {"suggest": true})
+	check(other.has("name") and client.racing_name() == racing_name, "random suggestion leaves the public name unchanged")
+	picker._field.text = "Blue   Racer"
+	await picker._submit()
+	await get_tree().process_frame
+	racing_name = client.racing_name()
+	check(racing_name == "Blue Racer" and client.rename_at() > 0, "name saved before posting")
+	check((await client.claim_name("Other Name")).get("code") == "cooldown", "early change is refused")
+	var dialog := panel.get_child(-1) as ConfirmationDialog
 	check(dialog.dialog_text.contains(Game.settings.get_value(client._section(), "name")), "confirm the public name")
 	dialog.confirmed.emit()
 	for i in 600:
@@ -74,6 +85,15 @@ func _trial() -> void:
 	check(notice == "Rank 1 of 1" and not client.can_post(event), "confirmed time returns a rank")
 	board = await client.board()
 	check(board.total == 1 and board.mine.time == roundi(duration * 100), "only one posted time")
+	var code := await client._request("code", {})
+	var old_token := client._token()
+	Game.settings.erase_section_key(client._section(), "token")
+	var taken := await client.claim_name("BLUE RACER")
+	check(taken.get("taken") and not taken.suggestions.is_empty() and not client.has_identity(), "duplicate suggests available names")
+	check((await client.recover("wrong")).get("code") == "bad_code", "invalid code fails")
+	var recovery := await client.recover(code.code)
+	check(recovery.name == racing_name and old_token != client._token() and (await client.board()).mine.rank == 1, "recovery keeps rank with a new credential")
+	check((await client.recover(code.code)).get("code") == "bad_code", "code only works once")
 	attempt = await client.start(event)
 	splits[0] -= 1.0
 	client.finish(event, attempt, duration - 1, splits)
@@ -102,6 +122,15 @@ func _trial() -> void:
 	check(client._requests.is_empty() and client.pending_time() == 0 and client.has_identity(), "opt-out cancels requests and clears pending submissions")
 	client.set_enabled(true)
 	check(not client.can_post(current), "opting back in does not submit old runs")
+	var backup := await client._request("code", {})
+	var before := client._token()
+	var destination := await client._request("prepare", {})
+	Game.set_setting(client._section(), "destination", destination.token)
+	await client._send("recover", {"code": backup.code, "destination": destination.token}, before)
+	await client.board()
+	check(client._token() == destination.token and client._token() != before, "lost recovery reply reconciles on the next board request")
+	var refused := await client._send("remove", {}, before)
+	check(refused.get("code") == "unauthorized", "an old device cannot report a successful removal")
 
 
 func _request_and_cancel() -> void:
