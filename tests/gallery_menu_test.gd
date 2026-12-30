@@ -51,6 +51,12 @@ func post(id: String, title: String, by: String, posted: String, items: Array) -
 
 
 func _ready() -> void:
+	var leap_day := "2024-02-29T23:59:59Z"
+	check(GalleryMenu._stamp(leap_day) == leap_day, "accepts a leap day just before midnight")
+	for bad in ["2025-02-29", "2026-00-01", "2026-13-01", "2026-01-00", "2026/01/01", "202x-01-01"]:
+		check(GalleryMenu._stamp(bad + "T00:00:00Z") == "", "rejects " + bad)
+	for bad in ["T24:00:00Z", "T12:60:00Z", "T12:00:60Z", "T12:00:00X"]:
+		check(GalleryMenu._stamp("2026-01-01" + bad) == "", "rejects " + bad)
 	if not OS.get_user_data_dir().begins_with(ProjectSettings.globalize_path("res://build/creations/")):
 		push_error("Set XDG_DATA_HOME to an isolated folder inside build/creations.")
 		get_tree().quit(1)

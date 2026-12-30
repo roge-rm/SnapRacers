@@ -12,7 +12,6 @@ static var _pack_sort := "Original"
 static var _pack_reverse := false
 static var _sort_by := "Uploaded"
 static var _reverse := false
-static var _stamp_pattern := RegEx.create_from_string("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$")
 
 const MOST_INDEX_BYTES := 4 << 20
 const MOST_ITEMS := 200
@@ -455,12 +454,23 @@ func _clean(post: Variant) -> Dictionary:
 
 
 static func _stamp(value: Variant) -> String:
-	if not value is String or value.length() != 20 or _stamp_pattern.search(value) == null:
+	const FORMAT := "####-##-##T##:##:##Z"
+	if not value is String or value.length() != FORMAT.length():
+		return ""
+	for i in FORMAT.length():
+		if FORMAT[i] == "#":
+			if value[i] < "0" or value[i] > "9":
+				return ""
+		elif value[i] != FORMAT[i]:
+			return ""
+	if int(value.substr(11, 2)) > 23 or int(value.substr(14, 2)) > 59 or int(value.substr(17, 2)) > 59:
 		return ""
 	var year := int(value.left(4))
 	var leap := year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
 	var days := [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-	return value if int(value.substr(8, 2)) <= days[int(value.substr(5, 2)) - 1] else ""
+	var month := int(value.substr(5, 2))
+	var day := int(value.substr(8, 2))
+	return value if month >= 1 and month <= 12 and day >= 1 and day <= days[month - 1] else ""
 
 
 func _good(item: Variant) -> bool:
